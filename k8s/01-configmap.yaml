@@ -1,0 +1,19 @@
+# 非敏感配置。密码、Token 一律放 Secret，不要写在这里。
+# 修改后：kubectl apply -f k8s/01-configmap.yaml，再 rollout restart 让 Pod 重新读取。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lecture-sign-platform-config
+  namespace: lecture-sign-platform
+  labels:
+    app.kubernetes.io/name: lecture-sign-platform
+data:
+  # 数据库连接：Service 名 + 端口，不要写 localhost
+  DB_HOST: "lecture-sign-platform-mysql"
+  DB_PORT: "3306"
+  DB_NAME: "LectureSignPlatform"
+  SERVER_PORT: "8080"
+  SPRING_PROFILES_ACTIVE: "dev"
+  TZ: "Asia/Shanghai"
+  # 时区写进 JVM 参数，否则容器内 LocalDateTime.now() 会是 UTC
+  JAVA_TOOL_OPTIONS: "-Duser.timezone=Asia/Shanghai"

@@ -1,0 +1,9 @@
+# 命名空间。资源名一律与项目名一致，不再使用代号。
+# 所有 k8s 资源都带 namespace: lecture-sign-platform，apply 时也要显式指定 -n。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lecture-sign-platform
+  labels:
+    app.kubernetes.io/name: lecture-sign-platform
+    app.kubernetes.io/part-of: lecture-sign-platform
