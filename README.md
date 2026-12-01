@@ -91,10 +91,22 @@ lecture-sign-platform/
 
 ## 4. 环境变量说明
 
-复制模板后按本机情况修改，**`.env` 不进仓库**：
+**先搞清楚 `.env` 到底给谁用**——这一点最容易踩坑：
+
+| 场景 | 配置方式 | 说明 |
+|---|---|---|
+| `docker compose up` | 根目录 `.env` | Compose 会自动读它做变量替换，**Spring Boot 本身不读 `.env`** |
+| IDEA 里直接跑 Spring Boot | `application-local.yml` | 已配 `optional` 导入，放了就生效，该文件在 `.gitignore` 里 |
+| K8s 部署 | ConfigMap + Secret | 真实密码放 Secret，见 `k8s/02-secret.example.yaml` |
+
+本地开发只需两步：复制 `.env`（给 compose 用）、复制 `application-local.yml`（给 IDEA 用）并填真实密码。
 
 ```bash
 cp .env.example .env
+
+cd backend/src/main/resources
+cp application-local.yml.example application-local.yml
+# 然后把 application-local.yml 里的 password 改成你本机 MySQL 里 lsp 账号的真实密码
 ```
 
 | 变量 | 默认值 | 说明 |

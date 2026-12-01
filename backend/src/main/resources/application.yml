@@ -15,6 +15,13 @@ spring:
   application:
     name: lecture-sign-platform-backend
 
+  config:
+    # 本地个人配置：只放密码这类不该进仓库的值。
+    # optional: 前缀表示文件不存在也不报错，组员没建这个文件照样能启动。
+    # 本文件优先级高于下面所有配置，所以密码写在这里会覆盖默认值。
+    # 该文件已在 .gitignore 中，不会被提交。
+    import: optional:classpath:application-local.yml
+
   lifecycle:
     timeout-per-shutdown-phase: 20s
 
