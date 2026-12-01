@@ -1,0 +1,15 @@
+# 文本文件自动识别换行
+* text=auto
+
+# 脚本与配置文件强制 LF 换行（容器内运行）
+*.sh text eol=lf
+*.sql text eol=lf
+Dockerfile text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+
+# 二进制文件不处理换行
+*.png binary
+*.jpg binary
+*.docx binary
+*.jar binary

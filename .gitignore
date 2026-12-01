@@ -1,0 +1,33 @@
+# 后端 Java/Maven
+target/
+*.class
+*.jar
+*.war
+.mvn/wrapper/maven-wrapper.jar
+
+# 前端 Node
+node_modules/
+dist/
+.DS_Store
+*.local
+
+# IDE 配置
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# 环境变量与敏感文件
+.env
+.env.local
+.env.*.local
+k8s/02-secret.yaml
+
+# 日志与临时文件
+logs/
+*.log
+tmp/
+
+# 其余文件
+docs/team/
+
