@@ -18,11 +18,11 @@ services:
     container_name: lecture-sign-platform-mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-LSP_root_pwd_2026}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-change_me_root}
       # 库名混合大小写，官方镜像内部用反引号建库，会保留大小写
       MYSQL_DATABASE: ${DB_NAME:-LectureSignPlatform}
       MYSQL_USER: ${DB_USERNAME:-lsp}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-LSP_db_pwd_2026}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-change_me}
       TZ: ${TZ:-Asia/Shanghai}
     ports:
       - "${DB_PORT:-3306}:3306"
@@ -59,7 +59,7 @@ services:
       DB_PORT: 3306
       DB_NAME: ${DB_NAME:-LectureSignPlatform}
       DB_USERNAME: ${DB_USERNAME:-lsp}
-      DB_PASSWORD: ${DB_PASSWORD:-LSP_db_pwd_2026}
+      DB_PASSWORD: ${DB_PASSWORD:-change_me}
       JWT_SECRET: ${JWT_SECRET:-please_replace_with_a_32_chars_or_longer_random_string}
       JWT_EXPIRE: ${JWT_EXPIRE:-7200}
       SERVER_PORT: 8080

@@ -17,8 +17,10 @@
 
 spring:
   datasource:
-    # 填你本机 MySQL 里 lsp 账号的真实密码
-    password: "在这里填真实密码"
+    # 必改：填你本机 MySQL 里 lsp 账号的真实密码。
+    # 保持 change_me 不改的话，启动不报错但接口会返回 database: DOWN，
+    # 日志里是 Access denied for user 'lsp'@'localhost' (using password: YES)。
+    password: change_me
     # 如果本机 MySQL 端口不是 3306，也在这里改
     # url: jdbc:mysql://127.0.0.1:3306/LectureSignPlatform?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
 

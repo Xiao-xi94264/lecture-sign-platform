@@ -30,7 +30,7 @@ spring:
     # 库名是混合大小写 LectureSignPlatform，四处写法必须完全一致
     url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:LectureSignPlatform}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false&zeroDateTimeBehavior=convertToNull&rewriteBatchedStatements=true
     username: ${DB_USERNAME:lsp}
-    password: ${DB_PASSWORD:LSP_db_pwd_2026}
+    password: ${DB_PASSWORD:change_me}
     hikari:
       pool-name: LspHikariPool
       minimum-idle: 5

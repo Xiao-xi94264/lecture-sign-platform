@@ -115,8 +115,8 @@ cp application-local.yml.example application-local.yml
 | `DB_PORT` | `3306` | MySQL 端口 |
 | `DB_NAME` | `LectureSignPlatform` | 库名，全组统一。**混合大小写，所有地方写法必须完全一致** |
 | `DB_USERNAME` | `lsp` | 应用连接账号 |
-| `DB_PASSWORD` | 假值 | 本机自行设置；仓库中禁止出现真实密码 |
-| `DB_ROOT_PASSWORD` | 假值 | 仅 MySQL 容器首次初始化使用 |
+| `DB_PASSWORD` | `change_me` | 本机自行设置；**仓库内所有密码一律写 `change_me` 占位，真实值只放 `.env` 或 `application-local.yml`** |
+| `DB_ROOT_PASSWORD` | `change_me_root` | 仅 MySQL 容器首次初始化使用 |
 | `SERVER_PORT` | `8080` | 后端监听端口 |
 | `SPRING_PROFILES_ACTIVE` | `dev` | 环境标识 |
 | `JWT_SECRET` | 假值 | 至少 32 位随机串，三人必须一致，否则 token 互不认 |
@@ -140,10 +140,10 @@ cp application-local.yml.example application-local.yml
 # 方式一：直接用 Docker 起一个 MySQL（MYSQL_DATABASE 会自动建库）
 docker run -d --name lecture-sign-platform-mysql \
   -p 3306:3306 \
-  -e MYSQL_ROOT_PASSWORD=LSP_root_pwd_2026 \
+  -e MYSQL_ROOT_PASSWORD=change_me_root \
   -e MYSQL_DATABASE=LectureSignPlatform \
   -e MYSQL_USER=lsp \
-  -e MYSQL_PASSWORD=LSP_db_pwd_2026 \
+  -e MYSQL_PASSWORD=change_me \
   -e TZ=Asia/Shanghai \
   mysql:8.0.40
 
@@ -167,7 +167,7 @@ docker compose up -d mysql
 
 ```bash
 mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS LectureSignPlatform DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
-mysql -uroot -p -e "CREATE USER IF NOT EXISTS 'lsp'@'%' IDENTIFIED BY 'LSP_db_pwd_2026'; GRANT ALL ON LectureSignPlatform.* TO 'lsp'@'%'; FLUSH PRIVILEGES;"
+mysql -uroot -p -e "CREATE USER IF NOT EXISTS 'lsp'@'%' IDENTIFIED BY 'change_me'; GRANT ALL ON LectureSignPlatform.* TO 'lsp'@'%'; FLUSH PRIVILEGES;"
 ```
 
 初始化表结构与种子数据：
@@ -322,6 +322,7 @@ kubectl -n lecture-sign-platform rollout undo deploy/backend --to-revision=1
 | 现象 | 原因与处理 |
 |---|---|
 | 启动报 `Could not resolve placeholder 'DB_HOST'` | `application.yml` 少了默认值，改成 `${DB_HOST:127.0.0.1}` |
+| `/api/health` 返回 `database: DOWN`，日志为 `Access denied for user 'lsp'@'localhost'` | 密码还是占位符 `change_me`，或 `lsp` 账号不存在。复制 `application-local.yml.example` 为 `application-local.yml` 并填入真实密码；账号不存在则按 5.1 节建号授权 |
 | 分页查询报 `ClassNotFoundException: net.sf.jsqlparser...` | MyBatis-Plus 被升到了 3.5.9+，退回 3.5.7 |
 | 前端刷新非首页路由变 404 | Nginx 缺 `try_files $uri $uri/ /index.html;` |
 | `docker compose` 报不认识 `healthcheck` | 用了 v1 的 `docker-compose`，改用 `docker compose`（v2） |
