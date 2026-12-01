@@ -3,6 +3,7 @@
 
 # 脚本与配置文件强制 LF 换行（容器内运行）
 *.sh text eol=lf
+mvnw text eol=lf
 *.sql text eol=lf
 Dockerfile text eol=lf
 *.yml text eol=lf
