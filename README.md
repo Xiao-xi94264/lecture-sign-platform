@@ -101,8 +101,8 @@ cp .env.example .env
 |---|---|---|
 | `DB_HOST` | `127.0.0.1` | 本机直跑后端填 `127.0.0.1`；容器内跑填 `mysql` |
 | `DB_PORT` | `3306` | MySQL 端口 |
-| `DB_NAME` | `lecture-sign-platform` | 数据库名，全组统一。**名字含连字符，SQL 中引用必须加反引号** |
-| `DB_USERNAME` | `g12` | 应用连接账号 |
+| `DB_NAME` | `LectureSignPlatform` | 库名，全组统一。**混合大小写，所有地方写法必须完全一致** |
+| `DB_USERNAME` | `lsp` | 应用连接账号 |
 | `DB_PASSWORD` | 假值 | 本机自行设置；仓库中禁止出现真实密码 |
 | `DB_ROOT_PASSWORD` | 假值 | 仅 MySQL 容器首次初始化使用 |
 | `SERVER_PORT` | `8080` | 后端监听端口 |
@@ -111,10 +111,10 @@ cp .env.example .env
 | `JWT_EXPIRE` | `7200` | token 有效期（秒） |
 | `VITE_DEV_PORT` | `5173` | Vite dev server 端口 |
 | `VITE_API_BASE_URL` | `/api` | 前端请求前缀，dev 下由 Vite proxy 转发 |
-| `IMAGE_PREFIX` | `g12` | 镜像名前缀 |
+| `IMAGE_PREFIX` | `lsp` | 镜像名前缀 |
 | `WEB_PORT` | `80` | 前端宿主机映射端口 |
 | `TZ` | `Asia/Shanghai` | 容器时区 |
-| `K8S_NAMESPACE` | `enterprise-g12` | K8s 命名空间 |
+| `K8S_NAMESPACE` | `lecture-sign-platform` | K8s 命名空间 |
 
 > 后端 `application.yml` 全部采用 `${VAR:default}` 写法（如 `${DB_HOST:127.0.0.1}`），没有 `.env` 也能启动，避免第一天就抛 `Could not resolve placeholder`。
 
@@ -126,12 +126,12 @@ cp .env.example .env
 
 ```bash
 # 方式一：直接用 Docker 起一个 MySQL（MYSQL_DATABASE 会自动建库）
-docker run -d --name g12-mysql \
+docker run -d --name lecture-sign-platform-mysql \
   -p 3306:3306 \
-  -e MYSQL_ROOT_PASSWORD=G12_root_pwd_2026 \
-  -e MYSQL_DATABASE=lecture-sign-platform \
-  -e MYSQL_USER=g12 \
-  -e MYSQL_PASSWORD=G12_db_pwd_2026 \
+  -e MYSQL_ROOT_PASSWORD=LSP_root_pwd_2026 \
+  -e MYSQL_DATABASE=LectureSignPlatform \
+  -e MYSQL_USER=lsp \
+  -e MYSQL_PASSWORD=LSP_db_pwd_2026 \
   -e TZ=Asia/Shanghai \
   mysql:8.0.40
 
@@ -139,30 +139,30 @@ docker run -d --name g12-mysql \
 docker compose up -d mysql
 ```
 
-> **库名含连字符 `-`，不是普通标识符**。MySQL 会把 `lecture-sign-platform` 当成 `lecture - sign - platform` 减法表达式解析，所以在 **SQL 文本里引用它时一律要加反引号**：
+> **库名 `LectureSignPlatform` 是混合大小写，不是全小写**，这一点必须全组记牢：
 >
-> ```sql
-> CREATE DATABASE IF NOT EXISTS `lecture-sign-platform`
->   DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-> USE `lecture-sign-platform`;
-> ```
+> - Windows 上的 MySQL 默认 `lower_case_table_names=1`，库名不区分大小写，写 `lecturesignplatform` 也能连上；
+> - Linux 容器里的 MySQL 默认 `lower_case_table_names=0`，**库名区分大小写**，写错一个字母就是 `Unknown database 'xxx'`。
 >
-> 不受影响的地方（不需要反引号）：JDBC URL、`.env` 里的 `DB_NAME`、`mysql` 命令行参数、`mysqldump` 参数、容器环境变量 `MYSQL_DATABASE`。
+> 也就是说，这个错误在 Windows 本机永远复现不出来，只会在容器或云上炸。所以定两条规矩：
 >
-> **因此定一条硬规则：`database/schema.sql` 与 `database/seed.sql` 内部不写 `USE`、不写库名**，全部靠命令行 `mysql ... lecture-sign-platform < schema.sql` 指定。这样三个人的脚本永远不会因为少一个反引号而报错。
+> 1. **所有地方统一写 `LectureSignPlatform`** —— `.env` 的 `DB_NAME`、`MYSQL_DATABASE`、命令行参数、JDBC URL 拼接，四处大小写完全一致，不许出现全小写版本。
+> 2. **`database/schema.sql` 与 `seed.sql` 内部不写 `USE`、不写库名**，一律由命令行 `mysql ... LectureSignPlatform < schema.sql` 指定。这样跨平台 `mysqldump` 恢复时，库名不会被 Windows 的规则改写成小写而导致服务器连不上。
+>
+> 库名不含连字符，所以 SQL 里**不需要**反引号包裹（这点比上一个候选名省事）。
 
-若用本机已装的 MySQL，先手工建库：
+若用本机已装的 MySQL，先手工建库与授权：
 
 ```bash
-mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS \`lecture-sign-platform\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
-mysql -uroot -p -e "CREATE USER IF NOT EXISTS 'g12'@'%' IDENTIFIED BY 'G12_db_pwd_2026'; GRANT ALL ON \`lecture-sign-platform\`.* TO 'g12'@'%'; FLUSH PRIVILEGES;"
+mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS LectureSignPlatform DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
+mysql -uroot -p -e "CREATE USER IF NOT EXISTS 'lsp'@'%' IDENTIFIED BY 'LSP_db_pwd_2026'; GRANT ALL ON LectureSignPlatform.* TO 'lsp'@'%'; FLUSH PRIVILEGES;"
 ```
 
 初始化表结构与种子数据：
 
 ```bash
-mysql -h127.0.0.1 -P3306 -ug12 -p lecture-sign-platform < database/schema.sql
-mysql -h127.0.0.1 -P3306 -ug12 -p lecture-sign-platform < database/seed.sql
+mysql -h127.0.0.1 -P3306 -ulsp -p LectureSignPlatform < database/schema.sql
+mysql -h127.0.0.1 -P3306 -ulsp -p LectureSignPlatform < database/seed.sql
 ```
 
 ### 5.2 后端
@@ -188,7 +188,7 @@ npm run dev       # http://localhost:5173
 
 ### 5.4 测试账号
 
-种子数据内置三种角色各一个（密码统一 `G12@2026`，仅用于本地与答辩演示）：
+种子数据内置三种角色各一个（密码统一 `LSP@2026`，仅用于本地与答辩演示）：
 
 | 账号 | 角色 |
 |---|---|
@@ -217,10 +217,10 @@ cd frontend && npm ci && npm run build
 ### 7.1 镜像
 
 ```bash
-docker build -t g12-api:v1 ./backend         # 多阶段：maven:3.9.9-eclipse-temurin-17 → eclipse-temurin:17-jre-jammy
-docker build -t g12-web:v1 ./frontend        # 多阶段：node:20.18.1-alpine → nginx:1.27.3-alpine
+docker build -t lsp-api:v1 ./backend         # 多阶段：maven:3.9.9-eclipse-temurin-17 → eclipse-temurin:17-jre-jammy
+docker build -t lsp-web:v1 ./frontend        # 多阶段：node:20.18.1-alpine → nginx:1.27.3-alpine
 
-docker images | grep g12                    # 记录体积，存入 evidence/01-image
+docker images | grep lecture-sign-platform   # 记录体积，存入 evidence/01-image
 ```
 
 ### 7.2 Compose
@@ -244,34 +244,34 @@ minikube addons enable metrics-server
 kubectl apply --dry-run=client -f k8s/       # 先 dry-run
 kubectl apply -f k8s/
 
-kubectl -n enterprise-g12 get pods,svc,ingress,pvc,hpa
-kubectl -n enterprise-g12 get endpoints      # 必须非空，空了就是 F2 故障
+kubectl -n lecture-sign-platform get pods,svc,ingress,pvc,hpa
+kubectl -n lecture-sign-platform get endpoints      # 必须非空，空了就是 F2 故障
 ```
 
 镜像需先导入集群：
 
 ```bash
-minikube image load g12-api:v1
-minikube image load g12-web:v1
+minikube image load lsp-api:v1
+minikube image load lsp-web:v1
 ```
 
-访问：`http://g12.course.local`（先在本机 hosts 加一条指向 `minikube ip` 的记录）。
+访问：`http://lecture-sign-platform.course.local`（先在本机 hosts 加一条指向 `minikube ip` 的记录）。
 
 ### 7.4 发布与回滚（三人各自做一遍）
 
 ```bash
-kubectl -n enterprise-g12 set image deploy/backend backend=g12-api:v2
-kubectl -n enterprise-g12 rollout status deploy/backend
-kubectl -n enterprise-g12 rollout history deploy/backend
-kubectl -n enterprise-g12 rollout undo deploy/backend          # 回到上一版
-kubectl -n enterprise-g12 rollout undo deploy/backend --to-revision=1
+kubectl -n lecture-sign-platform set image deploy/backend backend=lsp-api:v2
+kubectl -n lecture-sign-platform rollout status deploy/backend
+kubectl -n lecture-sign-platform rollout history deploy/backend
+kubectl -n lecture-sign-platform rollout undo deploy/backend          # 回到上一版
+kubectl -n lecture-sign-platform rollout undo deploy/backend --to-revision=1
 ```
 
 每人的命令、时间与输出存进 `evidence/05-release-rollback/`。
 
 ### 7.5 故障演练（本组 F2）
 
-把 Service 的 `selector.app` 改成与 Pod 标签不一致，`Endpoints` 变空、页面 502。排查与恢复全过程记入 `docs/incident-record.md`，编号 `INC-G12-001`。
+把 Service 的 `selector.app` 改成与 Pod 标签不一致，`Endpoints` 变空、页面 502。排查与恢复全过程记入 `docs/incident-record.md`，编号 `INC-LSP-001`。
 
 ---
 
@@ -287,7 +287,7 @@ kubectl -n enterprise-g12 rollout undo deploy/backend --to-revision=1
 | [`docs/business-flow-record.md`](docs/business-flow-record.md) | 主流程、异常流程、统计的页面操作记录与截图 |
 | [`docs/runbook.md`](docs/runbook.md) | 部署、巡检、回滚操作手册 |
 | [`docs/operation-record.md`](docs/operation-record.md) | 日常运维操作记录 |
-| [`docs/incident-record.md`](docs/incident-record.md) | 故障工单 `INC-G12-001` |
+| [`docs/incident-record.md`](docs/incident-record.md) | 故障工单 `INC-LSP-001` |
 | [`docs/contribution-table.md`](docs/contribution-table.md) | 三人贡献表 |
 | [`docs/ai-usage-statement.md`](docs/ai-usage-statement.md) | AI 使用声明 |
 | [`docs/team/`](docs/team/) | 组内协作材料：分工、环境基线、进度看板、建仓流程 |
