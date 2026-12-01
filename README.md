@@ -47,7 +47,7 @@
 
 | 组件 | 版本 |
 |---|---|
-| Node / npm | 20.18.1 / 10.8.2（见 `.nvmrc`） |
+| Node / npm | 22.22.2 / 10.9.7（见 `.nvmrc`） |
 | Vue | 3.5.13 |
 | Vite | 5.4.11 |
 | Vue Router | 4.4.5 |
@@ -58,7 +58,7 @@
 
 **基础设施**
 
-`eclipse-temurin:17-jre-jammy`、`node:20.18.1-alpine`、`nginx:1.27.3-alpine`、`mysql:8.0.40`、Docker Compose v2.29、minikube v1.34.0、kubectl v1.30.2。
+`eclipse-temurin:17-jre-jammy`、`node:22.22.2-alpine`、`nginx:1.27.3-alpine`、`mysql:8.0.40`、Docker Compose v2.29、minikube v1.34.0、kubectl v1.30.2。
 以上版本统一口径与常见坑详见 [`docs/team/env-baseline.md`](docs/team/env-baseline.md)。
 
 ---
@@ -230,7 +230,7 @@ cd frontend && npm ci && npm run build
 
 ```bash
 docker build -t lsp-api:v1 ./backend         # 多阶段：maven:3.9.9-eclipse-temurin-17 → eclipse-temurin:17-jre-jammy
-docker build -t lsp-web:v1 ./frontend        # 多阶段：node:20.18.1-alpine → nginx:1.27.3-alpine
+docker build -t lsp-web:v1 ./frontend        # 多阶段：node:22.22.2-alpine → nginx:1.27.3-alpine
 
 docker images | grep lecture-sign-platform   # 记录体积，存入 evidence/01-image
 ```
