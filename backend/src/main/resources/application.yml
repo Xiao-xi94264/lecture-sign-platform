@@ -1,0 +1,88 @@
+# ============================================================
+# 讲座签到与反馈平台 - 后端配置
+# 本文件由 zjx 独占维护。其他人不要往里加自己模块的配置项，
+# 需要新增配置请提 issue，由 zjx 统一加，否则三人分支必然冲突。
+# ============================================================
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    # 统一前缀，前端 Vite proxy 和 Nginx 反代都按 /api 转发
+    context-path: /api
+  # 容器里跑要给优雅停机留时间，避免 K8s 滚动更新时掐断在途请求
+  shutdown: graceful
+
+spring:
+  application:
+    name: lecture-sign-platform-backend
+
+  config:
+    # 本地个人配置：只放密码这类不该进仓库的值。
+    # optional: 前缀表示文件不存在也不报错，组员没建这个文件照样能启动。
+    # 本文件优先级高于下面所有配置，所以密码写在这里会覆盖默认值。
+    # 该文件已在 .gitignore 中，不会被提交。
+    import: optional:classpath:application-local.yml
+
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 库名是混合大小写 LectureSignPlatform，四处写法必须完全一致
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:LectureSignPlatform}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false&zeroDateTimeBehavior=convertToNull&rewriteBatchedStatements=true
+    username: ${DB_USERNAME:lsp}
+    password: ${DB_PASSWORD:change_me}
+    hikari:
+      pool-name: LspHikariPool
+      minimum-idle: 5
+      maximum-pool-size: 20
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  jackson:
+    time-zone: GMT+8
+    date-format: yyyy-MM-dd HH:mm:ss
+    serialization:
+      # 时间统一输出成 yyyy-MM-dd HH:mm:ss，不要 ISO 的 T
+      write-dates-as-timestamps: false
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.lecturesignplatform
+  configuration:
+    map-underscore-to-camel-case: true
+    # 让 @EnumValue 标注的枚举按 code 存取（Role / LectureStatus / RegistrationStatus）
+    default-enum-type-handler: com.baomidou.mybatisplus.core.handlers.MybatisEnumTypeHandler
+    # 走 slf4j，由下面的 logging.level 统一控制开合；不要用 StdOutImpl，容器里会刷屏
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    banner: false
+    db-config:
+      # 主键统一雪花（BIGINT），禁止部分表用自增，否则外键类型对不上
+      id-type: assign_id
+      # 逻辑删除：实体加 deleted 字段即生效，没有该字段的实体不受影响
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# 接口文档：http://localhost:8080/api/doc.html
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+  # 生产环境（容器内）建议关闭，答辩演示时开着
+  production: false
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+  default-flat-param-object: true
+
+logging:
+  level:
+    root: info
+    com.lecturesignplatform: debug
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"

@@ -1,0 +1,33 @@
+-- ============================================================
+-- 01 账号权限 + 讲座发布（owner: zjx）
+-- 表：sys_role、sys_user、lecture
+-- ============================================================
+--
+-- 【三条硬规则，三人一样】
+-- 1. 本文件内不写 CREATE DATABASE、不写 USE、不出现库名。
+--    库名由命令行指定：mysql ... LectureSignPlatform < schema.sql
+-- 2. 引擎 InnoDB，字符集 utf8mb4，排序规则 utf8mb4_0900_ai_ci。
+-- 3. 主键 id 用 BIGINT，值由应用侧雪花算法填充（MyBatis-Plus ASSIGN_ID），
+--    不要写 AUTO_INCREMENT，否则不同表的主键策略不一致，外键类型会打架。
+--
+-- 【每张表都要带的公共字段】
+--   create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+--   update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+--   deleted     TINYINT      NOT NULL DEFAULT 0 COMMENT '0 正常 1 已删除'
+--
+-- 【建表模板，复制后改字段】
+-- CREATE TABLE IF NOT EXISTS sys_xxx (
+--   id          BIGINT       NOT NULL COMMENT '主键（雪花）',
+--   ...
+--   create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+--   update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+--   deleted     TINYINT      NOT NULL DEFAULT 0,
+--   PRIMARY KEY (id),
+--   KEY idx_xxx (字段)
+-- ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='xxx';
+--
+-- ============================================================
+
+-- TODO zjx：sys_role
+-- TODO zjx：sys_user
+-- TODO zjx：lecture

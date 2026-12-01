@@ -1,0 +1,28 @@
+-- ============================================================
+-- schema.sql —— 建表总装文件（owner: lqk 总装，内容来自 modules/）
+-- ============================================================
+--
+-- 【这个文件是拼出来的，不要手改】
+--
+-- modules/ 下三份分片各自独立编写，避免三人同时改同一个文件冲突：
+--   modules/01_zjx_user_lecture.sql        账号权限 + 讲座
+--   modules/02_lhg_registration.sql        报名 + 状态日志
+--   modules/03_lqk_checkin_feedback.sql    签到 + 评价
+--
+-- 总装命令（在项目根目录执行，Linux/Git Bash）：
+--   cat database/modules/01_zjx_user_lecture.sql \
+--       database/modules/02_lhg_registration.sql \
+--       database/modules/03_lqk_checkin_feedback.sql > database/schema.sql
+--
+-- 顺序不能换：03 依赖 02 的 registration，02 依赖 01 的 lecture 和 sys_user。
+--
+-- 【导入方式】
+--   先建库（库名混合大小写，注意写法一致）：
+--     CREATE DATABASE IF NOT EXISTS LectureSignPlatform
+--       DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+--   再导入（库名由命令行指定，SQL 内不写 USE）：
+--     mysql -h127.0.0.1 -P3306 -ulsp -p LectureSignPlatform < database/schema.sql
+--     mysql -h127.0.0.1 -P3306 -ulsp -p LectureSignPlatform < database/seed.sql
+-- ============================================================
+
+-- ↓↓↓ 以下内容由 modules/ 三份分片拼接生成，M1 阶段填充 ↓↓↓
