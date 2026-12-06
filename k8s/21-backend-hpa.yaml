@@ -1,0 +1,53 @@
+# ============================================================
+# 后端水平自动扩缩（HPA，owner: lqk）
+# ============================================================
+# 作用对象：后端 Deployment lecture-sign-platform-backend
+# 副本范围：2 ~ 4（答辩压测场景从 2 扩到 4）。
+#
+# 两个前置条件（缺一会导致 HPA 一直 <unknown> 或不生效）：
+#   1. metrics-server 已安装并就绪：minikube addons enable metrics-server，
+#      等 1~2 分钟 `kubectl top pods -n lecture-sign-platform` 能出指标。
+#   2. 目标 Deployment 的容器必须声明 resources.requests.cpu，
+#      HPA 的 CPU 利用率是「实际用量 / requests 配额」算出来的；
+#      没有 requests.cpu，利用率分母为空，指标取不到。该 requests 由
+#      lhg 的 11-backend-deploy.yaml 负责填写，这里只做引用约定。
+#
+# 校验：kubectl -n lecture-sign-platform get hpa lecture-sign-platform-backend-hpa
+# ============================================================
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: lecture-sign-platform-backend-hpa
+  namespace: lecture-sign-platform
+  labels:
+    app.kubernetes.io/name: lecture-sign-platform
+    app.kubernetes.io/part-of: lecture-sign-platform
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: lecture-sign-platform-backend
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+  behavior:
+    # 缩容稳一点：连续 5 分钟低于阈值才缩，避免抖动反复扩缩
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Percent
+          value: 10
+          periodSeconds: 60
+    # 扩容快一点：1 分钟窗口内按当前副本 50% 往上加
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Percent
+          value: 50
+          periodSeconds: 60
