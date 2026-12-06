@@ -1,0 +1,56 @@
+### LectureSignPlatform｜统计域接口测试集合（lqk）
+### 用法：IDEA 里直接打开本文件可逐条发送；Apifox 用"导入 → HTTP 文件"导入后即为一个集合。
+### 变量：先执行"00 登录"拿 token（登录接口属 zjx，此处只为拿凭证）
+@host = http://127.0.0.1:8080
+@token = 请替换为登录后的 JWT
+@lectureId = 2003
+
+### 00 登录（zjx 的接口，这里只为拿 token）
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+{
+  "username": "teacher01",
+  "password": "LSP@2026"
+}
+> {%
+  client.global.set("token", response.body.data.token);
+%}
+
+### 01 总览统计（期望 code=0：讲座数 / 报名数 / 签到数 / 评价数 / 到场率 / 全站均分）
+GET {{host}}/api/stats/overview
+Authorization: Bearer {{token}}
+
+### 02 单场讲座统计（期望 code=0：报名数 / 签到数 / 到场率 / 评价数 / 平均分）
+GET {{host}}/api/stats/lectures/{{lectureId}}
+Authorization: Bearer {{token}}
+
+### 03 到场率（全部讲座，可带时间范围；期望 code=0，返回各讲座报名/签到/到场率）
+GET {{host}}/api/stats/attendance-rate?startDate=2026-11-01&endDate=2026-12-31
+Authorization: Bearer {{token}}
+
+### 04 到场率按单场过滤
+GET {{host}}/api/stats/attendance-rate?lectureId={{lectureId}}
+Authorization: Bearer {{token}}
+
+### 05 异常：时间范围非法（startDate 晚于 endDate，期望 code=32001）
+GET {{host}}/api/stats/overview?startDate=2026-12-31&endDate=2026-11-01
+Authorization: Bearer {{token}}
+
+### 06 异常：未登录访问统计（期望 401）
+GET {{host}}/api/stats/overview
+
+### 口径核对说明
+# 到场率 = 签到人数 / 有效报名人数（剔除候补、已取消、未签到取消）；分母为 0 时返回 0，不返回 null。
+# 平均分 = 已有评价的 score 均值，保留一位；无评价时为 0。
+
+### 校验 SQL（演示数据核对）
+# 全站计数：
+#   SELECT (SELECT COUNT(*) FROM registration WHERE deleted=0) AS regs,
+#          (SELECT COUNT(*) FROM checkin_record WHERE deleted=0) AS checkins,
+#          (SELECT COUNT(*) FROM feedback WHERE deleted=0) AS feedbacks;
+# 单场到场率：
+#   SELECT r.lecture_id,
+#          (SELECT COUNT(*) FROM registration x WHERE x.lecture_id=r.lecture_id AND x.deleted=0) AS regs,
+#          (SELECT COUNT(*) FROM checkin_record c WHERE c.lecture_id=r.lecture_id AND c.deleted=0) AS checkins
+#     FROM registration r WHERE r.deleted=0 GROUP BY r.lecture_id;

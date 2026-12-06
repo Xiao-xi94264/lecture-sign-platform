@@ -1,0 +1,86 @@
+### LectureSignPlatform｜评价域接口测试集合（lqk）
+### 用法：IDEA 里直接打开本文件可逐条发送；Apifox 用"导入 → HTTP 文件"导入后即为一个集合。
+### 变量：先执行"00 登录"拿 token（登录接口属 zjx，此处只为拿凭证）
+@host = http://127.0.0.1:8080
+@token = 请替换为登录后的 JWT
+@lectureId = 2003
+@registrationId = 3006
+
+### 00 登录（zjx 的接口，这里只为拿 token）
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+{
+  "username": "stu2024001",
+  "password": "LSP@2026"
+}
+> {%
+  client.global.set("token", response.body.data.token);
+%}
+
+### 01 提交评价成功（已听讲的报名单，期望 code=0；状态 ATTENDED → REVIEWED，走报名状态机）
+POST {{host}}/api/feedbacks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{
+  "registrationId": {{registrationId}},
+  "score": 5,
+  "content": "案例贴近实际，互动环节收获很大",
+  "anonymous": 0
+}
+
+### 02 只打分不写评语（content 可空，期望 code=0）
+POST {{host}}/api/feedbacks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{
+  "registrationId": {{registrationId}},
+  "score": 4,
+  "anonymous": 1
+}
+
+### 03 讲座评价列表分页（按讲座聚合，期望 code=0，data 为 PageVO）
+GET {{host}}/api/feedbacks?lectureId={{lectureId}}&page=1&pageSize=10
+Authorization: Bearer {{token}}
+
+### 04 异常：重复评价（同一条报名单再次提交，期望 code=31001）
+POST {{host}}/api/feedbacks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{
+  "registrationId": {{registrationId}},
+  "score": 4,
+  "anonymous": 0
+}
+
+### 05 异常：未听完就评价（报名单处于 REGISTERED / CHECKED_IN，期望 code=31002）
+POST {{host}}/api/feedbacks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{
+  "registrationId": 3001,
+  "score": 5,
+  "anonymous": 0
+}
+
+### 06 异常：评分越界（score=6 或 0，期望 code=31003 / 参数校验失败）
+POST {{host}}/api/feedbacks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{
+  "registrationId": {{registrationId}},
+  "score": 6,
+  "anonymous": 0
+}
+
+### 07 异常：未登录提交评价（期望 401）
+POST {{host}}/api/feedbacks
+Content-Type: application/json
+{
+  "registrationId": {{registrationId}},
+  "score": 5
+}
+
+### 校验 SQL（演示数据核对）
+# 某讲座评分分布：SELECT score, COUNT(*) FROM feedback WHERE lecture_id=2003 AND deleted=0 GROUP BY score ORDER BY score;
+# 某报名单是否已评价：SELECT registration_id, score, anonymous FROM feedback WHERE registration_id=3006;

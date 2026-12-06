@@ -1,0 +1,102 @@
+### LectureSignPlatform｜签到核销域接口测试集合（lqk）
+### 用法：IDEA 里直接打开本文件可逐条发送；Apifox 用"导入 → HTTP 文件"导入后即为一个集合。
+### 变量：先执行"00 登录"拿 token，脚本自动写入 token 变量（登录接口属 zjx，此处只为拿凭证）
+@host = http://127.0.0.1:8080
+@token = 请替换为登录后的 JWT
+@lectureId = 2003
+@registrationId = 3006
+@checkinCode = QC200301
+
+### 00 登录（zjx 的接口，这里只为拿 token）
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+{
+  "username": "stu2024001",
+  "password": "LSP@2026"
+}
+> {%
+  client.global.set("token", response.body.data.token);
+%}
+
+### 01 自助签到成功（签到码核销，期望 code=0；报名单状态由状态机推进为 CHECKED_IN）
+POST {{host}}/api/checkins
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{
+  "lectureId": {{lectureId}},
+  "checkinCode": "{{checkinCode}}"
+}
+
+### 02 批量核销（主讲人/管理员 token，对某讲座下多条报名单标记签到；非法条目计入失败明细）
+POST {{host}}/api/checkins/batch
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{
+  "lectureId": {{lectureId}},
+  "registrationIds": [3001, 3011]
+}
+
+### 03 某讲座签到记录分页（期望 code=0，data 为 PageVO{records,total,page,pageSize}）
+GET {{host}}/api/checkins?lectureId={{lectureId}}&page=1&pageSize=10
+Authorization: Bearer {{token}}
+
+### 04 按学生查签到记录（管理员/主讲人视角，传 userId）
+GET {{host}}/api/checkins?userId=1001&page=1&pageSize=10
+Authorization: Bearer {{token}}
+
+### 05 标记已听讲（签到后确认听完，期望 code=0；状态 CHECKED_IN → ATTENDED，走报名状态机）
+PATCH {{host}}/api/registrations/{{registrationId}}/attended
+Authorization: Bearer {{token}}
+
+### 06 异常：签到码无效（期望 code=30001）
+POST {{host}}/api/checkins
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{
+  "lectureId": {{lectureId}},
+  "checkinCode": "WRONG_CODE"
+}
+
+### 07 异常：重复签到（对已签到的报名单再次核销，期望 code=30002）
+POST {{host}}/api/checkins
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{
+  "lectureId": {{lectureId}},
+  "checkinCode": "{{checkinCode}}"
+}
+
+### 08 异常：不在签到时间范围（讲座未开始或已结束，期望 code=30003）
+POST {{host}}/api/checkins
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{
+  "lectureId": 2004,
+  "checkinCode": "QC200401"
+}
+
+### 09 异常：未报名该讲座（期望 code=30004）
+POST {{host}}/api/checkins
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{
+  "lectureId": 2002,
+  "checkinCode": "QC200201"
+}
+
+### 10 异常：未登录访问签到列表（期望 401）
+GET {{host}}/api/checkins?lectureId={{lectureId}}
+
+### 11 异常：学生执行批量核销（期望 403 / 无权限）
+POST {{host}}/api/checkins/batch
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{
+  "lectureId": {{lectureId}},
+  "registrationIds": [3001]
+}
+
+### 校验 SQL（演示数据核对）
+# 某讲座签到数：SELECT lecture_id, COUNT(*) FROM checkin_record WHERE deleted=0 GROUP BY lecture_id;
+# 某报名单是否已签到：SELECT registration_id, checkin_method, checkin_time FROM checkin_record WHERE registration_id=3006;
