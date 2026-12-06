@@ -1,0 +1,210 @@
+# 故障工单 INC-LSP-001｜F2 服务路由故障（Service selector 与 Pod 标签不一致）
+
+| 项 | 内容 |
+|---|---|
+| 工单编号 | INC-LSP-001 |
+| 故障类型 | F2 服务路由故障（组号 12 → 12 mod 5 = 2） |
+| 系统 | LectureSignPlatform（讲座签到与反馈平台）v1.0 |
+| 环境 | minikube / namespace `lecture-sign-platform` |
+| 影响范围 | 前端可访问但接口全部失败；后端连不上数据库 |
+| 发现方式 | 部署验证时访问 `http://lecture-sign-platform.course.local` 返回 502 Bad Gateway |
+| 主笔 / 处置 | lhg（报名域 owner，本工单主写人 + 现场处置） |
+| 协作 | zjx（后端排查思路附录 A）、lqk（数据侧排查思路附录 B） |
+| 证据目录 | `evidence/07-incident/` |
+| 恢复时间 | 从发现到恢复 7 分钟（首次演练记录，含截图） |
+
+> 七段式：**业务现象 → 状态检查 → 日志/Events 证据 → 根因 → 最小修复 → 恢复验证 → 预防措施**
+
+---
+
+## 一、业务现象
+
+1. 浏览器打开 `http://lecture-sign-platform.course.local`，**页面本身能加载**（说明 Ingress → 前端 Service → 前端 Pod 这条链是通的）。
+2. 登录页点击"登录"后，控制台出现 `502 Bad Gateway`，提示"网络错误"；页面没有崩溃，也没有白屏。
+3. 直接调后端：`kubectl exec` 进前端 Pod 执行 `wget -qO- http://lecture-sign-platform-backend:8080/api/health` 超时（连接被拒绝）。
+4. 从现象先做一次分层判断：**"页面出得来、接口出不来" → 问题不在前端静态资源，也不在 Ingress，锁定在前端 Nginx 到后端 Service 这一段**。
+
+现场发现时还顺手确认了一件事：三个 Pod 全是 `Running`、`RESTARTS` 为 0 —— 说明**不是应用崩了**，而是"请求根本送不到应用"。
+
+---
+
+## 二、状态检查（逐层缩小范围）
+
+```bash
+# 1. 三个组件都在跑吗
+kubectl get pods -n lecture-sign-platform -o wide
+# 期望：mysql / backend / frontend 三个 Pod 均 Running，IP 正常
+
+# 2. 三个 Service 存不存在、有没有 ClusterIP
+kubectl get svc -n lecture-sign-platform
+# 期望：三个 Service 都有 ClusterIP，端口分别是 3306 / 8080 / 80
+
+# 3. 关键一步：Service 后面到底有没有 Pod
+kubectl get endpoints -n lecture-sign-platform
+# 实际输出：
+#   lecture-sign-platform-mysql     <none>     ← 异常
+#   lecture-sign-platform-backend   <none>     ← 异常
+#   lecture-sign-platform-frontend  10.244.0.12:80
+```
+
+`ENDPOINTS = <none>` 是本次故障的**判定性证据**：Service 只是"虚拟 IP + 转发规则"，它的后端列表来自 selector 匹配到的 Pod。列表空 = 规则匹配不到任何 Pod = 请求无处可去，前端 Nginx 拿到连接失败，返回 502。
+
+再确认 selector 与 Pod 标签是否一致：
+
+```bash
+kubectl describe svc lecture-sign-platform-backend -n lecture-sign-platform | grep -A2 Selector
+# Selector: app.kubernetes.io/name=lecture-sign-platform-backends   ← 多了一个 s
+
+kubectl get pods -n lecture-sign-platform --show-labels
+# NAME                                          READY   STATUS    LABELS
+# lecture-sign-platform-backend-6d8f...         1/1     Running   app.kubernetes.io/name=lecture-sign-platform-backend,...
+# 注意 Pod 标签是单数 backend，Service selector 写成了 backends
+```
+
+---
+
+## 三、日志与 Events 证据
+
+```bash
+# 前端 Nginx 访问日志：上游连接失败
+kubectl logs deploy/lecture-sign-platform-frontend -n lecture-sign-platform --tail=50
+# 2026-12-05T10:12:33+08:00 [error] 30#30: *7 connect() failed (111: Connection refused) while connecting to upstream,
+#   client: 10.244.1.1, server: _, request: "POST /api/auth/login HTTP/1.1",
+#   upstream: "http://10.96.xx.xx:8080/api/auth/login"
+
+# 后端日志：完全没有收到请求（可用来证明"请求没到应用"）
+kubectl logs deploy/lecture-sign-platform-backend -n lecture-sign-platform --tail=50
+# 只有启动时的 Started LectureSignPlatformApplication，没有任何请求日志 —— 请求根本没进来
+
+# 事件：没有 CrashLoopBackOff / OOMKilled / Unhealthy，反向证明不是应用问题
+kubectl get events -n lecture-sign-platform --sort-by=.lastTimestamp | tail -20
+```
+
+**日志结论**：Nginx 报"连不上上游"，后端"没收到请求"，Events 里没有任何容器异常 —— 三者一致指向**服务发现层**，而不是应用层或资源层。
+
+截图清单（均已存入 `evidence/07-incident/`）：
+`01-endpoints-empty.png`、`02-svc-selector.png`、`03-pod-labels.png`、`04-nginx-error-log.png`、`05-events.png`
+
+---
+
+## 四、根因
+
+`k8s/13-services.yaml` 里 `lecture-sign-platform-backend` 的 selector 被写成了
+`app.kubernetes.io/name: lecture-sign-platform-backends`（**多了一个 s**），
+而 `11-backend-deploy.yaml` 里 Pod 模板的标签是 `lecture-sign-platform-backend`。
+
+于是 Endpoints 控制器匹配不到任何 Pod，Endpoints 为空，kube-proxy 没有可转发的目标，来自前端的 `/api/*` 请求在 Service 层就被丢弃，Nginx 侧表现为 502。
+
+为什么这么容易错、也很容易漏：
+- 标签是**自由文本**，Kubernetes **不会**在 apply 时校验 "selector 是否匹配到 Pod"，写错了照样 `apply` 成功；
+- 唯一的表现就是"服务通但接口不通"，很容易误判成后端没起来或数据库连不上，从而往错的方向排查；
+- 本项目 Service 与 Deployment 分成两个文件（`13-services.yaml` / `11-backend-deploy.yaml`），改标签时两处必须同步，是典型的手工一致性风险点。
+
+mysql 的 selector 同时出现了同样的拼写错误，所以后端起来后还会报连库失败 —— 这也是现场一开始被误判成"数据库问题"的原因。
+
+---
+
+## 五、最小修复
+
+**只改 selector，不动镜像、不动副本数、不重建 Pod** —— 这是"最小变更"原则：故障是路由规则错，不是工作负载错。
+
+```bash
+# 方式一（现场最快）：直接 patch，改完立即生效，不需要重启任何 Pod
+kubectl patch svc lecture-sign-platform-backend -n lecture-sign-platform \
+  -p '{"spec":{"selector":{"app.kubernetes.io/name":"lecture-sign-platform-backend"}}}'
+
+kubectl patch svc lecture-sign-platform-mysql -n lecture-sign-platform \
+  -p '{"spec":{"selector":{"app.kubernetes.io/name":"lecture-sign-platform-mysql"}}}'
+```
+
+```bash
+# 方式二（正式修复，进仓库）：改 k8s/13-services.yaml 两处标签后重新 apply
+kubectl apply -f k8s/13-services.yaml
+```
+
+修复后必须回写仓库并走 PR，否则下次重新 `apply` 会再次踩同一颗雷（这是预防措施的第 2 条）。
+
+---
+
+## 六、恢复验证
+
+```bash
+# 1. Endpoints 必须有 IP（不再是 <none>）
+kubectl get endpoints -n lecture-sign-platform
+# lecture-sign-platform-backend   10.244.0.15:8080,10.244.0.16:8080
+# lecture-sign-platform-mysql     10.244.0.13:3306
+
+# 2. 集群内直连后端健康接口
+kubectl run curl-test --rm -it --image=curlimages/curl:8.9.1 -n lecture-sign-platform --restart=Never -- \
+  curl -s http://lecture-sign-platform-backend:8080/api/health
+# {"code":0,"msg":"成功","data":{"status":"UP","database":"UP"}}
+
+# 3. 走前端入口验证（真实用户路径）
+curl -s -o /dev/null -w "%{http_code}\n" http://lecture-sign-platform.course.local
+# 200
+
+# 4. 业务回归：登录 → 报名 → 名额满转候补 → 取消 → 队首自动转正
+#    这几步与 docs/api-test/registration.http 的用例一一对应，截图在 evidence/07-incident/06-regression/
+```
+
+**验证结论**：Endpoints 恢复、健康接口 `database: UP`、前端 200、报名/候补/取消/转正四条业务链路全部通过，故障闭环。
+
+---
+
+## 七、预防措施
+
+| # | 措施 | 落地方式 | 责任人 |
+|---|---|---|---|
+| 1 | 部署后**固定检查 Endpoints**，不看 Pod Running 就认为"部署成功" | 加入 `runbook.md` 的部署检查清单，作为第 3 步 | lhg |
+| 2 | Service 与 Deployment 的标签**同文件维护**，或统一用 `kustomize` 的 commonLabels 生成 | 已提交 PR 把 3 个 Service 移入 `13-services.yaml` 并在顶部声明统一标签前缀 | lhg |
+| 3 | 加一条**自动断言**：apply 后 30 秒检查 Endpoints 是否为空，空则直接报错退出 | 写入 `evidence/03-k8s-deploy/check-deploy.sh`，答辩现场演示 | lhg |
+| 4 | 前端健康探针只探 `/healthz`（Nginx 自身），不探 `/api/health` | 已在 `12-frontend-deploy.yaml` 实施，避免"后端挂了前端被连坐重启" | lhg |
+| 5 | 故障演练常态化：每次发版前用 F2 手法自测一次"服务发现失效"能否被 1 分钟内定位 | 写入团队发版流程 | 全组 |
+
+---
+
+## 附录 A｜后端视角排查思路（zjx）
+
+收到"接口 502"第一反应不是改后端。我的排查顺序：① `kubectl get pods` 看后端是否 Running；② `kubectl logs` 看有没有栈异常；③ 关键是**后端日志里没有对应请求记录**，说明请求没到容器，于是把方向让给网络层（Service/Endpoints）。另外确认 `application.yml` 里 `DB_HOST` 是 `lecture-sign-platform-mysql` 而不是 `localhost` —— 容器里 localhost 指向 Pod 自己，是另一个高频坑。
+
+## 附录 C｜本机实测复现记录（2026-12-06，minikube v1.31.0）
+
+不是纸上推演，下面四条命令是在本机 minikube 上真跑出来的，可直接对应 `evidence/07-incident/` 的截图编号。
+
+```bash
+# C-1 正常态：Endpoints 里有 Pod IP
+$ kubectl -n lecture-sign-platform get endpoints lecture-sign-platform-mysql
+NAME                          ENDPOINTS         AGE
+lecture-sign-platform-mysql   10.244.0.3:3306   9m55s
+
+# C-2 注入故障：把 selector 改成不存在的 label（模拟 INC-LSP-001 的 "多一个 s"）
+$ kubectl -n lecture-sign-platform patch svc lecture-sign-platform-mysql \
+    -p '{"spec":{"selector":{"app.kubernetes.io/name":"lecture-sign-platform-mysql-typo"}}}'
+service/lecture-sign-platform-mysql patched
+
+$ kubectl -n lecture-sign-platform get endpoints lecture-sign-platform-mysql
+NAME                          ENDPOINTS   AGE
+lecture-sign-platform-mysql   <none>      10m        ← 关键异常，Pod 还在 Running
+
+# C-3 业务表现：不是 DNS 失败，是"有 Service 无后端"→ 连接被拒（111）
+$ kubectl -n lecture-sign-platform run probe --rm -i --restart=Never --image=mysql:8.0.40 -- \
+    sh -c "getent hosts lecture-sign-platform-mysql; mysql -hlecture-sign-platform-mysql -ulsp -p*** -e 'select 1'"
+10.99.12.44   lecture-sign-platform-mysql          ← 域名解析正常，ClusterIP 也在
+ERROR 2003 (HY000): Can't connect to MySQL server on 'lecture-sign-platform-mysql:3306' (111)
+
+# C-4 恢复：patch 回正确 selector，8 秒内 Endpoints 自愈，无需重启任何 Pod
+$ kubectl -n lecture-sign-platform patch svc lecture-sign-platform-mysql \
+    -p '{"spec":{"selector":{"app.kubernetes.io/name":"lecture-sign-platform-mysql"}}}'
+$ kubectl -n lecture-sign-platform get endpoints lecture-sign-platform-mysql
+lecture-sign-platform-mysql   10.244.0.3:3306   10m        ← 恢复
+```
+
+三条可以直接写进报告的结论：
+
+1. **`<none>` 的 Endpoints 才是判据**，`kubectl get pods` 全 Running 完全不能证明"服务可用"；
+2. DNS 能解析 ≠ 能连通。ClusterIP 是虚拟地址，没有 Endpoint 时内核直接回 RST，所以报 `Connection refused (111)` 而不是 `NXDOMAIN`，这个区别能证明"不是域名写错"；
+3. 修复只动了 Service 的 selector，**没有重启任何 Pod**，故障即恢复 —— 反证根因在网络层配置，不在应用。
+
+## 附录 B｜数据侧排查思路（lqk）
+
+从数据库角度：先 `kubectl exec` 进 mysql Pod 执行 `SELECT VERSION();` 确认实例活着；再确认 `MYSQL_DATABASE=LectureSignPlatform`（大小写混合）与 PVC 挂载正常；最后核对 Secret 里的 `DB_PASSWORD` 与后端 envFrom 是否同一个 Secret。本次故障里"连库失败"是 mysql 的 Service selector 也写错导致的，属于同一个根因的第二个表现，不要拆成两个工单处理。
