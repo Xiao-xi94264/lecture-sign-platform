@@ -15,17 +15,23 @@
       </div>
 
       <el-row :gutter="16">
-        <el-col :span="6">
+        <el-col :span="8">
           <StatCard title="讲座总数" :value="overview.totalLectures" suffix="场" />
         </el-col>
-        <el-col :span="6">
+        <el-col :span="8">
           <StatCard title="有效报名" :value="overview.totalRegistrations" suffix="人" />
         </el-col>
-        <el-col :span="6">
+        <el-col :span="8">
           <StatCard title="签到人数" :value="overview.totalCheckins" suffix="人" />
         </el-col>
-        <el-col :span="6">
+        <el-col :span="8">
+          <StatCard title="评价总数" :value="overview.totalFeedbacks" suffix="条" />
+        </el-col>
+        <el-col :span="8">
           <StatCard title="平均到场率" :value="overview.attendanceRate" suffix="%" type="success" />
+        </el-col>
+        <el-col :span="8">
+          <StatCard title="平均评分" :value="overview.avgScore" suffix="分" type="warning" />
         </el-col>
       </el-row>
     </el-card>
@@ -92,11 +98,23 @@ async function loadRate() {
     const data = await getAttendanceRate(params)
     rateList.value = data || []
     await nextTick()
-    renderChart()
+    if (rateList.value.length) {
+      renderChart()
+    } else {
+      clearChart()
+    }
   } catch {
     rateError.value = true
+    clearChart()
   } finally {
     rateLoading.value = false
+  }
+}
+
+function clearChart() {
+  if (chartInstance) {
+    chartInstance.dispose()
+    chartInstance = null
   }
 }
 

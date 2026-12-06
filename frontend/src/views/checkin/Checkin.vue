@@ -128,13 +128,18 @@ const selfForm = reactive({ lectureId: '', checkinCode: '' })
 const selfSubmitting = ref(false)
 
 async function onSelfCheckin() {
+  const lectureId = Number(selfForm.lectureId)
   if (!selfForm.lectureId || !selfForm.checkinCode) {
     ElMessage.warning('请填写讲座 ID 和签到码')
     return
   }
+  if (Number.isNaN(lectureId)) {
+    ElMessage.warning('讲座 ID 必须为数字')
+    return
+  }
   selfSubmitting.value = true
   try {
-    await checkinCreate({ lectureId: Number(selfForm.lectureId), checkinCode: selfForm.checkinCode })
+    await checkinCreate({ lectureId, checkinCode: selfForm.checkinCode })
     ElMessage.success('签到成功')
     selfForm.checkinCode = ''
     loadList()
@@ -150,17 +155,23 @@ const batchForm = reactive({ lectureId: '', registrationText: '' })
 const batchSubmitting = ref(false)
 
 async function onBatchCheckin() {
+  const lectureId = Number(batchForm.lectureId)
   const ids = batchForm.registrationText
     .split(/[,，\s]+/)
     .filter(Boolean)
     .map(Number)
+    .filter((n) => !Number.isNaN(n))
   if (!batchForm.lectureId || !ids.length) {
     ElMessage.warning('请填写讲座 ID 和报名记录 ID')
     return
   }
+  if (Number.isNaN(lectureId)) {
+    ElMessage.warning('讲座 ID 必须为数字')
+    return
+  }
   batchSubmitting.value = true
   try {
-    await checkinBatch({ lectureId: Number(batchForm.lectureId), registrationIds: ids })
+    await checkinBatch({ lectureId, registrationIds: ids })
     ElMessage.success('批量核销完成')
     batchForm.registrationText = ''
     loadList()
