@@ -1,0 +1,49 @@
+# 运行记录｜lqk 负责章节（合并进 docs/operation-record.md 第 3 节）
+
+> 格式：时间 / 动作 / 命令或页面路径 / 结果 / 证据编号。
+> 只记「我真的做过并留下证据」的动作；标「待环境」的条目等 Docker / 集群就位后补实测输出与截图。
+
+| # | 时间 | 动作 | 命令 / 路径 | 结果 | 证据 |
+|---|---|---|---|---|---|
+| 1 | 2026-12-06 | 03 分片 DDL 在本机 MySQL 建表实测 | `mysql ... LectureSignPlatform < database/modules/03_lqk_checkin_feedback.sql` | `checkin_record`、`feedback` 两张表建成，字段 / 唯一键 / 索引 / CHECK 约束与设计文档一致，当前为空表 | 待补 `evidence/04-logs-events/db-tables.png` |
+| 2 | 2026-12-06 | 后端编译校验 | `backend/ ./mvnw.cmd -q compile -DskipTests` | EXIT=0，StatsMapper、CurrentUserResolver 及三域骨架编译通过 | 编译输出待补 `evidence/04-logs-events/backend-compile.png` |
+| 3 | 2026-12-06 | 前端构建校验 | `frontend/ npm run build` | EXIT=0，Vite 构建成功，Checkin / Stats / Profile 等页面产物生成 | 构建输出待补 `evidence/01-image/frontend-build.png` |
+| 4 | 2026-12-06 | 提交并推送 lqk 分支 | `git push origin feat/lqk-checkin` | 骨架与文档分文件推送到远程功能分支，未直推 main | 提交数冻结前用 `git shortlog` 回填，见贡献表 |
+| 5 | 待环境 | Compose 起三服务并核对健康状态 | `docker compose config` → `docker compose --profile full up -d --build` → `docker compose ps` | 待补：mysql / backend / frontend 均 running / healthy | `evidence/02-compose/` |
+| 6 | 待环境 | MySQL 数据卷持久化验证（A2 硬验收点） | 停删 mysql 容器 → 重建 → 查表与种子仍在 | 待补：重建后数据不丢 | `evidence/02-compose/mysql-volume-rebuild.png` |
+| 7 | 待环境 | 集群部署与 Endpoints 核对 | `kubectl apply -f k8s/` → `get pods,svc,endpoints` | 待补：Pod Running、Endpoints 非空 | `evidence/03-k8s-deploy/`（lhg 主笔，lqk 补 mysql / events 部分） |
+| 8 | 待环境 | 发布 / 异常发布 / 回滚演练（个人独立一遍） | 见下方命令序列 | 待补：v1→v2、v9 异常、undo 恢复 | `evidence/05-release-rollback/lqk/` |
+| 9 | 待环境 | HPA 观察与压测 | `get hpa` / `describe hpa` / `top pods` + 压测脚本 | 待补：2→4 副本前后对比 | `evidence/06-hpa/` |
+| 10 | 待环境 | MySQL 日志与集群 Events 采集 | `kubectl logs` / `get events --sort-by=.lastTimestamp` | 待补：无反复 Warning / 失败调度 | `evidence/04-logs-events/` |
+
+## 第 8 条命令序列（人人必做，答辩会随机让人复述）
+
+```bash
+# 发布 v1 → v2
+kubectl set image deploy/lecture-sign-platform-backend api=lsp-api:v2 -n lecture-sign-platform
+kubectl rollout status deploy/lecture-sign-platform-backend -n lecture-sign-platform
+kubectl rollout history deploy/lecture-sign-platform-backend -n lecture-sign-platform
+
+# 异常发布：不存在的标签，观察 ImagePullBackOff + Events + 探针不通过
+kubectl set image deploy/lecture-sign-platform-backend api=lsp-api:v9 -n lecture-sign-platform
+kubectl get pods -n lecture-sign-platform
+kubectl describe pod -n lecture-sign-platform <新Pod名> | tail -20
+
+# 回滚到上一版
+kubectl rollout undo deploy/lecture-sign-platform-backend -n lecture-sign-platform
+kubectl rollout status deploy/lecture-sign-platform-backend -n lecture-sign-platform
+
+# 手动扩缩容
+kubectl scale deploy/lecture-sign-platform-backend --replicas=2 -n lecture-sign-platform
+```
+
+> 前提：镜像标签必须带版本号（v1 / v2，禁止 latest），`rollout undo` 才有历史版本可回；后端 Deployment 必须声明 `resources.requests.cpu`，HPA 利用率分母才有值。
+
+## 第 9 条 HPA 观察命令
+
+```bash
+kubectl -n lecture-sign-platform get hpa lecture-sign-platform-backend-hpa
+kubectl -n lecture-sign-platform describe hpa lecture-sign-platform-backend-hpa
+kubectl -n lecture-sign-platform top pods
+# 压测脚本与 2→4 副本前后截图存 evidence/06-hpa/
+```

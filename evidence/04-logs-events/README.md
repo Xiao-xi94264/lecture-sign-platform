@@ -1,0 +1,19 @@
+# evidence/04-logs-events（lqk 份：MySQL 日志 + 集群 Events）
+
+> 每条证据写清：**来源命令、采集时间、观察结论**。backend 日志归 zjx、frontend 日志归 lhg，本目录 lqk 只负责 MySQL 侧日志与集群 Events。
+> 真实输出待 minikube 环境就位后采集，当前为采集清单占位。
+
+## 待采集清单
+
+| 编号 | 采集项 | 命令 | 期望观察 | 截图 / 文件 |
+|---|---|---|---|---|
+| E-1 | MySQL Pod 状态与重启次数 | `kubectl -n lecture-sign-platform get pods -l app.kubernetes.io/name=lecture-sign-platform-mysql -o wide` | Running，RESTARTS 为 0 | `01-mysql-pod.png`（待补） |
+| E-2 | MySQL 日志 | `kubectl -n lecture-sign-platform logs deploy/lecture-sign-platform-mysql --tail=100` | 初始化完成、无反复 crash / 权限报错 | `02-mysql-logs.txt`（待补） |
+| E-3 | Pod 事件 | `kubectl -n lecture-sign-platform describe pod <mysql-pod>` | 无 Unhealthy / FailedMount / OOMKilled | `03-mysql-describe.png`（待补） |
+| E-4 | 集群 Events 排序 | `kubectl -n lecture-sign-platform get events --sort-by=.lastTimestamp` | 无反复 Warning、无失败调度 / 拉取镜像 | `04-events.png`（待补） |
+| E-5 | 后端连库核对 | 后端 `/api/health` 返回 `database: UP` | 后端到 MySQL 链路通 | `05-health-db-up.png`（待补） |
+
+## 判据说明
+
+- Events 里若出现 `BackOff` / `Unhealthy` / `FailedScheduling` / `ImagePullBackOff`，需在运行记录里记录根因与处置。
+- MySQL 数据卷挂载异常会在 describe 的 Volumes 段体现，需对照 PVC 绑定状态。
