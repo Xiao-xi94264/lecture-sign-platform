@@ -1,23 +1,74 @@
--- ============================================================
--- 02 报名 + 名额 + 状态日志（owner: lhg）
--- 表：registration、status_log
--- ============================================================
---
--- 【本域是并发核心，建表时注意三点】
--- 1. registration 上要能支撑"同一学生同一讲座只有一条有效记录"，
---    建议加唯一索引 (lecture_id, user_id, deleted) 或在 Service 层加锁校验。
--- 2. status_log 只追加不修改，是"未签到自动取消"和"到场率"能对上的唯一依据。
---    每次状态流转必须插一条，禁止 UPDATE 已有日志。
--- 3. 状态字段用 TINYINT 存 code，取值见后端 RegistrationStatus 枚举：
---    0 候补 / 1 已报名 / 2 已签到 / 3 已听讲 / 4 已评价 / 5 已归档 / 6 已取消
---
--- 【与其他域的关系】
--- ● 依赖 01 的 lecture、sys_user（外键或逻辑关联，总装时由 lqk 排序）
--- ● lqk 的 checkin_record / feedback 会引用本域的 registration.id
---   所以本表必须先于 03 建，编号顺序不要改
---
--- 公共字段与建表模板见 01_zjx_user_lecture.sql 顶部注释，规则完全一致。
--- ============================================================
+-- =============================================================
+-- 02_lhg_registration.sql
+-- owner: lhg    域: registration（报名 / 名额并发限流 / 候补 / 状态日志）
+-- 建表约定（全组统一）：
+--   1. 主键 BIGINT + 雪花（应用层 ASSIGN_ID 生成），禁止自增
+--   2. 时间字段统一 DATETIME（不用 TIMESTAMP，避免时区坑）
+--   3. 逻辑删除 deleted TINYINT DEFAULT 0
+--   4. 字符集 utf8mb4 / utf8mb4_0900_ai_ci
+--   5. 本文件不写 USE、不写库名（库名由命令行 / 容器环境变量指定，Windows 与 Linux 大小写敏感度不同）
+-- 依赖：lecture.id、sys_user.id（逻辑外键，不建物理外键，便于分片按序总装）
+-- =============================================================
 
--- TODO lhg：registration
--- TODO lhg：status_log
+DROP TABLE IF EXISTS `status_log`;
+DROP TABLE IF EXISTS `registration`;
+
+-- -------------------------------------------------------------
+-- 报名单
+-- 状态：REGISTERED 已报名 / WAITLISTED 候补 / CHECKED_IN 已签到
+--       ATTENDED 已听讲 / REVIEWED 已评价 / ARCHIVED 已归档
+--       NO_SHOW 未签到取消 / CANCELLED 用户取消
+-- -------------------------------------------------------------
+CREATE TABLE `registration` (
+  `id`          BIGINT       NOT NULL                 COMMENT '主键，雪花ID（应用层生成）',
+  `lecture_id`  BIGINT       NOT NULL                 COMMENT '讲座ID（逻辑外键 → lecture.id）',
+  `user_id`     BIGINT       NOT NULL                 COMMENT '报名用户ID（逻辑外键 → sys_user.id）',
+  `status`      VARCHAR(20)  NOT NULL DEFAULT 'REGISTERED'
+                                                      COMMENT '报名单状态，取值见类注释 / RegistrationStatus 枚举',
+  `queue_no`    INT          DEFAULT NULL             COMMENT '候补序号，仅 WAITLISTED 有值，1 为队首；转正后置 NULL',
+  `applied_at`  DATETIME     NOT NULL                 COMMENT '报名提交时间（候补排序、未签到判定的基准时间）',
+  `approved_by` BIGINT       DEFAULT NULL             COMMENT '审核人ID（管理员 / 主讲人）',
+  `approved_at` DATETIME     DEFAULT NULL             COMMENT '审核时间',
+  `remark`      VARCHAR(200) DEFAULT NULL             COMMENT '备注：取消原因 / 未签到说明 / 转正原因',
+  `deleted`     TINYINT      NOT NULL DEFAULT 0       COMMENT '逻辑删除：0 正常 1 删除',
+  `create_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  -- 唯一键：同一讲座同一用户只能有一条记录。
+  -- 取消后"重新报名"不新插一条，而是把原记录从 CANCELLED 复活（见 RegistrationStateMachine），
+  -- 因此本唯一键永远不会和逻辑删除冲突。
+  UNIQUE KEY `uk_lecture_user` (`lecture_id`, `user_id`),
+  -- 我的报名：user_id + status 过滤 + 时间倒序
+  KEY `idx_user_status_applied` (`user_id`, `status`, `applied_at`),
+  -- 候补队列 / 某讲座报名列表：lecture_id + status 过滤，queue_no 用于队首定位
+  KEY `idx_lecture_status_queue` (`lecture_id`, `status`, `queue_no`),
+  -- 定时任务扫描 NO_SHOW 候选
+  KEY `idx_status_applied` (`status`, `applied_at`)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_0900_ai_ci
+  COMMENT = '报名单（lhg：报名 / 名额限流 / 候补）';
+
+-- -------------------------------------------------------------
+-- 报名状态流转日志
+-- 铁律：registration.status 的每一次变更，都由 RegistrationStateMachine.transit() 往本表写一条，
+--       其他模块（auth / lecture / checkin）禁止直接 update registration 表。
+-- -------------------------------------------------------------
+CREATE TABLE `status_log` (
+  `id`              BIGINT       NOT NULL            COMMENT '主键，雪花ID',
+  `registration_id` BIGINT       NOT NULL            COMMENT '报名单ID（逻辑外键 → registration.id）',
+  `from_status`     VARCHAR(20)  DEFAULT NULL        COMMENT '变更前状态，首次报名为 NULL',
+  `to_status`       VARCHAR(20)  NOT NULL            COMMENT '变更后状态',
+  `operator_id`     BIGINT       DEFAULT NULL        COMMENT '操作人ID：用户本人 / 管理员 / 主讲人；定时任务为 NULL',
+  `operator_type`   VARCHAR(20)  NOT NULL DEFAULT 'USER'
+                                                     COMMENT '操作来源：USER 用户 / ADMIN 管理端 / SYSTEM 定时任务',
+  `remark`          VARCHAR(200) DEFAULT NULL        COMMENT '流转说明',
+  `deleted`         TINYINT      NOT NULL DEFAULT 0  COMMENT '逻辑删除：0 正常 1 删除',
+  `create_time`     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_registration_time` (`registration_id`, `create_time`),
+  KEY `idx_create_time` (`create_time`)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_0900_ai_ci
+  COMMENT = '报名状态流转日志（状态机统一写入）';
