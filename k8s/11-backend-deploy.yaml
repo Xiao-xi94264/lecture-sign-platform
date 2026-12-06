@@ -1,0 +1,79 @@
+# 后端部署（lhg）
+# 依赖：01-configmap.yaml（lecture-sign-platform-config）、02-secret.yaml（lecture-sign-platform-secret）、
+#       10-mysql-deploy.yaml 已就绪（Service 名 lecture-sign-platform-mysql）
+# 说明：后端容器内端口 8080，不对外暴露，只由前端 Nginx 通过 Service DNS 访问（见 13-services.yaml）
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lecture-sign-platform-backend
+  namespace: lecture-sign-platform
+  labels:
+    app.kubernetes.io/name: lecture-sign-platform-backend
+    app.kubernetes.io/part-of: lecture-sign-platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: lecture-sign-platform-backend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: lecture-sign-platform-backend
+        app.kubernetes.io/part-of: lecture-sign-platform
+    spec:
+      containers:
+        - name: api
+          # 发布演练：v1 → v2，异常发布用不存在的 lsp-api:v9 触发 ImagePullBackOff，再 rollout undo
+          image: lsp-api:v1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: lecture-sign-platform-config
+            - secretRef:
+                name: lecture-sign-platform-secret
+          env:
+            # 容器内连数据库必须用 Service 名，写 localhost 只会连到 Pod 自己
+            - name: DB_HOST
+              value: lecture-sign-platform-mysql
+            - name: DB_PORT
+              value: "3306"
+            - name: DB_NAME
+              value: LectureSignPlatform
+            - name: TZ
+              value: Asia/Shanghai
+            - name: JAVA_OPTS
+              value: "-XX:MaxRAMPercentage=75.0 -Duser.timezone=Asia/Shanghai"
+          # 启动探针：JVM 冷启动比 HTTP 探针的容忍时间长，先给 150s 的启动窗口，
+          # 否则第一次 liveness 失败会反复重启，看起来像"应用起不来"
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            failureThreshold: 30
+            periodSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 40
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
