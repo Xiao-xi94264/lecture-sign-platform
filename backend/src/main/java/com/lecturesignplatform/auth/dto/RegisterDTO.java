@@ -24,7 +24,7 @@ public class RegisterDTO {
     @Pattern(regexp = "^[a-zA-Z0-9_]{4,20}$", message = "用户名须为 4-20 位字母、数字或下划线")
     private String username;
 
-    @Schema(description = "明文密码，6-32 位", example = "LSP@2026")
+    @Schema(description = "明文密码，6-32 位", example = "Abc@123456")
     @NotBlank(message = "请输入密码")
     @Size(min = 6, max = 32, message = "密码长度须为 6-32 位")
     private String password;
