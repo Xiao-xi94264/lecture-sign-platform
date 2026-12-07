@@ -1,0 +1,114 @@
+### LectureSignPlatform｜报名域接口测试集合（lhg）
+### 用法：IDEA 里直接打开本文件可逐条发送；Apifox 用"导入 → HTTP 文件"导入后即为一个集合。
+### 变量：先执行"00 登录"拿 token，脚本会自动写入 token 变量（其他模块的用例由各自作者补齐）
+
+@host = http://127.0.0.1:8080
+@token = 请替换为登录后的 JWT
+@lectureId = 2001
+@registrationId = 3001
+
+### 00 登录（zjx 的接口，这里只为拿 token）
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "student01",
+  "password": "<测试账号密码>"
+}
+
+> {%
+  client.global.set("token", response.body.data.token);
+%}
+
+### 01 报名成功（有名额 → REGISTERED，期望 code=0，status=REGISTERED）
+POST {{host}}/api/lectures/{{lectureId}}/registrations
+Authorization: Bearer {{token}}
+
+### 02 重复报名（期望 code=20003 你已报名该讲座）
+POST {{host}}/api/lectures/{{lectureId}}/registrations
+Authorization: Bearer {{token}}
+
+### 03 名额已满自动转候补（把 capacity 调到 1，用第二个账号报名，期望 status=WAITLISTED，queueNo=1）
+POST {{host}}/api/lectures/{{lectureId}}/registrations
+Authorization: Bearer {{token}}
+
+### 04 我的报名（期望 code=0，data 为 PageVO{records,total,page,pageSize}）
+GET {{host}}/api/registrations/mine?page=1&pageSize=10
+Authorization: Bearer {{token}}
+
+### 05 我的报名 + 状态过滤（期望只返回 WAITLISTED）
+GET {{host}}/api/registrations/mine?page=1&pageSize=10&status=WAITLISTED
+Authorization: Bearer {{token}}
+
+### 06 报名详情（期望含 logs 时间线 与 allowedActions）
+GET {{host}}/api/registrations/{{registrationId}}
+Authorization: Bearer {{token}}
+
+### 07 某讲座报名列表（管理员/主讲人 token，期望 code=0）
+GET {{host}}/api/lectures/{{lectureId}}/registrations?page=1&pageSize=10
+Authorization: Bearer {{token}}
+
+### 08 候补队列（期望按 queueNo 正序，队号 1 在队首）
+GET {{host}}/api/registrations/waitlist?lectureId={{lectureId}}&page=1&pageSize=10
+Authorization: Bearer {{token}}
+
+### 09 审核报名（只有 REGISTERED 可审核，期望 code=0，approvedAt 有值）
+PATCH {{host}}/api/registrations/{{registrationId}}/approve
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "remark": "主讲人审核通过"
+}
+
+### 10 候补转正（有余量 → code=0 status=REGISTERED；无名额 → code=20005）
+PATCH {{host}}/api/registrations/{{registrationId}}/promote
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "remark": "空余名额，候补转正"
+}
+
+### 11 取消报名（本人 token，期望 code=0；若原占名额，候补队首自动转正）
+DELETE {{host}}/api/registrations/{{registrationId}}
+Authorization: Bearer {{token}}
+
+### 12 未签到取消（管理员 token，期望 code=0，状态变 NO_SHOW）
+PATCH {{host}}/api/registrations/{{registrationId}}/cancel
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "remark": "讲座开始后未签到，系统取消"
+}
+
+### 13 异常：越权取消别人的报名（期望 code=20006）
+DELETE {{host}}/api/registrations/3002
+Authorization: Bearer {{token}}
+
+### 14 异常：非法状态流转（对已 NO_SHOW 的单再取消，期望 code=20001）
+DELETE {{host}}/api/registrations/3008
+Authorization: Bearer {{token}}
+
+### 15 异常：报名未发布的讲座（期望 code=20004）
+POST {{host}}/api/lectures/999999/registrations
+Authorization: Bearer {{token}}
+
+### 16 异常：未登录访问（期望 401）
+GET {{host}}/api/registrations/mine
+
+### 17 异常：学生访问"某讲座报名列表"（期望 code=20006 仅管理员或主讲人）
+GET {{host}}/api/lectures/{{lectureId}}/registrations
+Authorization: Bearer {{token}}
+
+### 18 并发抢名额（用 shell 脚本并发，见下）
+# for i in $(seq 1 20); do
+#   curl -s -X POST "http://127.0.0.1:8080/api/lectures/2001/registrations" \
+#     -H "Authorization: Bearer $TOKEN_$i" &
+# done; wait
+# 断言：capacity=5 时，REGISTERED 恰好 5 条，其余全是 WAITLISTED 且队号 1..15 不重号
+# 验证 SQL：
+#   SELECT status, COUNT(*) FROM registration WHERE lecture_id=2001 GROUP BY status;
+#   SELECT queue_no, COUNT(*) FROM registration WHERE lecture_id=2001 AND status='WAITLISTED' GROUP BY queue_no HAVING COUNT(*)>1;
