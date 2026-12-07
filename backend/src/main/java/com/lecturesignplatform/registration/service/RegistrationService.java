@@ -56,7 +56,7 @@ public class RegistrationService {
             RegistrationStatus.REGISTERED,
             RegistrationStatus.CHECKED_IN,
             RegistrationStatus.ATTENDED,
-            RegistrationStatus.REVIEWED);
+            RegistrationStatus.EVALUATED);
 
     private final RegistrationMapper registrationMapper;
     private final StatusLogMapper statusLogMapper;
@@ -122,7 +122,7 @@ public class RegistrationService {
 
     /** 取消过的报名单重新报名 */
     private RegistrationVO revive(Registration exist, LectureBrief lecture, Long userId) {
-        long occupied = registrationMapper.countOccupiedForUpdate(lecture.getId());
+        long occupied = registrationMapper.countOccupiedForUpdate(lecture.id());
         boolean hasSeat = lecture.unlimited() || occupied < lecture.capacity();
         RegistrationStatus target = hasSeat ? RegistrationStatus.REGISTERED : RegistrationStatus.WAITLISTED;
 
@@ -135,7 +135,7 @@ public class RegistrationService {
                 .set(Registration::getAppliedAt, LocalDateTime.now());
         Integer queueNo = null;
         if (target == RegistrationStatus.WAITLISTED) {
-            queueNo = registrationMapper.maxWaitlistQueueNo(lecture.getId()) + 1;
+            queueNo = registrationMapper.maxWaitlistQueueNo(lecture.id()) + 1;
             fix.set(Registration::getQueueNo, queueNo);
         }
         registrationMapper.update(null, fix);

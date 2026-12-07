@@ -22,7 +22,7 @@ public interface RegistrationMapper extends BaseMapper<Registration> {
     /**
      * 统计某讲座已占用名额的数量，并对该区间加锁（并发报名的串行化点）。
      * <p>
-     * 占用名额的状态：REGISTERED / CHECKED_IN / ATTENDED / REVIEWED。
+     * 占用名额的状态：REGISTERED / CHECKED_IN / ATTENDED / EVALUATED。
      * WAITLISTED 不占名额；CANCELLED / NO_SHOW / ARCHIVED 已释放。
      */
     @Select("""
@@ -30,7 +30,7 @@ public interface RegistrationMapper extends BaseMapper<Registration> {
               FROM registration
              WHERE lecture_id = #{lectureId}
                AND deleted = 0
-               AND status IN ('REGISTERED', 'CHECKED_IN', 'ATTENDED', 'REVIEWED')
+               AND status IN ('REGISTERED', 'CHECKED_IN', 'ATTENDED', 'EVALUATED')
              FOR UPDATE
             """)
     long countOccupiedForUpdate(@Param("lectureId") Long lectureId);

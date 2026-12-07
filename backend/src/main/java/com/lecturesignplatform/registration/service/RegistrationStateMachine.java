@@ -29,7 +29,7 @@ import java.util.Set;
  * 任何模块绕过它直接 {@code update registration set status = ...}，status_log 就会缺口，
  * 状态机与日志这一评分点直接掉档。
  * <p>
- * 主流程：REGISTERED → CHECKED_IN → ATTENDED → REVIEWED → ARCHIVED
+ * 主流程：REGISTERED → CHECKED_IN → ATTENDED → EVALUATED → ARCHIVED
  * 异常分支：名额满 → WAITLISTED →（释放名额）→ REGISTERED；未签到 → NO_SHOW；用户取消 → CANCELLED
  *
  * @author lhg
@@ -68,9 +68,9 @@ public class RegistrationStateMachine {
                 RegistrationStatus.ATTENDED,
                 RegistrationStatus.ARCHIVED));
         map.put(RegistrationStatus.ATTENDED, EnumSet.of(
-                RegistrationStatus.REVIEWED,
+                RegistrationStatus.EVALUATED,
                 RegistrationStatus.ARCHIVED));
-        map.put(RegistrationStatus.REVIEWED, EnumSet.of(
+        map.put(RegistrationStatus.EVALUATED, EnumSet.of(
                 RegistrationStatus.ARCHIVED));
         map.put(RegistrationStatus.ARCHIVED, EnumSet.noneOf(RegistrationStatus.class));
         map.put(RegistrationStatus.NO_SHOW, EnumSet.noneOf(RegistrationStatus.class));
@@ -172,7 +172,7 @@ public class RegistrationStateMachine {
             case WAITLISTED -> "候补中";
             case CHECKED_IN -> "已签到";
             case ATTENDED -> "已听讲";
-            case REVIEWED -> "已评价";
+            case EVALUATED -> "已评价";
             case ARCHIVED -> "已归档";
             case NO_SHOW -> "未签到取消";
             case CANCELLED -> "已取消";

@@ -269,7 +269,7 @@ const statusTagType = (status) => {
     WAITLISTED: 'warning',
     CHECKED_IN: 'primary',
     ATTENDED: 'primary',
-    REVIEWED: 'info',
+    EVALUATED: 'info',
     ARCHIVED: 'info',
     NO_SHOW: 'danger',
     CANCELLED: 'info'

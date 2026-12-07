@@ -16,7 +16,7 @@ DROP TABLE IF EXISTS `registration`;
 -- -------------------------------------------------------------
 -- 报名单
 -- 状态：REGISTERED 已报名 / WAITLISTED 候补 / CHECKED_IN 已签到
---       ATTENDED 已听讲 / REVIEWED 已评价 / ARCHIVED 已归档
+--       ATTENDED 已听讲 / EVALUATED 已评价 / ARCHIVED 已归档
 --       NO_SHOW 未签到取消 / CANCELLED 用户取消
 -- -------------------------------------------------------------
 CREATE TABLE `registration` (

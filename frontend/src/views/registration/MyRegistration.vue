@@ -82,7 +82,7 @@ const statusOptions = [
   { label: '候补中', value: 'WAITLISTED' },
   { label: '已签到', value: 'CHECKED_IN' },
   { label: '已听讲', value: 'ATTENDED' },
-  { label: '已评价', value: 'REVIEWED' },
+  { label: '已评价', value: 'EVALUATED' },
   { label: '已归档', value: 'ARCHIVED' },
   { label: '未签到取消', value: 'NO_SHOW' },
   { label: '已取消', value: 'CANCELLED' }
@@ -168,7 +168,7 @@ const statusTagType = (status) => {
     WAITLISTED: 'warning',
     CHECKED_IN: 'primary',
     ATTENDED: 'primary',
-    REVIEWED: 'info',
+    EVALUATED: 'info',
     ARCHIVED: 'info',
     NO_SHOW: 'danger',
     CANCELLED: 'info'

@@ -8,18 +8,18 @@ export default [
     path: '/registrations',
     name: 'MyRegistration',
     component: () => import('@/views/registration/MyRegistration.vue'),
-    meta: { title: '我的报名', icon: 'Tickets', roles: ['STUDENT', 'TEACHER', 'ADMIN'] }
+    meta: { title: '我的报名', icon: 'Tickets', roles: [1, 2, 3] }
   },
   {
     path: '/registrations/:id',
     name: 'RegistrationDetail',
     component: () => import('@/views/registration/RegistrationDetail.vue'),
-    meta: { title: '报名详情', hidden: true, roles: ['STUDENT', 'TEACHER', 'ADMIN'] }
+    meta: { title: '报名详情', hidden: true, roles: [1, 2, 3] }
   },
   {
     path: '/waitlist',
     name: 'WaitlistManage',
     component: () => import('@/views/registration/WaitlistManage.vue'),
-    meta: { title: '候补与名额', icon: 'Sort', roles: ['TEACHER', 'ADMIN'] }
+    meta: { title: '候补与名额', icon: 'Sort', roles: [2, 3] }
   }
 ]

@@ -14,7 +14,7 @@ Content-Type: application/json
 
 {
   "username": "student01",
-  "password": "123456"
+  "password": "<测试账号密码>"
 }
 
 > {%
