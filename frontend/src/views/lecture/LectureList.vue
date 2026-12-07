@@ -28,10 +28,12 @@
         @change="load"
         @retry="load"
       >
-        <!-- 讲座：标题 + 主讲人，标题不再跳详情（详情路由下一批交付） -->
+        <!-- 讲座：标题可点进详情 + 主讲人 -->
         <template #lectureInfo="{ row }">
           <div class="lecture-cell">
-            <span class="title">{{ row.title }}</span>
+            <el-link type="primary" :underline="false" class="title" @click="goDetail(row.id)">
+              {{ row.title }}
+            </el-link>
             <span class="sub">
               {{ row.speaker }}<template v-if="row.speakerTitle">（{{ row.speakerTitle }}）</template>
             </span>
@@ -69,10 +71,10 @@
           <!-- 主办方 / 管理员视角。必须按行判定 ownerOrAdmin，不能只看角色：
                主办方在列表里也能看到别人创建的已发布讲座，若只按 roleCode 显示按钮，
                会出现「按钮看得见、点了后端报无权限」的尴尬 -->
-          <template v-if="canOperate(row)">
+          <template v-if="canOperateRow(row)">
             <el-button v-if="row.canEdit" link type="primary" @click="openEdit(row)">编辑</el-button>
             <el-button
-              v-for="item in transitionsOf(row)"
+              v-for="item in transitionsOf(row.status)"
               :key="item.to"
               link
               :type="item.type"
@@ -97,11 +99,13 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import SearchBar from '@/components/SearchBar.vue'
 import PaginationTable from '@/components/PaginationTable.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import LectureForm from './LectureForm.vue'
+import { canOperate, transitionsOf, transitionTip } from './rules'
 import { LECTURE_STATUS, changeLectureStatus, deleteLecture, getLectureList } from '@/api/lecture'
 import { registerLecture } from '@/api/registration'
 import { useUserStore } from '@/stores/user'
@@ -119,21 +123,17 @@ import { useUserStore } from '@/stores/user'
  */
 
 const userStore = useUserStore()
+const router = useRouter()
 
 const isStudent = computed(() => Number(userStore.roleCode) === 1)
 /** 能新建讲座的角色：主办方与管理员（后端同样校验，这里只为不显示无用按钮） */
 const canManage = computed(() => [2, 3].includes(Number(userStore.roleCode)))
 
 /**
- * 能否操作某一行（编辑 / 流转 / 删除）。
- *
- * 三条判断缺一不可：管理员全放行；主办方只能动**自己创建的**；
- * 学生一律不放行。组织者 ID 是 Long 序列化后的字符串，必须转成 String 再比，
- * 否则 `1234 === 1234` 在类型不一致时会得到 false，按钮永远不出现。
+ * 能否操作某一行（编辑 / 流转 / 删除）。规则在 rules.js 里，与详情页共用一份，
+ * 这里只做一次 store → 纯函数的参数绑定。
  */
-const canOperate = (row) =>
-  Number(userStore.roleCode) === 3 ||
-  (Number(userStore.roleCode) === 2 && String(row.organizerId) === String(userStore.userId))
+const canOperateRow = (row) => canOperate(userStore.roleCode, userStore.userId, row)
 
 /* ---------------- 查询条件 ---------------- */
 
@@ -222,36 +222,12 @@ const load = async () => {
 
 /* ---------------- 状态流转 ---------------- */
 
-/**
- * 可流转目标表。**这是 LectureStateMachine 的前端镜像，只用于决定显示哪些按钮**，
- * 真正的合法性校验在后端（非法返回 11002）。前端复制一份是为了避免
- * 「先点一下，请求失败，才知道不能这么操作」这种体验。
- *
- * 与后端一致的两条约束：
- *  - 不允许回退；
- *  - 已发布可以直接「开始」（不必先点「截止报名」），但已开始不能退回「已截止」。
- */
-const TRANSITIONS = {
-  0: [{ to: 1, label: '发布', type: 'primary' }],
-  1: [
-    { to: 2, label: '截止', type: 'warning' },
-    { to: 3, label: '开始', type: 'success' }
-  ],
-  2: [{ to: 3, label: '开始', type: 'success' }],
-  3: [{ to: 4, label: '结束', type: 'warning' }],
-  4: [{ to: 5, label: '归档', type: 'info' }]
-}
-
-const transitionsOf = (row) => TRANSITIONS[Number(row.status)] || []
-
+// 可流转目标表与提示文案统一放在 rules.js，详情页共用同一份，避免两页说法不一致
 const transitioningId = ref(null)
 const transitioningTo = ref(null)
 
 const handleTransition = async (row, item) => {
-  // 发布是不可逆的分水岭：学生从此可见、签到码自动生成，所以单独给一段更明确的提示
-  const tip = Number(row.status) === 0
-    ? `「${row.title}」发布后将对学生可见，并自动生成签到码。发布后不能退回草稿，确定发布吗？`
-    : `确定将「${row.title}」变更为「${item.label}」状态吗？该操作不可撤销。`
+  const tip = transitionTip(row, item)
   try {
     await ElMessageBox.confirm(tip, item.label, { type: 'warning', confirmButtonText: '确定' })
   } catch {
@@ -347,6 +323,8 @@ const onFormSuccess = () => {
 }
 
 /* ---------------- 工具 ---------------- */
+
+const goDetail = (id) => router.push(`/lectures/${id}`)
 
 /** 后端已统一输出 `yyyy-MM-dd HH:mm:ss`，这里只做「去掉秒」的展示级裁剪 */
 const formatTime = (value) => (value ? String(value).replace('T', ' ').slice(0, 16) : '-')
