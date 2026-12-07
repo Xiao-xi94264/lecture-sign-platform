@@ -1,6 +1,8 @@
 ### LectureSignPlatform｜评价域接口测试集合（lqk）
 ### 用法：IDEA 里直接打开本文件可逐条发送；Apifox 用"导入 → HTTP 文件"导入后即为一个集合。
 ### 变量：先执行"00 登录"拿 token（登录接口属 zjx，此处只为拿凭证）
+### 落地状态：03 GET /feedbacks 只读列表已落地可跑；01/02/04/05/06/07 为写链路，待报名域
+###           对外暴露 ATTENDED→EVALUATED 状态推进端口后接通，当前发送会 404/报错，属预期。
 @host = http://127.0.0.1:8080
 @token = 请替换为登录后的 JWT
 @lectureId = 2003
@@ -18,7 +20,7 @@ Content-Type: application/json
   client.global.set("token", response.body.data.token);
 %}
 
-### 01 提交评价成功（已听讲的报名单，期望 code=0；状态 ATTENDED → REVIEWED，走报名状态机）
+### 01 提交评价成功【写链路·待报名端口】（已听讲的报名单，期望 code=0；状态 ATTENDED → EVALUATED，走报名状态机）
 POST {{host}}/api/feedbacks
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -29,7 +31,7 @@ Content-Type: application/json
   "anonymous": 0
 }
 
-### 02 只打分不写评语（content 可空，期望 code=0）
+### 02 只打分不写评语【写链路·待报名端口】（content 可空，期望 code=0）
 POST {{host}}/api/feedbacks
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -39,11 +41,11 @@ Content-Type: application/json
   "anonymous": 1
 }
 
-### 03 讲座评价列表分页（按讲座聚合，期望 code=0，data 为 PageVO）
+### 03 讲座评价列表分页【只读·已落地】（按讲座聚合，期望 code=0，data 为 PageVO）
 GET {{host}}/api/feedbacks?lectureId={{lectureId}}&page=1&pageSize=10
 Authorization: Bearer {{token}}
 
-### 04 异常：重复评价（同一条报名单再次提交，期望 code=31001）
+### 04 异常：重复评价【写链路·待报名端口】（同一条报名单再次提交，期望 code=31001）
 POST {{host}}/api/feedbacks
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -53,7 +55,7 @@ Content-Type: application/json
   "anonymous": 0
 }
 
-### 05 异常：未听完就评价（报名单处于 REGISTERED / CHECKED_IN，期望 code=31002）
+### 05 异常：未听完就评价【写链路·待报名端口】（报名单处于 REGISTERED / CHECKED_IN，期望 code=31002）
 POST {{host}}/api/feedbacks
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -63,7 +65,7 @@ Content-Type: application/json
   "anonymous": 0
 }
 
-### 06 异常：评分越界（score=6 或 0，期望 code=31003 / 参数校验失败）
+### 06 异常：评分越界【写链路·待报名端口】（score=6 或 0，期望 code=31003 / 参数校验失败）
 POST {{host}}/api/feedbacks
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -73,7 +75,7 @@ Content-Type: application/json
   "anonymous": 0
 }
 
-### 07 异常：未登录提交评价（期望 401）
+### 07 异常：未登录提交评价【写链路·待报名端口】（期望 401）
 POST {{host}}/api/feedbacks
 Content-Type: application/json
 {

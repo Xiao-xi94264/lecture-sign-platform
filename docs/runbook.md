@@ -40,6 +40,10 @@ mysql -h127.0.0.1 -P3306 -ulsp -p LectureSignPlatform < database/schema.sql
 mysql -h127.0.0.1 -P3306 -ulsp -p LectureSignPlatform < database/seed.sql
 ```
 
+> 本地实测（2026-12-07，MySQL 8.0.27，`lower_case_table_names=1`）：总装导入 EXIT=0，七表行数
+> `sys_role 3 / sys_user 10 / lecture 10 / registration 12 / status_log 15 / checkin_record 7 / feedback 2`。
+> 种子中 3001 / 3011 / 3012 有签到记录但报名单仍为 `REGISTERED`、3010 链路过短，属 02 分片自洽瑕疵，待 lhg 修种子后归一。
+
 ### 2.2 后端
 
 ```bash

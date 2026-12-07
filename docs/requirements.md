@@ -182,7 +182,7 @@
 | FR-C03 | 签到记录查询 | 按讲座分页；含操作人与时间 | ⏳ |
 | FR-C04 | 标记已听讲 | 由签到推进到 `ATTENDED`，可批量 | ⏳ |
 
-> FR-C01～FR-C04 的 DTO / Entity / Mapper / VO 与前端页面已在 `feat/lqk-checkin` 分支，Controller 与 Service 尚未提交。
+> FR-C03 签到记录查询、FR-F02 评价列表、FR-S01～S03 统计聚合的 Controller / Service 已在 `feat/lqk-checkin` 分支落地并通过编译；FR-C01/C02/C04、FR-F01/F03 写链路待报名域对外暴露状态推进端口后接通。
 
 ### 4.5 评价（owner: lqk）
 
@@ -280,7 +280,7 @@ WAITLISTED ──转正──▶ REGISTERED ──签到──▶ CHECKED_IN ─
 | BR-06 | **并发扣名额**：报名在事务内先 `SELECT ... FOR UPDATE` 统计占用数再判定是否有座，避免两个请求同时读到"还剩 1 个"而超额 |
 | BR-07 | **取消无时间限制**：当前实现不限制"开始前 N 小时不可取消"，取消即释放名额并触发候补补位。若后续要加限制，须同步前端提示与测试用例 |
 | BR-08 | **未签到判定**：判定基准是 `end_time < now`（讲座已结束），状态是人工点的、会漏点，不能作为基准。定时任务每 10 分钟扫一次，只处理**最近 24 小时内结束**、非 `DRAFT` 的讲座——`markNoShowByLecture` 是"整场 `REGISTERED` 批量转 `NO_SHOW`"且无"已判定"标记，窗口过大会把演示库中的历史报名单当场改坏 |
-| BR-09 | **到场率**：分母为"有效报名数"= `REGISTERED/CHECKED_IN/ATTENDED/EVALUATED/ARCHIVED` 之和（不含 `WAITLISTED` 与 `CANCELLED`），分子为 `CHECKED_IN/ATTENDED/EVALUATED/ARCHIVED` 之和；讲座无有效报名时返回 0 而不是抛除零。**口径待 lqk 实现统计时确认**，改动需同步统计页文案与 JavaWeb 报告 |
+| BR-09 | **到场率**：分母为"有效报名数"，口径与 BR-01 占用名额一致 = `REGISTERED/CHECKED_IN/ATTENDED/EVALUATED` 之和（不含 `WAITLISTED` / `CANCELLED` / `NO_SHOW` / `ARCHIVED`）；分子为 `checkin_record` 中实际核销签到的记录数（一人一场一条，按 `registration_id` 唯一）。讲座无有效报名时返回 0 而不是抛除零。**口径已与 `StatsService` 对齐**（2026-12-07）：到场率保留两位小数、均分保留一位，分母为 0 兜底返回 0 不返回 null |
 | BR-10 | **跨域数据读取**：只允许调用对方 Service 或通过端口（`LectureQueryPort` / `UserLookupPort`）读取；**禁止注入他人 Mapper、禁止跨域 JOIN**，否则两个域的表结构互相锁死 |
 | BR-11 | **逻辑删除**：所有业务表 `deleted TINYINT DEFAULT 0` + `@TableLogic`；唯一键不含 `deleted`，删除后标识不可复用（避免历史报名单指向歧义） |
 | BR-12 | **审计字段**：`create_time` / `update_time` 由 MyBatis-Plus 自动填充；`update(wrapper)` 形式不触发填充，必须手工 set `update_time` |
@@ -517,8 +517,8 @@ WAITLISTED ──转正──▶ REGISTERED ──签到──▶ CHECKED_IN ─
 | 编号 | 问题 | 影响 | 处理 |
 |---|---|---|---|
 | R-01 | `20xxx` 错误码在 `ResultCode` 与 `RegistrationErrorCodes` 两处定义（当前取值一致） | 改一处忘另一处会导致文档与返回码不符 | 已对齐取值并加注释；M5 统一收敛到 `ResultCode`，报名域常量改为引用 |
-| R-02 | `feat/lqk-checkin` 的 `CurrentUserResolver` 仍保留 `X-User-Id` / `X-User-Role` 请求头兜底 | 持学生 token 加一个 `X-User-Role: ADMIN` 即可越权 | 合并前必须删除（lhg 侧已删） |
-| R-03 | `feat/lqk-checkin` 尚未提交 Controller / Service | 签到、评价、统计三条链路未闭环，主流程演示缺后半段 | 由 lqk 补齐后按其分支 PR 合并 |
+| R-02 | ~~`feat/lqk-checkin` 的 `CurrentUserResolver` 保留请求头兜底~~ | 持学生 token 加 `X-User-Role: ADMIN` 即可越权 | **已解决**：4fa884e 删除该解析器，签到/评价/统计统一走 `common.UserContext`，不读请求头身份 |
+| R-03 | `feat/lqk-checkin` 写链路未闭环 | 签到、评价主流程后半段待报名域状态推进端口 | 只读列表与统计聚合已提交分支；写链路待 lhg 暴露 `REGISTERED→CHECKED_IN→ATTENDED→EVALUATED` 方法后接通，再走 PR 合并 |
 | R-04 | 种子数据 2002 标注"名额已满"，但只种了 3 条候补、没有 `REGISTERED` 记录 | 演示"名额已满"时页面仍显示剩余名额，叙事不自洽 | 二选一：补 `REGISTERED` 记录，或把 2002 的 `capacity` 调整为与候补数匹配 |
 | R-05 | 本机 MySQL 为 9.7.1，基线容器为 8.0.40 | 本机验证通过的新语法搬进容器可能失败 | DDL 只用 8.0 已有特性；容器化后再跑一遍冒烟 |
 | R-06 | 登录接口无失败次数限制 | 暴力破解成本低 | 课程范围内接受，报告中列入"已知限制" |

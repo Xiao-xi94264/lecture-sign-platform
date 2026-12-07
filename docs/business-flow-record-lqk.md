@@ -48,7 +48,7 @@
 | 页面表现 | 成功后提示「评价成功」；匿名评价在列表不展示评价人昵称 |
 | 接口 | `POST /api/feedbacks`，入参 `{ registrationId, score, content?, anonymous }` |
 | 落库 | `feedback` 新增 1 行：registration_id、lecture_id、score、content、anonymous、create_time；唯一键 `(registration_id, deleted)` 保证一单一条 |
-| 状态推进 | 报名单状态由状态机推进为 REVIEWED（已评价） |
+| 状态推进 | 报名单状态由状态机推进为 EVALUATED（已评价） |
 | 截图 | `evidence/flow/3-4-feedback-submit.png`、`3-4-feedback-list.png`（待补） |
 
 ## 3.5 统计总览与到场率
