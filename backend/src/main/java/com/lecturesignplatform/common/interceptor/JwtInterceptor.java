@@ -2,6 +2,7 @@ package com.lecturesignplatform.common.interceptor;
 
 import com.lecturesignplatform.common.context.LoginUser;
 import com.lecturesignplatform.common.context.UserContext;
+import com.lecturesignplatform.common.enums.Role;
 import com.lecturesignplatform.common.exception.BizException;
 import com.lecturesignplatform.common.result.ResultCode;
 import com.lecturesignplatform.common.util.JwtUtil;
@@ -26,6 +27,18 @@ import org.springframework.web.servlet.HandlerInterceptor;
 @Component
 @RequiredArgsConstructor
 public class JwtInterceptor implements HandlerInterceptor {
+
+    /**
+     * 跨域共享的请求属性键。<b>这是全组唯一的鉴权出口契约</b>：
+     * 报名域（lhg）的 {@code CurrentUserResolver}、签到域（lqk）的同名类都按这两个键读取，
+     * 三个域因此不需要互相依赖对方的上下文类。
+     * <p>
+     * 用 request attribute 而不是只放 ThreadLocal，是因为组员的解析器已经按 attribute 写好了；
+     * 换键名等于让两个人同时改代码。
+     */
+    public static final String ATTR_USER_ID = "userId";
+    public static final String ATTR_ROLE = "role";
+    public static final String ATTR_ROLE_CODE = "roleCode";
 
     private final JwtUtil jwtUtil;
 
@@ -54,7 +67,24 @@ public class JwtInterceptor implements HandlerInterceptor {
         }
 
         UserContext.set(user);
+        // 再发布一份到 request 上，供组员的 CurrentUserResolver 读取（见类注释的契约说明）
+        publishToRequest(request, user);
         return true;
+    }
+
+    /**
+     * 把登录态写进 request attribute。
+     *
+     * <p>{@code role} 写的是 {@link Role} 枚举常量名（STUDENT / ORGANIZER / ADMIN），
+     * 不是中文描述，也不是"teacher"这类同义词——报名域早期按 "TEACHER" 判定主讲人，
+     * 与枚举名不一致会让主办方在审核/转正接口上被当成学生拦掉，且不报错。
+     * 这类"静默降权"最难排查，所以口径统一在枚举上，谁要判断角色就去比枚举。</p>
+     */
+    private void publishToRequest(HttpServletRequest request, LoginUser user) {
+        request.setAttribute(ATTR_USER_ID, user.id());
+        request.setAttribute(ATTR_ROLE_CODE, user.roleCode());
+        Role role = Role.ofNullable(user.roleCode());
+        request.setAttribute(ATTR_ROLE, role == null ? null : role.name());
     }
 
     /**
