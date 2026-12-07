@@ -16,4 +16,18 @@ public class CheckinQueryDTO extends PageQuery {
 
     /** 用户 ID（按学生查签到记录时传入，管理员/主讲人视角） */
     private Long userId;
+
+    /** 归一化后的页码，越界回落 1 */
+    public long safePage() {
+        return getPage() < 1 ? 1 : getPage();
+    }
+
+    /** 归一化后的每页条数，上限 100 */
+    public long safePageSize() {
+        long size = getPageSize();
+        if (size < 1) {
+            return 10L;
+        }
+        return Math.min(size, 100L);
+    }
 }

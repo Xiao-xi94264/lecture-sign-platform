@@ -13,9 +13,9 @@ import java.util.List;
 /**
  * 统计聚合 Mapper（owner: lqk）。
  *
- * <p>只做只读聚合，读取 registration / checkin_record / feedback 三张表，
- * 不写别人的表，也不注入别的域的 Mapper。讲座标题、讲座总数由 Service 层
- * 经讲座域端口回填，本接口不直接查尚未落地的 lecture 表。</p>
+ * <p>只做只读聚合，读取 registration / checkin_record / feedback / lecture 四张表，
+ * 不写别人的表，也不注入别的域的 Mapper。讲座标题由 Service 层经讲座域端口回填；
+ * 讲座总数在本 Mapper 内只读 COUNT，不做关联 JOIN。</p>
  *
  * <p>口径约定（与 VO 注释一致）：</p>
  * <ul>
@@ -113,6 +113,13 @@ public interface StatsMapper {
     List<LectureStatsVO> countCheckinsByLecture(@Param("lectureId") Long lectureId,
                                                 @Param("startDate") LocalDate startDate,
                                                 @Param("endDate") LocalDate endDate);
+
+    /**
+     * 全站讲座总数（只读 lecture 表，不写）。
+     * 与报名/签到/评价聚合分开查询，避免子查询嵌套过多。
+     */
+    @Select("SELECT COUNT(*) FROM lecture WHERE deleted = 0")
+    Long countLectures();
 
     /**
      * 按讲座统计评价条数与平均评分，返回行填充 lectureId、feedbackCount、avgScore。
