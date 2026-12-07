@@ -39,6 +39,7 @@ public enum ResultCode {
     OLD_PASSWORD_ERROR(10004, "原密码不正确"),
     USER_NOT_FOUND(10005, "用户不存在"),
     USERNAME_DUPLICATE(10006, "用户名已存在"),
+    STUDENT_NO_DUPLICATE(10007, "该学号已被注册"),
     LECTURE_NOT_FOUND(11001, "讲座不存在"),
     LECTURE_STATUS_ILLEGAL(11002, "当前讲座状态不允许该操作"),
     LECTURE_TIME_CONFLICT(11003, "讲座时间与已有安排冲突"),
