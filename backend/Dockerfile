@@ -8,6 +8,21 @@
 FROM maven:3.9.9-eclipse-temurin-17 AS build
 WORKDIR /build
 
+# Maven 仓库指向阿里云镜像。
+# 直连 repo.maven.apache.org 在国内实测约 250 KB/s，Spring Boot + Knife4j 全套依赖
+# 要下 100 MB 以上，单次构建会拖到 30 分钟以上（实测超时中断）。
+# 阿里云是 central 的只读镜像，group/artifact/version 完全一致，不影响依赖可复现性。
+RUN mkdir -p /root/.m2 && printf '%s\n' \
+      '<settings>' \
+      '  <mirrors>' \
+      '    <mirror>' \
+      '      <id>aliyun-public</id>' \
+      '      <mirrorOf>central</mirrorOf>' \
+      '      <url>https://maven.aliyun.com/repository/public</url>' \
+      '    </mirror>' \
+      '  </mirrors>' \
+      '</settings>' > /root/.m2/settings.xml
+
 # 先只拷 pom 并预热依赖仓库：只改业务代码时这一层命中缓存，不会重新拉依赖
 # -B 批处理模式（日志不刷进度条）；-q 只报错误，构建日志干净
 COPY pom.xml ./
