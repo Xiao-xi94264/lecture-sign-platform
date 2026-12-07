@@ -15,8 +15,13 @@ import { getToken, clearAuthStorage } from '@/utils/auth'
 
 export const SUCCESS_CODE = 0
 
-/** 这几个码表示登录态失效，需要踢回登录页 */
-export const UNAUTHORIZED_CODES = [40003, 401]
+/**
+ * 这几个码表示登录态失效，需要踢回登录页。
+ * 40003 未登录（没带 token），10003 凭证无效（token 过期/被篡改）——
+ * 两者对前端处理方式相同，但后端把语义分开了，这里两个都要收。
+ * 改动本数组必须同步后端 JwtInterceptor 抛出的码。
+ */
+export const UNAUTHORIZED_CODES = [40003, 10003, 401]
 
 const request = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
