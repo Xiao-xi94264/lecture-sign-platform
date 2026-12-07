@@ -95,7 +95,7 @@ public enum RegistrationStatus {
         this.desc = desc;
     }
 
-    /** 合法流转表。没有列出的组合一律视为非法，抛 {@code REGISTRATION_STATUS_ILLEGAL}。 */
+    /** 合法流转表。没有列出的组合一律视为非法，抛 {@code 20001 报名状态不允许该操作}。 */
     private static final Map<RegistrationStatus, Set<RegistrationStatus>> ALLOWED;
 
     static {
