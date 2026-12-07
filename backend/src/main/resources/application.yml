@@ -65,6 +65,24 @@ mybatis-plus:
       logic-delete-value: 1
       logic-not-delete-value: 0
 
+# ============================================================
+# JWT 鉴权（本文件由 zjx 独占维护）
+# 1. secret 必须是 32 字节及以上的随机串 —— HS256 要求 256bit 密钥，
+#    短于 32 字节启动会直接失败，这是有意为之：宁可启动不起来，
+#    也不要静默用一个弱密钥签发所有人的登录凭证。
+# 2. 未配置 secret 时自动生成一次性随机密钥并打 WARN，只保证"开发机能启动"；
+#    代价是每次重启后旧 token 全部失效（前端会被踢回登录页）。
+#    正式演示前请在 application-local.yml 里固定一个值。
+# 3. expire-seconds 与 .env 的 JWT_EXPIRE 对齐，单位是秒，默认 7200 = 2 小时。
+# 4. header / prefix 与前端 request.js 对齐：Authorization: Bearer <token>
+#    改这两项必须同步改 frontend/src/api/request.js，否则前端全量 401。
+# ============================================================
+jwt:
+  secret: ${JWT_SECRET:}
+  expire-seconds: ${JWT_EXPIRE:7200}
+  header: Authorization
+  prefix: "Bearer "
+
 # 接口文档：http://localhost:8080/api/doc.html
 knife4j:
   enable: true
