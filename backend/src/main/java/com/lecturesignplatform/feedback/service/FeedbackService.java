@@ -3,14 +3,23 @@ package com.lecturesignplatform.feedback.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.lecturesignplatform.checkin.port.RegistrationBrief;
+import com.lecturesignplatform.checkin.port.RegistrationReadPort;
+import com.lecturesignplatform.checkin.port.RegistrationTransitionPort;
+import com.lecturesignplatform.common.context.LoginUser;
 import com.lecturesignplatform.common.context.UserContext;
+import com.lecturesignplatform.common.exception.BizException;
 import com.lecturesignplatform.common.result.PageVO;
+import com.lecturesignplatform.common.result.ResultCode;
+import com.lecturesignplatform.feedback.dto.FeedbackCreateDTO;
 import com.lecturesignplatform.feedback.dto.FeedbackQueryDTO;
 import com.lecturesignplatform.feedback.entity.Feedback;
 import com.lecturesignplatform.feedback.mapper.FeedbackMapper;
 import com.lecturesignplatform.feedback.vo.FeedbackVO;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,13 +27,16 @@ import java.util.List;
 /**
  * 讲座评价业务（owner: lqk）。
  *
- * <p>本类只落地<b>只读列表</b>；提交评价（写链路）依赖报名域把报名单推进到
- * {@code ATTENDED} 的公开状态方法，待报名域端口补齐后再接入，本类不直连
- * 报名域 Mapper / 状态机，也不写报名表。</p>
+ * <p>只读列表已落地；提交评价按依赖倒置编排：报名摘要与 ATTENDED→EVALUATED 推进经
+ * {@link RegistrationReadPort} / {@link RegistrationTransitionPort} 端口调用。
+ * 本类不注入报名域 Mapper、不直连报名状态机、不写报名表；端口适配 Bean 由报名域（lhg）提供。</p>
+ *
+ * <p>端口未接通时 {@code ObjectProvider#getIfAvailable()} 为 null，提交评价抛 40002 业务提示，
+ * 不抛 NPE、不返回 500。</p>
  *
  * <p>评价人昵称：评价表只存 {@code registration_id}，用户昵称需经报名/用户端口回填；
- * 该跨模块只读端口尚未就绪，列表 {@code userName} 暂留空，待端口补齐后回填。
- * 匿名评价（{@code anonymous=1}）无论端口是否就绪，一律不返回评价人。</p>
+ * 该跨模块只读端口尚未就绪，列表 {@code userName} 暂留空。匿名评价（{@code anonymous=1}）
+ * 无论端口是否就绪，一律不返回评价人。</p>
  *
  * @author lqk
  */
@@ -33,6 +45,8 @@ import java.util.List;
 public class FeedbackService {
 
     private final FeedbackMapper feedbackMapper;
+    private final ObjectProvider<RegistrationReadPort> registrationReadPortProvider;
+    private final ObjectProvider<RegistrationTransitionPort> registrationTransitionPortProvider;
 
     /**
      * 评价分页列表，可按讲座过滤，按评价时间倒序。
@@ -53,6 +67,73 @@ public class FeedbackService {
             records.add(toVO(feedback));
         }
         return PageVO.of(records, page.getTotal(), query.safePage(), query.safePageSize());
+    }
+
+    /**
+     * 提交评价：定位报名单 → 校验归属/已听讲/重复评价 → 写评价记录 → 推进 ATTENDED→EVALUATED。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void submit(FeedbackCreateDTO dto) {
+        LoginUser me = UserContext.getRequired();
+        RegistrationReadPort readPort = requireReadPort();
+        RegistrationTransitionPort transitionPort = requireTransitionPort();
+
+        if (dto.getScore() == null || dto.getScore() < 1 || dto.getScore() > 5) {
+            throw new BizException(ResultCode.FEEDBACK_SCORE_ILLEGAL);
+        }
+
+        RegistrationBrief brief = readPort.findById(dto.getRegistrationId());
+        if (brief == null) {
+            throw new BizException(ResultCode.REGISTRATION_NOT_FOUND);
+        }
+        if (!me.id().equals(brief.userId())) {
+            throw new BizException(ResultCode.FORBIDDEN);
+        }
+        if (!brief.attended()) {
+            throw new BizException(ResultCode.FEEDBACK_NOT_ALLOWED);
+        }
+        if (countByRegistration(brief.id()) > 0) {
+            throw new BizException(ResultCode.FEEDBACK_DUPLICATE);
+        }
+
+        Feedback feedback = new Feedback();
+        feedback.setRegistrationId(brief.id());
+        feedback.setLectureId(brief.lectureId());
+        feedback.setScore(dto.getScore());
+        feedback.setContent(dto.getContent());
+        feedback.setAnonymous(normalizeAnonymous(dto.getAnonymous()));
+        feedbackMapper.insert(feedback);
+
+        transitionPort.markEvaluated(brief.id(), me.id(), "USER", null);
+    }
+
+    // ==================== 内部辅助 ====================
+
+    private long countByRegistration(Long registrationId) {
+        Long count = feedbackMapper.selectCount(
+                Wrappers.<Feedback>lambdaQuery()
+                        .eq(Feedback::getRegistrationId, registrationId));
+        return count == null ? 0L : count;
+    }
+
+    private int normalizeAnonymous(Integer anonymous) {
+        return anonymous != null && anonymous == 1 ? 1 : 0;
+    }
+
+    private RegistrationReadPort requireReadPort() {
+        RegistrationReadPort port = registrationReadPortProvider.getIfAvailable();
+        if (port == null) {
+            throw new BizException(ResultCode.SYSTEM_ERROR, "报名域只读端口未就绪，评价功能暂不可用");
+        }
+        return port;
+    }
+
+    private RegistrationTransitionPort requireTransitionPort() {
+        RegistrationTransitionPort port = registrationTransitionPortProvider.getIfAvailable();
+        if (port == null) {
+            throw new BizException(ResultCode.SYSTEM_ERROR, "报名域状态推进端口未就绪，评价功能暂不可用");
+        }
+        return port;
     }
 
     private FeedbackVO toVO(Feedback feedback) {

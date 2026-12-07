@@ -57,6 +57,17 @@ cd backend
 
 > 本机直跑时密码写在 `application-local.yml`（已 gitignore）；Spring Boot 不读根目录 `.env`。
 
+> 本机实测（2026-12-07，JDK 17）：`mvnw compile` EXIT=0，后端起在 8080，`/api/health` 返回 `database: UP`。
+> 只读域联调通过：`/stats/overview`（讲座 10 / 有效报名 6 / 签到 7 / 评价 2 / 均分 4.5）、`/stats/lectures/{id}`、
+> `/stats/attendance-rate`、`/checkins`、`/feedbacks` 数值与库内 SQL 复核一致；未登录返回 `40003`，
+> 时间范围非法返回 `32001`。签到 / 评价写链路待报名域状态推进端口就绪后接通（见 `docs/registration-port-lqk.md`）。
+>
+> 若本机工程路径含中文，`spring-boot:run` fork 子进程可能因 classpath 编码损坏报
+> `ClassNotFoundException: com.lecturesignplatform.LectureSignPlatformApplication`：先 `mvnw clean compile`
+> 确认产物落在 `target/classes/com/lecturesignplatform/`（而非扁平化到 `target/classes` 顶层）；仍失败时
+> 绕过插件，`dependency:build-classpath` 导出依赖后用 `java -cp target/classes;<deps>` 直起，
+> 读取导出的 classpath 文件须按 UTF-8 解码（用户名含中文，按 GBK 读会把路径读成乱码、依赖 jar 全部找不到）。
+
 ### 2.3 前端
 
 ```bash
@@ -220,6 +231,7 @@ kubectl -n lecture-sign-platform rollout undo deploy/lecture-sign-platform-backe
 | 前端刷新路由 404 | Nginx 缺 `try_files` | 检查前端容器 `nginx.conf` 的 `try_files $uri $uri/ /index.html;` |
 | 后端 Pod `ImagePullBackOff` | 镜像标签不存在或未载入集群 | `minikube image load`；核对 tag 拼写，禁用 `latest` |
 | 分页插件 `ClassNotFoundException: jsqlparser` | MyBatis-Plus 被升到 3.5.9+ | 退回 3.5.7 |
+| 启动即 `ClassNotFoundException: LectureSignPlatformApplication` | 中文路径下 fork 子进程 classpath 编码损坏，或旧产物扁平化残留 | `mvnw clean compile` 核对 `target/classes/com/lecturesignplatform/` 包目录；必要时 `java -cp` 直起，classpath 文件按 UTF-8 解码 |
 
 ## 9. 巡检记录模板（待 M4 填实测）
 

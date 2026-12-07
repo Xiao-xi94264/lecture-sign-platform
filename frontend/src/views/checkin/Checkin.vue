@@ -62,6 +62,18 @@
           <template #default="{ row }">{{ methodText(row.checkinMethod) }}</template>
         </el-table-column>
         <el-table-column prop="operatorId" label="核销人" width="120" />
+        <el-table-column v-if="canManage" label="操作" width="120" fixed="right">
+          <template #default="{ row }">
+            <el-button
+              link
+              type="primary"
+              :loading="attendingId === row.registrationId"
+              @click="onMarkAttended(row)"
+            >
+              标记听讲
+            </el-button>
+          </template>
+        </el-table-column>
       </el-table>
 
       <el-pagination
@@ -81,7 +93,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
-import { checkinCreate, checkinBatch, checkinPage } from '@/api/checkin'
+import { checkinCreate, checkinBatch, checkinPage, markAttended } from '@/api/checkin'
 import EmptyState from '@/components/EmptyState.vue'
 
 /**
@@ -183,6 +195,22 @@ async function onBatchCheckin() {
 }
 
 onMounted(loadList)
+
+// 标记已听讲（主办方 / 管理员）
+const attendingId = ref(null)
+
+async function onMarkAttended(row) {
+  attendingId.value = row.registrationId
+  try {
+    await markAttended(row.registrationId)
+    ElMessage.success('已标记为已听讲')
+    loadList()
+  } catch {
+    // 拦截器统一提示
+  } finally {
+    attendingId.value = null
+  }
+}
 </script>
 
 <style scoped>

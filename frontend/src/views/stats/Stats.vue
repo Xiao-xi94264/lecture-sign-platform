@@ -45,16 +45,36 @@
       <EmptyState v-else-if="!rateList.length" type="empty" description="暂无到场率数据" />
       <div v-else ref="chartRef" class="chart" />
     </el-card>
+    <el-card shadow="never" class="section">
+      <template #header><span class="card-title">单场讲座统计</span></template>
+      <div class="filter-bar">
+        <el-input v-model="singleLectureId" placeholder="请输入讲座 ID" clearable style="width: 200px" @keyup.enter="loadSingle" />
+        <el-button type="primary" :loading="singleLoading" @click="loadSingle">查询</el-button>
+      </div>
+      <EmptyState v-if="singleLoading" type="loading" />
+      <EmptyState v-else-if="singleError" type="error" description="单场统计加载失败">
+        <el-button size="small" @click="loadSingle">重试</el-button>
+      </EmptyState>
+      <EmptyState v-else-if="!single.lectureId" type="empty" description="输入讲座 ID 查询单场统计" />
+      <el-row v-else :gutter="16">
+        <el-col :span="8"><StatCard title="报名数" :value="single.registrationCount" suffix="人" /></el-col>
+        <el-col :span="8"><StatCard title="签到数" :value="single.checkinCount" suffix="人" /></el-col>
+        <el-col :span="8"><StatCard title="到场率" :value="single.attendanceRate" suffix="%" type="success" /></el-col>
+        <el-col :span="8"><StatCard title="评价数" :value="single.feedbackCount" suffix="条" /></el-col>
+        <el-col :span="8"><StatCard title="平均评分" :value="single.avgScore" suffix="分" type="warning" /></el-col>
+      </el-row>
+    </el-card>
   </div>
 </template>
 
 <script setup>
 import { nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import * as echarts from 'echarts'
+import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import StatCard from '@/components/StatCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
-import { getOverview, getAttendanceRate } from '@/api/stats'
+import { getOverview, getAttendanceRate, getLectureStats } from '@/api/stats'
 
 /**
  * 统计页（owner: lqk）。总览卡片 + 各讲座到场率柱状图。
@@ -73,6 +93,20 @@ const rateList = ref([])
 const rateLoading = ref(false)
 const rateError = ref(false)
 const dateRange = ref(null)
+
+// 单场讲座统计
+const singleLectureId = ref('')
+const singleLoading = ref(false)
+const singleError = ref(false)
+const single = reactive({
+  lectureId: null,
+  lectureTitle: '',
+  registrationCount: 0,
+  checkinCount: 0,
+  attendanceRate: 0,
+  feedbackCount: 0,
+  avgScore: 0
+})
 
 const chartRef = ref(null)
 let chartInstance = null
@@ -111,13 +145,34 @@ async function loadRate() {
   }
 }
 
+async function loadSingle() {
+  const lectureId = Number(singleLectureId.value)
+  if (!singleLectureId.value || Number.isNaN(lectureId)) {
+    ElMessage.warning("请输入讲座 ID")
+    return
+  }
+  singleLoading.value = true
+  singleError.value = false
+  try {
+    const data = await getLectureStats(lectureId)
+    if (data) {
+      Object.assign(single, data)
+      single.attendanceRate = Number(data.attendanceRate) || 0
+      single.avgScore = Number(data.avgScore) || 0
+    }
+  } catch {
+    singleError.value = true
+  } finally {
+    singleLoading.value = false
+  }
+}
+
 function clearChart() {
   if (chartInstance) {
     chartInstance.dispose()
     chartInstance = null
   }
 }
-
 function renderChart() {
   if (!chartRef.value) return
   if (!chartInstance) {

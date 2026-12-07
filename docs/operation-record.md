@@ -46,15 +46,16 @@ kubectl scale deploy/lecture-sign-platform-backend --replicas=1 -n lecture-sign-
 | 2 | 2026-12-06 | 后端编译校验 | `backend/ ./mvnw.cmd -q compile -DskipTests` | EXIT=0，StatsMapper 及签到 / 评价 / 统计三域骨架编译通过 | 编译输出待补 `evidence/04-logs-events/backend-compile.png` |
 | 3 | 2026-12-06 | 前端构建校验 | `frontend/ npm run build` | EXIT=0，Vite 构建成功，Checkin / Stats / Profile 等页面产物生成 | 构建输出待补 `evidence/01-image/frontend-build.png` |
 | 4 | 2026-12-07 | 总装 schema / seed 导入本机库核对 | `mysql ... LectureSignPlatform < database/schema.sql` → `seed.sql` | 七表行数 role3 / user10 / lecture10 / registration12 / status_log15 / checkin7 / feedback2，与种子一致 | 待补 `evidence/04-logs-events/db-seed.png` |
-| 5 | 2026-12-06 | 提交并推送 lqk 分支 | `git push origin feat/lqk-checkin` | 骨架与文档分文件推送到远程功能分支，未直推 main | 提交数冻结前用 `git shortlog` 回填，见贡献表 |
-| 6 | 待环境 | Compose 起三服务并核对健康状态 | `docker compose config` → `docker compose --profile full up -d --build` → `docker compose ps` | 待补：mysql / backend / frontend 均 running / healthy | `evidence/02-compose/` |
-| 7 | 待环境 | MySQL 数据卷持久化验证（A2 硬验收点） | 停删 mysql 容器 → 重建 → 查表与种子仍在 | 待补：重建后数据不丢 | `evidence/02-compose/mysql-volume-rebuild.png` |
-| 8 | 待环境 | 集群部署与 Endpoints 核对 | `kubectl apply -f k8s/` → `get pods,svc,endpoints` | 待补：Pod Running、Endpoints 非空 | `evidence/03-k8s-deploy/`（lhg 主笔，lqk 补 mysql / events 部分） |
-| 9 | 待环境 | 发布 / 异常发布 / 回滚演练（个人独立一遍） | 见下方命令序列 | 待补：v1→v2、v9 异常、undo 恢复 | `evidence/05-release-rollback/lqk/` |
-| 10 | 待环境 | HPA 观察与压测 | `get hpa` / `describe hpa` / `top pods` + 压测脚本 | 待补：2→4 副本前后对比 | `evidence/06-hpa/` |
-| 11 | 待环境 | MySQL 日志与集群 Events 采集 | `kubectl logs` / `get events --sort-by=.lastTimestamp` | 待补：无反复 Warning / 失败调度 | `evidence/04-logs-events/` |
+| 5 | 2026-12-07 | 签到 / 评价写链路骨架落地（依赖倒置端口） | 新增 `checkin/port` 只读 / 推进端口与 Brief、批量结果 VO；补签到 / 评价 Service 写方法、Controller 写映射与听讲标记 Controller；前端补听讲入口与单场统计查询 | `mvnw clean compile` EXIT=0、`npm run build` EXIT=0；端口适配 Bean 待报名域接通 | 编译 / 构建输出待补 `evidence/04-logs-events/` |
+| 6 | 2026-12-06 | 提交并推送 lqk 分支 | `git push origin feat/lqk-checkin` | 骨架与文档分文件推送到远程功能分支，未直推 main | 提交数冻结前用 `git shortlog` 回填，见贡献表 |
+| 7 | 待环境 | Compose 起三服务并核对健康状态 | `docker compose config` → `docker compose --profile full up -d --build` → `docker compose ps` | 待补：mysql / backend / frontend 均 running / healthy | `evidence/02-compose/` |
+| 8 | 待环境 | MySQL 数据卷持久化验证（A2 硬验收点） | 停删 mysql 容器 → 重建 → 查表与种子仍在 | 待补：重建后数据不丢 | `evidence/02-compose/mysql-volume-rebuild.png` |
+| 9 | 待环境 | 集群部署与 Endpoints 核对 | `kubectl apply -f k8s/` → `get pods,svc,endpoints` | 待补：Pod Running、Endpoints 非空 | `evidence/03-k8s-deploy/`（lhg 主笔，lqk 补 mysql / events 部分） |
+| 10 | 待环境 | 发布 / 异常发布 / 回滚演练（个人独立一遍） | 见下方命令序列 | 待补：v1→v2、v9 异常、undo 恢复 | `evidence/05-release-rollback/lqk/` |
+| 11 | 待环境 | HPA 观察与压测 | `get hpa` / `describe hpa` / `top pods` + 压测脚本 | 待补：2→4 副本前后对比 | `evidence/06-hpa/` |
+| 12 | 待环境 | MySQL 日志与集群 Events 采集 | `kubectl logs` / `get events --sort-by=.lastTimestamp` | 待补：无反复 Warning / 失败调度 | `evidence/04-logs-events/` |
 
-### 第 9 条命令序列（人人必做，答辩会随机让人复述）
+### 第 10 条命令序列（人人必做，答辩会随机让人复述）
 
 ```bash
 # 发布 v1 → v2

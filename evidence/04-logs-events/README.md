@@ -13,6 +13,9 @@
 | E-4 | 集群 Events 排序 | `kubectl -n lecture-sign-platform get events --sort-by=.lastTimestamp` | 无反复 Warning、无失败调度 / 拉取镜像 | `04-events.png`（待补） |
 | E-5 | 后端连库核对 | 后端 `/api/health` 返回 `database: UP` | 后端到 MySQL 链路通 | `05-health-db-up.png`（待补） |
 
+> 本机 2026-12-07 已直起后端实测：`/api/health` 返回 `code=0`、`data.database=UP`，后端到本机 MySQL 链路通；
+> 集群环境下的 Pod / 日志截图仍待 minikube 就位后补采。
+
 ## 判据说明
 
 - Events 里若出现 `BackOff` / `Unhealthy` / `FailedScheduling` / `ImagePullBackOff`，需在运行记录里记录根因与处置。
