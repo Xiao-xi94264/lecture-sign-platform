@@ -1,0 +1,57 @@
+# 三个 Service（lhg）
+# 端口口径（与 env-baseline 2.2 一致）：只有前端对外（ClusterIP + Ingress），
+# 后端 8080、MySQL 3306 只在集群内可达。
+#
+# ⚠️ F2 故障演练就改这个文件的 selector：
+#    把 mysql（或 backend）的 selector 改成不存在的标签，Endpoints 立刻变空，前端 502 / 后端连库失败。
+#    演练步骤见 docs/incident-record.md（INC-LSP-001），恢复时改回来再 apply。
+apiVersion: v1
+kind: Service
+metadata:
+  name: lecture-sign-platform-mysql
+  namespace: lecture-sign-platform
+  labels:
+    app.kubernetes.io/name: lecture-sign-platform-mysql
+    app.kubernetes.io/part-of: lecture-sign-platform
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: lecture-sign-platform-mysql
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: mysql
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lecture-sign-platform-backend
+  namespace: lecture-sign-platform
+  labels:
+    app.kubernetes.io/name: lecture-sign-platform-backend
+    app.kubernetes.io/part-of: lecture-sign-platform
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: lecture-sign-platform-backend
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lecture-sign-platform-frontend
+  namespace: lecture-sign-platform
+  labels:
+    app.kubernetes.io/name: lecture-sign-platform-frontend
+    app.kubernetes.io/part-of: lecture-sign-platform
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: lecture-sign-platform-frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

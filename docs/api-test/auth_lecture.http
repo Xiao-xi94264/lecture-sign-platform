@@ -1,0 +1,490 @@
+### LectureSignPlatform｜账号权限域 + 讲座域接口测试集合（zjx）
+### 用法：IDEA 里直接打开本文件可逐条发送；Apifox 用「导入 → HTTP 文件」导入后即为一个集合。
+### 前置：`schema.sql` → `seed.sql` 已在空库执行成功，后端 `:8080` 已启动。
+### 变量：`password` 是测试账号统一密码，入库时不写明文，本地把它替换成实际值即可；
+###       三个角色的 token 由 00/01/02 三条登录自动写入，其余用例直接引用。
+###
+### 覆盖面（老师 B6 要求的三类，缺一类这份文档就不合格）：
+###   主流程：登录 → 查讲座 → 建讲座 → 改 → 发布 → 删除；注册 → 改资料 → 改密码
+###   异常  ：参数校验、重名、错密码、非法状态流转、发布已过期讲座
+###   越权  ：学生建讲座、学生看草稿、主办方改他人讲座、学生查用户列表、无 token 访问
+###
+### ⚠ 重跑说明：注册用例会真的写库（重跑需换 username/studentNo）；发布与删除会改状态，
+###   重跑前请重跑 01 分片 + seed（`01_zjx_seed.sql`）恢复基线。
+
+@host = http://127.0.0.1:8080
+@password = <测试账号密码>
+@lectureId = 2007
+@publishedLectureId = 2010
+
+### 00 登录：管理员（1001 admin）→ 写入 adminToken
+# @name loginAdmin
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "{{password}}"
+}
+
+> {%
+  client.test("登录成功 code=0", function () {
+    client.assert(response.body.code === 0, "期望 code=0，实际 " + response.body.code);
+    client.assert(response.body.data.token.length > 20, "token 为空");
+  });
+  client.global.set("adminToken", response.body.data.token);
+%}
+
+### 01 登录：主办方（1002 teacher01）→ 写入 organizerToken
+# @name loginOrganizer
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "teacher01",
+  "password": "{{password}}"
+}
+
+> {%
+  client.test("角色码为 2（主办方）", function () {
+    client.assert(response.body.data.userInfo.roleCode === 2, "roleCode=" + response.body.data.userInfo.roleCode);
+  });
+  client.global.set("organizerToken", response.body.data.token);
+%}
+
+### 02 登录：学生（1003 stu2024001）→ 写入 studentToken
+# @name loginStudent
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "stu2024001",
+  "password": "{{password}}"
+}
+
+> {%
+  client.test("角色码为 1（学生）", function () {
+    client.assert(response.body.data.userInfo.roleCode === 1, "roleCode=" + response.body.data.userInfo.roleCode);
+  });
+  client.global.set("studentToken", response.body.data.token);
+%}
+
+### 03 异常：密码错误（期望 code=10001 用户名或密码错误）
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "definitely-wrong"
+}
+
+### 04 异常：用户名为空（期望 code=40001，@NotBlank 拦截）
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "",
+  "password": "{{password}}"
+}
+
+### 05 异常：未带 token 访问 /auth/me（期望 code=40003）
+GET {{host}}/api/auth/me
+
+### 06 异常：伪造 token（期望 code=10003 登录凭证无效）
+GET {{host}}/api/auth/me
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.fake.payload
+
+### 07 主流程：当前登录用户（期望 code=0，userInfo 与登录返回一致）
+GET {{host}}/api/auth/me
+Authorization: Bearer {{studentToken}}
+
+### 08 主流程：注册新学生（期望 code=0；角色码由服务端固定写入，请求体不带 roleCode）
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "stu2026099",
+  "password": "{{password}}",
+  "realName": "测试学生",
+  "studentNo": "2026099",
+  "college": "计算机科学与技术学院",
+  "className": "软工2402",
+  "phone": "13900009999",
+  "email": "stu2026099@lsp.local"
+}
+
+### 09 异常：注册重名（期望 code=10006 用户名已存在）
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "{{password}}",
+  "realName": "冒名者",
+  "studentNo": "2026098"
+}
+
+### 10 异常：注册学号重复（期望 code=10007 该学号已被注册）
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "stu2026097",
+  "password": "{{password}}",
+  "realName": "测试学生2",
+  "studentNo": "2024001"
+}
+
+### 11 异常：用户名格式不合法（期望 code=40001，须 4-20 位字母数字下划线）
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "a b",
+  "password": "{{password}}",
+  "realName": "测试学生3",
+  "studentNo": "2026096"
+}
+
+### 12 安全：注册请求体里伪造 roleCode=3（期望仍是学生；后端不从请求体读角色）
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "stu2026095",
+  "password": "{{password}}",
+  "realName": "提权尝试",
+  "studentNo": "2026095",
+  "roleCode": 3
+}
+
+> {%
+  client.test("roleCode 未被请求体污染", function () {
+    client.assert(response.body.data.roleCode === 1, "实际 roleCode=" + response.body.data.roleCode);
+  });
+%}
+
+### 13 主流程：修改个人资料（期望 code=0，仅改传了的字段）
+PUT {{host}}/api/auth/me
+Authorization: Bearer {{studentToken}}
+Content-Type: application/json
+
+{
+  "phone": "13900000013",
+  "className": "软工2402"
+}
+
+### 14 异常：改资料时手机号格式错误（期望 code=40001）
+PUT {{host}}/api/auth/me
+Authorization: Bearer {{studentToken}}
+Content-Type: application/json
+
+{
+  "phone": "12345"
+}
+
+### 15 异常：改密码时原密码错误（期望 code=10004 原密码不正确）
+PUT {{host}}/api/auth/password
+Authorization: Bearer {{studentToken}}
+Content-Type: application/json
+
+{
+  "oldPassword": "wrong-old",
+  "newPassword": "{{password}}"
+}
+
+### 16 主流程：改密码成功（期望 code=0；改完旧 token 仍有效，但应重新登录）
+PUT {{host}}/api/auth/password
+Authorization: Bearer {{studentToken}}
+Content-Type: application/json
+
+{
+  "oldPassword": "{{password}}",
+  "newPassword": "{{password}}"
+}
+
+### 17 主流程：退出登录（期望 code=0；无状态 JWT，服务端不吊销，前端清 token）
+POST {{host}}/api/auth/logout
+Authorization: Bearer {{studentToken}}
+
+### 18 主流程：用户分页列表（管理员，期望 code=0，total≥10）
+GET {{host}}/api/users?page=1&pageSize=10
+Authorization: Bearer {{adminToken}}
+
+### 19 主流程：用户列表按角色过滤（期望只返回 roleCode=2 的主办方）
+GET {{host}}/api/users?page=1&pageSize=10&roleCode=2
+Authorization: Bearer {{adminToken}}
+
+### 20 越权：学生查用户列表（期望 code=40004 没有操作权限）
+GET {{host}}/api/users?page=1&pageSize=10
+Authorization: Bearer {{studentToken}}
+
+### 21 越权：学生禁用账号（期望 code=40004）
+PATCH {{host}}/api/users/1010/status
+Authorization: Bearer {{studentToken}}
+Content-Type: application/json
+
+{
+  "status": 0
+}
+
+### 22 异常：管理员禁用自己（期望 code=40001 不能修改自己的账号状态）
+# 注意这里抛的是 40001 而不是 40004：它不是"没有权限"，而是"这条操作本身不成立"，
+# 与"禁掉最后一个启用中的管理员"同理，都是业务规则而非角色限制
+PATCH {{host}}/api/users/1001/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "status": 0
+}
+
+### 23 主流程：讲座分页列表（学生，期望只见已发布及以后，不含 2007 草稿）
+GET {{host}}/api/lectures?page=1&pageSize=10
+Authorization: Bearer {{studentToken}}
+
+> {%
+  client.test("学生看不到草稿 2007", function () {
+    const ids = (response.body.data.records || []).map((r) => String(r.id));
+    client.assert(ids.indexOf("2007") === -1, "学生列表中出现了草稿");
+  });
+%}
+
+### 24 主流程：讲座列表多条件（关键字+状态+时间区间，验证动态分页）
+GET {{host}}/api/lectures?keyword=架构&status=4&startFrom=2026-11-01&startTo=2026-12-31&page=1&pageSize=10
+Authorization: Bearer {{adminToken}}
+
+### 25 异常：讲座列表 status 越界（期望 code=40001，@Min/@Max 拦截）
+GET {{host}}/api/lectures?status=9
+Authorization: Bearer {{adminToken}}
+
+### 26 主流程：讲座详情（学生看已发布 2010，期望 code=0 且 signCode 为 null）
+GET {{host}}/api/lectures/{{publishedLectureId}}
+Authorization: Bearer {{studentToken}}
+
+> {%
+  client.test("学生看不到签到码", function () {
+    client.assert(response.body.data.signCode === null, "signCode 未脱敏：" + response.body.data.signCode);
+    client.assert(response.body.data.registrationOpen === true, "2010 应开放报名");
+  });
+%}
+
+### 27 主流程：同一条详情用主办方 token（期望 signCode 有值，验证按角色裁剪）
+GET {{host}}/api/lectures/{{publishedLectureId}}
+Authorization: Bearer {{organizerToken}}
+
+> {%
+  client.test("主办方能看到签到码", function () {
+    client.assert(!!response.body.data.signCode, "signCode 为空");
+  });
+%}
+
+### 28 越权：学生看他人草稿 2007（期望 code=11001，按「不存在」处理，不暴露存在性）
+GET {{host}}/api/lectures/{{lectureId}}
+Authorization: Bearer {{studentToken}}
+
+### 29 主流程：新建讲座（主办方，期望 code=0，返回 status=0 草稿、signCode 为 null）
+POST {{host}}/api/lectures
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{
+  "title": "接口测试用讲座",
+  "speaker": "测试主讲",
+  "speakerTitle": "讲师",
+  "location": "计算机学院 401",
+  "startTime": "2026-12-28 14:00:00",
+  "endTime": "2026-12-28 16:00:00",
+  "capacity": 0,
+  "description": "由 api-test 集合创建，用于验证创建与删除链路。"
+}
+
+> {%
+  client.test("创建后为草稿", function () {
+    client.assert(response.body.data.status === 0, "status=" + response.body.data.status);
+    client.assert(response.body.data.signCode === null, "草稿不应有签到码");
+  });
+  client.global.set("createdLectureId", response.body.data.id);
+%}
+
+### 30 越权：学生新建讲座（期望 code=40004 只有主办方或管理员可以发布讲座）
+POST {{host}}/api/lectures
+Authorization: Bearer {{studentToken}}
+Content-Type: application/json
+
+{
+  "title": "学生不该能建",
+  "speaker": "x",
+  "location": "x",
+  "startTime": "2026-12-28 14:00:00",
+  "endTime": "2026-12-28 16:00:00"
+}
+
+### 31 异常：新建讲座缺必填（期望 code=40001，标题/主讲人/地点 @NotBlank）
+POST {{host}}/api/lectures
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{
+  "capacity": 10
+}
+
+### 32 异常：结束时间早于开始时间（期望 code=40001 结束时间必须晚于开始时间）
+POST {{host}}/api/lectures
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{
+  "title": "时间倒置",
+  "speaker": "测试主讲",
+  "location": "计算机学院 401",
+  "startTime": "2026-12-28 16:00:00",
+  "endTime": "2026-12-28 14:00:00"
+}
+
+### 33 主流程：修改刚创建的草稿（期望 code=0，只改传了的字段）
+PUT {{host}}/api/lectures/{{createdLectureId}}
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{
+  "capacity": 40,
+  "location": "计算机学院 402"
+}
+
+### 34 异常：修改已归档讲座 2005（期望 code=11002 当前讲座状态不允许该操作）
+PUT {{host}}/api/lectures/2005
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "title": "改不动的已归档讲座"
+}
+
+### 35 越权：主办方改管理员创建的进行中讲座 2009（期望 code=40004 只能操作自己创建的讲座）
+PUT {{host}}/api/lectures/2009
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{
+  "title": "越权修改"
+}
+
+### 36 异常：非法流转 草稿(0) → 进行中(3)（期望 code=11002，状态机只允许 0→1）
+PATCH {{host}}/api/lectures/{{createdLectureId}}/status
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{
+  "status": 3
+}
+
+### 37 异常：发布已过开始时间的讲座（期望 code=40001 开始时间已过，无法发布）
+# 先把 createdLectureId 的开始时间改成过去，再发布，验证「发布前校验开始时间」这条规则
+PUT {{host}}/api/lectures/{{createdLectureId}}
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{
+  "startTime": "2020-01-01 09:00:00",
+  "endTime": "2020-01-01 11:00:00"
+}
+
+### 38 异常：承接 37，发布应被拒（期望 code=40001）
+PATCH {{host}}/api/lectures/{{createdLectureId}}/status
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{
+  "status": 1
+}
+
+### 39 主流程：把时间改回未来后发布（期望 code=0，status=1，signCode 有值）
+PUT {{host}}/api/lectures/{{createdLectureId}}
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{
+  "startTime": "2026-12-28 14:00:00",
+  "endTime": "2026-12-28 16:00:00"
+}
+
+### 40 主流程：发布（承接 39，期望 code=0，status=1，signCode 生成 8 位）
+PATCH {{host}}/api/lectures/{{createdLectureId}}/status
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{
+  "status": 1
+}
+
+> {%
+  client.test("发布后生成签到码", function () {
+    client.assert(response.body.data.status === 1, "status=" + response.body.data.status);
+    // 字母表刻意剔除了易混淆的 0 O 1 I L，所以这里用严格字符集断言，
+    // 而不是宽松的 [A-Z0-9] —— 后者会把"混进了 0/1"这种缺陷放过去
+    client.assert(/^LS[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/.test(response.body.data.signCode),
+      "签到码格式不符：" + response.body.data.signCode);
+  });
+%}
+
+### 41 异常：重复发布（期望 code=11002，同状态不可重复提交）
+PATCH {{host}}/api/lectures/{{createdLectureId}}/status
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{
+  "status": 1
+}
+
+### 42 异常：删除已发布讲座（期望 code=11002，只有草稿可删）
+DELETE {{host}}/api/lectures/{{createdLectureId}}
+Authorization: Bearer {{organizerToken}}
+
+### 43 越权：学生删除草稿 2007（期望 code=40004）
+DELETE {{host}}/api/lectures/{{lectureId}}
+Authorization: Bearer {{studentToken}}
+
+### 44 主流程：另建一条草稿专门验证删除（期望 code=0，写入 deletedLectureId）
+# 上面那条已经被发布，而删除只对草稿开放，所以删除链路必须用独立的一条讲座验，
+# 否则这条用例永远会返回 11002，看起来像是删除功能坏了
+POST {{host}}/api/lectures
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{
+  "title": "待删除的草稿",
+  "speaker": "测试主讲",
+  "location": "计算机学院 403",
+  "startTime": "2026-12-29 10:00:00",
+  "endTime": "2026-12-29 12:00:00",
+  "capacity": 10
+}
+
+> {%
+  client.global.set("deletedLectureId", response.body.data.id);
+%}
+
+### 45 主流程：删除自己创建的草稿（期望 code=0 已删除）
+DELETE {{host}}/api/lectures/{{deletedLectureId}}
+Authorization: Bearer {{organizerToken}}
+
+### 46 异常：删除后再取详情（期望 code=11001，逻辑删除后查不到）
+GET {{host}}/api/lectures/{{deletedLectureId}}
+Authorization: Bearer {{organizerToken}}
+
+### 47 异常：未登录访问讲座列表（期望 code=40003，不在白名单）
+GET {{host}}/api/lectures
+
+### 48 异常：讲座不存在（期望 code=11001）
+GET {{host}}/api/lectures/999999
+Authorization: Bearer {{adminToken}}
+
+### 49 异常：PATCH 打成 /lectures/{id}（漏 /status，期望 code=40006 请求方法不支持）
+PATCH {{host}}/api/lectures/{{lectureId}}
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{
+  "status": 1
+}

@@ -39,19 +39,25 @@ public enum ResultCode {
     OLD_PASSWORD_ERROR(10004, "原密码不正确"),
     USER_NOT_FOUND(10005, "用户不存在"),
     USERNAME_DUPLICATE(10006, "用户名已存在"),
+    STUDENT_NO_DUPLICATE(10007, "该学号已被注册"),
     LECTURE_NOT_FOUND(11001, "讲座不存在"),
     LECTURE_STATUS_ILLEGAL(11002, "当前讲座状态不允许该操作"),
     LECTURE_TIME_CONFLICT(11003, "讲座时间与已有安排冲突"),
     LECTURE_HAS_REGISTRATION(11004, "已有报名记录，不能删除讲座"),
 
     // ==================== 20xxx 报名与名额（lhg） ====================
-    REGISTRATION_DUPLICATE(20001, "你已经报名过该讲座"),
-    REGISTRATION_FULL(20002, "名额已满，已加入候补队列"),
-    REGISTRATION_NOT_FOUND(20003, "报名记录不存在"),
-    REGISTRATION_STATUS_ILLEGAL(20004, "当前报名状态不允许该操作"),
-    REGISTRATION_CANCEL_TOO_LATE(20005, "讲座开始前 2 小时内不能取消报名"),
-    REGISTRATION_NOT_OWNER(20006, "不能操作他人的报名记录"),
-    WAITLIST_NOT_FOUND(20007, "候补记录不存在"),
+    // 取值以 registration.support.RegistrationErrorCodes 的实际实现为准（2026-12-07 对齐）。
+    // 两处必须同值：这里改一个数，那边就要跟着改，否则文档写的码和接口返回的码会对不上。
+    REGISTRATION_ILLEGAL_TRANSITION(20001, "当前报名状态不允许该操作"),
+    REGISTRATION_NOT_FOUND(20002, "报名记录不存在"),
+    REGISTRATION_DUPLICATE(20003, "你已经报名过该讲座"),
+    REGISTRATION_LECTURE_NOT_OPEN(20004, "该讲座未开放报名或报名已截止"),
+    REGISTRATION_NO_SEAT(20005, "名额已满，无法转正"),
+    REGISTRATION_NOT_OWNER(20006, "仅管理员或主讲人可执行该操作"),
+    WAITLIST_EMPTY(20007, "候补队列为空"),
+    WAITLIST_NOT_IN(20008, "该报名单不在候补状态"),
+    REGISTRATION_LECTURE_NOT_FINISHED(20009, "讲座尚未结束，不能判定未签到"),
+    REGISTRATION_UNAUTHENTICATED(20010, "未登录或登录已过期"),
 
     // ==================== 30xxx 签到核销（lqk） ====================
     CHECKIN_CODE_INVALID(30001, "签到码无效"),

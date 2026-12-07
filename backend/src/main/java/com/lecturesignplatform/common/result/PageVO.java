@@ -51,4 +51,16 @@ public class PageVO<T> implements Serializable {
         List<V> list = page.getRecords().stream().map(converter).toList();
         return new PageVO<>(list, page.getTotal(), page.getCurrent(), page.getSize());
     }
+
+    /**
+     * 手工组装分页结构。
+     *
+     * <p>适用场景：一次查询拿到主表记录后，还要再批量查关联数据（比如报名单要带讲座标题、
+     * 候补人数），没法直接用 {@link #of(IPage, Function)} 一步映射完，只能先转 VO 再包装。
+     * 这时总记录数仍取原 {@code IPage} 的 {@code total}，别用 {@code list.size()}——
+     * 那是当前页条数，不是总数。</p>
+     */
+    public static <T> PageVO<T> of(List<T> records, long total, long page, long pageSize) {
+        return new PageVO<>(records == null ? new ArrayList<>() : records, total, page, pageSize);
+    }
 }
