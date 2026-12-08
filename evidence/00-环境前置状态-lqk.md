@@ -98,6 +98,8 @@ Pod 出现 ImagePullBackOff。处置：在宿主机 `docker pull` 阿里云同 t
 
 1. 待 zjx 落地后端 Dockerfile 与 PVC 清单、lhg 接通报名域适配后，在 VM 仓库目录
    `~/lecture-sign-platform` 完成镜像构建与 `kubectl apply -f k8s/` 部署。
+   主机仓库每次提交后，需重新打包（排除 `node_modules/`、`target/`、`dist/`）
+   经 SFTP 上传 VM 解压覆盖该目录，保证 VM 内代码与分支 HEAD 一致。
 2. 采 02-compose 剩余项（C-2 `--profile full up -d --build` → C-3 `ps` → C-4 `logs`）。
 3. 采 04 集群侧 MySQL 日志 / describe / Events（E-1~E-4）。
 4. 按 `05-release-rollback/lqk/README.md` 跑发布 → 异常发布 → 回滚 → 扩缩（R-1~R-7）。
