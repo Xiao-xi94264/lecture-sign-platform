@@ -36,3 +36,9 @@ npm     : 10.9.8
 - 本轮改动：FeedbackPanel.vue 提交 catch 去除拦截器已统一弹出的重复 ElMessage.error（lqk 自有页面 catch 均为空 catch）；business-flow-record-lqk.md、business-flow-record.md、stats.http 补总览 startDate/endDate 参数标注。
 - 安全扫描：仓库内 password/secret/token 命中项均为字段名、注释、change_me/${VAR} 占位或 Secret example，无真实密码/令牌硬编码；jwt.secret 走 ${JWT_SECRET:} 环境变量占位。
 - 前端 npm run build：退出码 0（Vite 23.03s），Checkin/Stats/Profile 等页面产物生成；本轮未改后端 Java。
+[2026-12-08 第九轮：后端打包自检 + VM 集群底座复查]
+- 后端打包：backend/mvnw.cmd clean package -DskipTests，退出码 0；产物 target/lecture-sign-platform-backend.jar（40,911,776 字节 ≈ 39.0 MB，Spring Boot fat jar）。
+- 前端构建：npm run build 退出码 0，Checkin / Stats / Profile / NotFound 等页面产物生成。
+- VM（lqk，192.168.184.154）仓库重新同步至主机 HEAD 7134fee；集群底座复查：节点 minikube Ready v1.37.0，metrics-server 1/1 Running，ingress-nginx-controller 1/1 Running，flannel 1/1 Running。
+- k8s/ 全量 client dry-run 复跑：11 个资源（namespace / configmap / secret / 3 deployment / 3 service / ingress / hpa）语法全通过。
+- 阻塞确认：集群当前无任何 PVC/PV；10-mysql-deploy 引用 PVC lecture-sign-platform-mysql-pvc，但 03-mysql-pv.yaml / 04-mysql-pvc.yaml 归 zjx 尚未交付，真实 apply 前 MySQL 卷无法绑定；后端镜像 lsp-api:v1/v2 依赖 zjx 的 backend/Dockerfile 尚未交付。以上两项不归 lqk 直改，相关运行证据待前置解除后采集。

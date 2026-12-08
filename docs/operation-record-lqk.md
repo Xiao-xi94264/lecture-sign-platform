@@ -22,6 +22,9 @@
 | 15 | 2026-12-08 | 第八轮复核；评价面板去重复弹错；统计总览日期参数文档与测试用例补齐 | 通读后端三域 Service / 实体 / VO / DTO / 错误码、前端页面 / 组件 / 路由 / 拦截器、文档口径与版本锁定；`FeedbackPanel.vue` 提交 catch 去除拦截器已统一弹出的重复 `ElMessage.error`；`business-flow-record-lqk.md`、`business-flow-record.md`、`stats.http` 补总览 `startDate/endDate` 参数标注；`npm run build` | 前端构建 EXIT=0（23.03s）；本轮未改后端 Java；密钥扫描无真实密码 / 令牌泄漏；lqk 自有页面 catch 均为空 catch，错误提示统一走拦截器 | `evidence/构建自检-lqk.txt`（第八轮复核段） |
 | 16 | 2026-12-08 | 复用现成 VM lqk 拉起集群，启用 metrics-server / ingress；k8s 清单 client dry-run 校验 | SSH 入 VM（192.168.184.154）；`minikube start`；`minikube addons enable metrics-server`；`kubectl apply --dry-run=client -f k8s/` | 节点 Ready v1.37.0，`kubectl top` 出指标，ingress controller 1/1 Running；11 个资源（ns / cm / secret / 3 deploy / 3 svc / ingress / hpa）dry-run 通过。内置模板锁定的镜像 digest 在阿里云仓 NotFound，改用同 tag 版本镜像并导入节点（处置细节见环境文档 2.4） | `evidence/00-环境前置状态-lqk.md` 第 2 节 |
 
+| 17 | 2026-12-08 | 第九轮：后端打包自检；VM 仓库同步与集群底座复查；k8s 清单 dry-run 复跑 | 后端 mvnw clean package -DskipTests；SSH 入 VM 同步仓库至 7134fee；kubectl apply --dry-run=client -f k8s/ | 后端打出 Spring Boot fat jar（40,911,776 字节 ≈ 39.0MB）退出码 0；前端 
+pm run build 退出码 0；节点 minikube Ready v1.37.0，metrics-server / ingress-nginx / flannel 均 Running；11 个资源 dry-run 语法全通过；确认集群当前无 PVC/PV，MySQL 卷清单（03-PV/04-PVC）与后端 Dockerfile 归 zjx 尚未交付，lqk 不越界代补 | evidence/构建自检-lqk.txt（第九轮段） |
+
 ## 第 11 条命令序列（人人必做，答辩会随机让人复述）
 
 ```bash

@@ -14,6 +14,7 @@
 | JDK | openjdk 17.0.21.1（基线 17.0.x，主版本 17 达标） | `java -version` |
 | Node / npm | v22.23.2 / npm 10.9.8（基线 22.22.2 / 10.9.7，主版本达标） | `node -v` / `npm -v` |
 | 后端编译 | `mvnw clean compile -DskipTests` 退出码 0，产出 99 个 `.class` | `backend/mvnw.cmd -q clean compile -DskipTests` |
+| 后端打包 | mvnw clean package -DskipTests 退出码 0，产出 	arget/lecture-sign-platform-backend.jar（40,911,776 字节 ≈ 39.0MB fat jar） | ackend/mvnw.cmd clean package -DskipTests |
 | 前端构建 | `npm run build` 退出码 0，`dist` 40 个产物、约 2521.6 KB | `frontend/npm run build` |
 | MySQL 服务端 | MySQL 8.0.27 本机已装；经 `mysqld --defaults-file=...my.ini` 直起，3306 监听，root / lsp 账号可连通 | `Get-NetTCPConnection -LocalPort 3306`；mysql 客户端 `SELECT CURRENT_USER()` |
 | MySQL 库表文件 | 数据目录下已见 7 张表 ibd：`sys_role / sys_user / lecture / registration / status_log / checkin_record / feedback` | 数据目录只读列举 |
@@ -77,7 +78,7 @@ Pod 出现 ImagePullBackOff。处置：在宿主机 `docker pull` 阿里云同 t
   在 zjx 落地前，后端镜像、backend 容器、发布回滚（05）、HPA（06）与后端相关日志证据无法采集。
 - **MySQL PVC 清单缺失**：`k8s/10-mysql-deploy.yaml` 引用 PVC
   `lecture-sign-platform-mysql-pvc`，但 `k8s/` 目录下缺 `04-mysql-pvc.yaml`；
-  按分工 PV/PVC 归 zjx。client dry-run 不校验卷引用，真实 apply 前需补齐 PVC 清单。
+  按分工 PV/PVC 归 zjx。2026-12-08 复查：集群 `kubectl get pvc -A` 与 `kubectl get pv` 均 No resources found，10-mysql-deploy 引用的 PVC 尚无绑定对象；client dry-run 不校验卷引用，真实 apply 前需补齐 PV/PVC 清单。
 - **报名域适配 Bean 未接通**：`RegistrationReadPort` / `RegistrationTransitionPort`
   在后端无 implements 适配 Bean，归 lhg 落地；在此之前签到 / 评价写链路四接口真实接通受限。
 - **本机 MySQL 未运行**：`/api/health` 返回 `database: UP` 的本机直跑证据需先在管理员终端

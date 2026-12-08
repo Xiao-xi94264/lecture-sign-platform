@@ -19,13 +19,17 @@
 | H-6 | 扩容后副本 | 压测后再次 `get hpa` / `get pods` | 副本由 2 向 4 扩容，Pod 数增加 | `06-replicas-after.png`（待补） |
 | H-7 | 撤压回落 | 停止压测，观察稳定窗口后副本回落 | 缩容按 5 分钟稳定窗口逐步回落 | `07-replicas-scale-down.png`（待补） |
 
-## 压测脚本（占位，环境就位后补具体并发与时长）
+## 压测脚本
+
+同目录 `load-test.sh` 已落盘（bash 语法已校验），默认对后端健康接口施压：并发 50、总请求 2000，优先 `hey`，缺失则回退 `ab`，输出写入 `05-load-output.txt`（对应 H-5）。
 
 ```bash
-# 示例：对后端健康 / 业务接口持续施压（按实际可访问地址调整）
-# hey -n 2000 -c 50 http://lecture-sign-platform.course.local/api/health
-# 或 ab -n 2000 -c 50 http://lecture-sign-platform.course.local/api/health
+# 默认参数：URL / 并发 / 总请求均可覆盖
+./load-test.sh                                  # 默认 /api/health，-c 50 -n 2000
+./load-test.sh http://lecture-sign-platform.course.local/api/health 50 2000
 ```
+
+> 前置：VM 内需先装压测工具（`sudo apt-get install -y apache2-utils` 提供 ab，或安装 hey）；后端 Deployment 已部署、Ingress/hosts 解析就绪。压测前记录初始副本（H-4），压测后对比（H-6），撤压观察回落（H-7）。
 
 ## 判据
 
