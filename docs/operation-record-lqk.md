@@ -24,6 +24,8 @@
 
 | 17 | 2026-12-08 | 第九轮：后端打包自检；VM 仓库同步与集群底座复查；k8s 清单 dry-run 复跑 | 后端 mvnw clean package -DskipTests；SSH 入 VM 同步仓库至 7134fee；kubectl apply --dry-run=client -f k8s/ | 后端打出 Spring Boot fat jar（40,911,776 字节 ≈ 39.0MB）退出码 0；前端 
 pm run build 退出码 0；节点 minikube Ready v1.37.0，metrics-server / ingress-nginx / flannel 均 Running；11 个资源 dry-run 语法全通过；确认集群当前无 PVC/PV，MySQL 卷清单（03-PV/04-PVC）与后端 Dockerfile 归 zjx 尚未交付，lqk 不越界代补 | evidence/构建自检-lqk.txt（第九轮段） |
+| 18 | 2026-12-08 | 固化四类环境采集 / 演练脚本并复核编译 | `evidence/02-compose/collect-compose.sh`、`evidence/04-logs-events/collect-events.sh`、`evidence/05-release-rollback/lqk/rollback-demo.sh`、`evidence/06-hpa/load-test.sh`；后端 `mvnw clean compile -DskipTests` | 四个脚本 `bash -n` 语法校验通过，VM 内就位并赋可执行权限；后端编译 EXIT=0；脚本前置未就绪时自检退出、不预填实测输出；写链路 / 部署 / 压测证据待他人前置解除后按脚本采集 | 各脚本与对应 README 登记；`evidence/构建自检-lqk.txt` |
+| 19 | 2026-12-08 | 开立 PR #4；回填学号与有效提交数 | PR `feat/lqk-checkin → main`（`pull/4`）；`docs/contribution-table-lqk.md`、`docs/contribution-table.md` | PR 状态 Open，待 ≥1 人 Approve 后合并；学号 `2400770056` 已回填；`git shortlog -sn --all --no-merges` 实测本人 25 个有效提交；PR 被合并数待合并后回填 | PR #4；两份贡献表 |
 
 ## 第 11 条命令序列（人人必做，答辩会随机让人复述）
 
