@@ -58,8 +58,8 @@
 | 前置 | 已有报名、签到、评价数据；可按日期范围筛选 |
 | 操作 | 进入「数据统计」页查看顶部指标卡与各讲座到场率柱状图，可按日期范围刷新；也可输入讲座 ID 查询单场统计 |
 | 页面表现 | 总览卡片展示讲座总数、有效报名、签到人数、评价总数、平均到场率、平均评分；柱状图按讲座展示到场率；单场卡片展示报名数、签到数、到场率、评价数、平均评分 |
-| 接口 | `GET /api/stats/overview`、`GET /api/stats/attendance-rate?startDate&endDate`、`GET /api/stats/lectures/{id}` |
-| 口径 | 到场率 = 签到人数 / 有效报名人数（剔除候补、已取消）；分母为 0 返回 0；均分保留一位小数，到场率两位小数 |
+| 接口 | `GET /api/stats/overview?startDate&endDate`、`GET /api/stats/attendance-rate?startDate&endDate`、`GET /api/stats/lectures/{id}` |
+| 口径 | 到场率 = 签到人数 / 有效报名人数（剔除候补、已取消、未签到取消、已归档）；分母为 0 返回 0；均分保留一位小数，到场率两位小数 |
 | 截图 | `evidence/flow/3-5-stats-overview.png`、`3-5-attendance-rate-chart.png`（待补） |
 
 ## 3.6 异常路径（必须能演示「被拒绝」）

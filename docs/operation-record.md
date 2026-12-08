@@ -57,6 +57,7 @@ kubectl scale deploy/lecture-sign-platform-backend --replicas=1 -n lecture-sign-
 | 13 | 待环境 | HPA 观察与压测 | `get hpa` / `describe hpa` / `top pods` + 压测脚本 | 待补：2→4 副本前后对比 | `evidence/06-hpa/` |
 | 14 | 待环境 | MySQL 日志与集群 Events 采集 | `kubectl logs` / `get events --sort-by=.lastTimestamp` | 待补：无反复 Warning / 失败调度 | `evidence/04-logs-events/` |
 | 15 | 2026-12-08 | 第七轮只读复核；统计总览前端补日期范围透传 | 复核端口适配 / DDL / 部署清单 / Stats SQL 口径 / 鉴权异常链路 / 9 接口契约；`npm run build` | 前端构建 EXIT=0，总览卡片随日期范围过滤，与到场率口径一致；后端编译复核 EXIT=0，本轮未改后端 Java | `evidence/构建自检-lqk.txt`（第七轮复核段） |
+| 16 | 2026-12-08 | 第八轮复核；评价面板去重复弹错；统计总览日期参数文档与测试用例补齐 | 通读后端三域 Service / 实体 / VO / DTO / 错误码、前端页面 / 组件 / 路由 / 拦截器、文档口径与版本锁定；`FeedbackPanel.vue` 提交 catch 去除拦截器已统一弹出的重复 `ElMessage.error`；业务流文档与 `stats.http` 补总览 `startDate/endDate` 参数标注；`npm run build` | 前端构建 EXIT=0（23.03s）；本轮未改后端 Java；密钥扫描无真实密码 / 令牌泄漏；lqk 自有页面 catch 均为空 catch，错误提示统一走拦截器 | `evidence/构建自检-lqk.txt`（第八轮复核段） |
 
 ### 第 12 条命令序列（人人必做，答辩会随机让人复述）
 

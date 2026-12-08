@@ -124,8 +124,8 @@ const onSubmit = async () => {
     form.anonymous = false
     query.page = 1
     await loadList()
-  } catch (e) {
-    ElMessage.error(e?.message || '评价提交失败')
+  } catch {
+    // 错误提示由拦截器统一弹出
   } finally {
     submitting.value = false
   }

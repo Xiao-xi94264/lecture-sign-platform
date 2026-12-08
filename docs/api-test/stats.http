@@ -18,8 +18,8 @@ Content-Type: application/json
   client.global.set("token", response.body.data.token);
 %}
 
-### 01 总览统计（期望 code=0：讲座数 / 报名数 / 签到数 / 评价数 / 到场率 / 全站均分）
-GET {{host}}/api/stats/overview
+### 01 总览统计（期望 code=0：讲座数 / 报名数 / 签到数 / 评价数 / 到场率 / 全站均分；可选 startDate/endDate 日期范围）
+GET {{host}}/api/stats/overview?startDate=2026-11-01&endDate=2026-12-31
 Authorization: Bearer {{token}}
 
 ### 02 单场讲座统计（期望 code=0：报名数 / 签到数 / 到场率 / 评价数 / 平均分）
