@@ -133,6 +133,9 @@ public class CheckinRecordService {
         RegistrationTransitionPort transitionPort = requireTransitionPort();
 
         BatchCheckinVO result = new BatchCheckinVO();
+        if (dto.getRegistrationIds() == null || dto.getRegistrationIds().isEmpty()) {
+            return result;
+        }
         Set<Long> seen = new LinkedHashSet<>();
         for (Long registrationId : dto.getRegistrationIds()) {
             if (registrationId == null || !seen.add(registrationId)) {

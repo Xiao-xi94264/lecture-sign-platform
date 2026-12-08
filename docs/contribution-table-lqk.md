@@ -2,19 +2,19 @@
 
 | 成员 | 学号 | 负责业务域 | 后端模块 / 关键类 | 数据表 | 前端页面 / 组件 | 容器与 K8s 产出 | 文档 / 报告 | PR 数 | 有效提交数 |
 |---|---|---|---|---|---|---|---|---|---|
-| lqk | se_24____（冻结前回填） | 签到核销 + 评价 + 统计（流程终点） | `checkin`：`CheckinRecord`、`CheckinRecordMapper`、`CheckinCreateDTO`/`BatchCheckinDTO`/`CheckinQueryDTO`、`CheckinRecordVO`/`BatchCheckinVO`/`BatchCheckinFailVO`、`CheckinRecordService`、`CheckinRecordController`、`AttendedController`、`port/RegistrationBrief`/`RegistrationReadPort`/`RegistrationTransitionPort`；`feedback`：`Feedback`、`FeedbackMapper`、`FeedbackCreateDTO`/`FeedbackQueryDTO`、`FeedbackVO`、`FeedbackService`、`FeedbackController`；`stats`：`StatsMapper`、`StatsRangeQueryDTO`、`StatsOverviewVO`/`LectureStatsVO`/`AttendanceRateVO`、`StatsService`、`StatsController` | `checkin_record`、`feedback` | 页面 `Checkin` / `Stats` / `Profile` / `NotFound`；组件 `StatCard` / `EmptyState`；`api/checkin.js`、`api/feedback.js`、`api/stats.js`；`router/modules/checkin.js`、`feedback.js`、`stats.js`；`stores/app.js` | `compose.yaml`（三服务编排 + MySQL 具名卷与 initdb 挂载）、`k8s/20-ingress.yaml`、`k8s/21-backend-hpa.yaml` | `database-design.md`（主笔）、`runbook.md`（主笔）、`api-test/checkin.http`、`feedback.http`、`stats.http`、`课程设计报告-Docker.docx`（主笔） | ≥3 | 见下方命令输出 |
+| lqk | se_24____（冻结前回填） | 签到核销 + 评价 + 统计（流程终点） | `checkin`：`CheckinRecord`、`CheckinRecordMapper`、`CheckinCreateDTO`/`BatchCheckinDTO`/`CheckinQueryDTO`、`CheckinRecordVO`/`BatchCheckinVO`/`BatchCheckinFailVO`、`CheckinRecordService`、`CheckinRecordController`、`AttendedController`、`port/RegistrationBrief`/`RegistrationReadPort`/`RegistrationTransitionPort`；`feedback`：`Feedback`、`FeedbackMapper`、`FeedbackCreateDTO`/`FeedbackQueryDTO`、`FeedbackVO`、`FeedbackService`、`FeedbackController`；`stats`：`StatsMapper`、`StatsRangeQueryDTO`、`StatsOverviewVO`/`LectureStatsVO`/`AttendanceRateVO`、`StatsService`、`StatsController` | `checkin_record`、`feedback` | 页面 `Checkin` / `Stats` / `Profile` / `NotFound`；组件 `StatCard` / `EmptyState` / `FeedbackPanel`；`api/checkin.js`、`api/feedback.js`、`api/stats.js`；`router/modules/checkin.js`、`feedback.js`、`stats.js`；`stores/app.js` | `compose.yaml`（三服务编排 + MySQL 具名卷与 initdb 挂载）、`k8s/20-ingress.yaml`、`k8s/21-backend-hpa.yaml` | `database-design.md`（主笔）、`runbook.md`（主笔）、`api-test/checkin.http`、`feedback.http`、`stats.http`、`课程设计报告-Docker.docx`（主笔） | 0（待 PR 合并回填，目标 ≥3） | 13（`git shortlog -sn --all --no-merges` 口径） |
 
 ## 提交数核算命令（填表前跑一遍，把输出粘在 PR 描述里）
 
 ```bash
 # 本人在分支上的全部提交
-git log --author="lqk的GitHub邮箱" --oneline | wc -l
+git log --author="3295657165@qq.com" --oneline | wc -l
 
 # 按人汇总（老师核对贡献分时会用这条）
 git shortlog -sn --all --no-merges
 
 # 本人各提交的时间分布（证明不是最后三天集中刷）
-git log --author="lqk的GitHub邮箱" --pretty=format:"%ad %s" --date=short | sort
+git log --author="3295657165@qq.com" --pretty=format:"%ad %s" --date=short | sort
 ```
 
 ## 答辩自述要点（每人 3 分钟，lqk 版）

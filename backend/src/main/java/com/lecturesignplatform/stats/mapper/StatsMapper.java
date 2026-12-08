@@ -24,17 +24,16 @@ import java.util.List;
  *   <li>评分均分保留一位小数，签到/报名计数为整数。</li>
  * </ul>
  *
- * <p><b>待对齐项</b>：报名单状态集合 {@code validStatuses} 由 Service 按对齐后的
- * {@code RegistrationStatus} 传入；在枚举持久化口径（枚举名 / 状态码）统一之前，
- * 传 {@code null} 表示不按状态过滤，便于本地自测。</p>
+ * <p><b>状态口径</b>：报名单有效状态集合 {@code validStatuses} 由 Service 按对齐后的
+ * {@code RegistrationStatus#isOccupyingSeat()} 传入（REGISTERED / CHECKED_IN / ATTENDED /
+ * EVALUATED）；候补、已取消、未到场、已归档不计入有效报名分母。</p>
  */
 @Mapper
 public interface StatsMapper {
 
     /**
      * 总览聚合：有效报名数、签到数、评价数、全站平均评分。
-     * 讲座总数不在本查询内（lecture 表未落地），由 Service 回填；
-     * 到场率由 Service 按兜底口径计算。
+     * 讲座总数由 {@link #countLectures()} 只读 lecture 表回填；到场率由 Service 按兜底口径计算。
      *
      * @param startDate      起始日期（含），可空
      * @param endDate        截止日期（含），可空

@@ -1,7 +1,7 @@
 ### LectureSignPlatform｜评价域接口测试集合（lqk）
 ### 用法：IDEA 里直接打开本文件可逐条发送；Apifox 用"导入 → HTTP 文件"导入后即为一个集合。
 ### 变量：先执行"00 登录"拿 token（登录接口属 zjx，此处只为拿凭证）
-### 落地状态：03 GET /feedbacks 只读列表已落地可跑；01/02/04/05/06/07 为写链路，待报名域
+### 落地状态：03 GET /feedbacks 只读列表已落地可跑；01/02/04/05/06/07/08 为写链路，待报名域
 ###           对外暴露 ATTENDED→EVALUATED 状态推进端口后接通，当前发送会 404/报错，属预期。
 @host = http://127.0.0.1:8080
 @token = 请替换为登录后的 JWT
@@ -81,6 +81,16 @@ Content-Type: application/json
 {
   "registrationId": {{registrationId}},
   "score": 5
+}
+
+### 08 越权：评价非本人报名单【写链路·待报名端口】（先用 stu2024002 登录替换 token，对属于他人的报名单 3006 提交，期望 code=40004 无权限）
+POST {{host}}/api/feedbacks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+{
+  "registrationId": {{registrationId}},
+  "score": 5,
+  "anonymous": 0
 }
 
 ### 校验 SQL（演示数据核对）
