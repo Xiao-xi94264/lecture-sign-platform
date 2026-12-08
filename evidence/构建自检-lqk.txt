@@ -42,3 +42,8 @@ npm     : 10.9.8
 - VM（lqk，192.168.184.154）仓库重新同步至主机 HEAD 7134fee；集群底座复查：节点 minikube Ready v1.37.0，metrics-server 1/1 Running，ingress-nginx-controller 1/1 Running，flannel 1/1 Running。
 - k8s/ 全量 client dry-run 复跑：11 个资源（namespace / configmap / secret / 3 deployment / 3 service / ingress / hpa）语法全通过。
 - 阻塞确认：集群当前无任何 PVC/PV；10-mysql-deploy 引用 PVC lecture-sign-platform-mysql-pvc，但 03-mysql-pv.yaml / 04-mysql-pvc.yaml 归 zjx 尚未交付，真实 apply 前 MySQL 卷无法绑定；后端镜像 lsp-api:v1/v2 依赖 zjx 的 backend/Dockerfile 尚未交付。以上两项不归 lqk 直改，相关运行证据待前置解除后采集。
+[2026-12-08 第十六轮：提交后最终回归]
+- 后端 mvnw clean compile -DskipTests：退出码 0，三域编译通过。
+- 前端 npm run build（Vite 5.4.11）：退出码 0，15.62s，2105 模块转换，dist 39 个产物；Checkin / Stats / Profile / NotFound / EmptyState 等 lqk 页面 chunk 齐全。
+- 构建告警核查：无 Error、无其他 Warning；唯一一条 (!) 为 router/index.js 同时被 main.js 静态导入、被 request.js 以动态导入解循环依赖并存的分包提示，不拆独立 chunk，不影响运行与功能，属预期，不改动入口引入方式。
+- 本轮未改业务代码，仅补录文档与贡献表回填。
