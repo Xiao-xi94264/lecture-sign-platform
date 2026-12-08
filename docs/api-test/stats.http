@@ -1,7 +1,7 @@
 ### LectureSignPlatform｜统计域接口测试集合（lqk）
 ### 用法：IDEA 里直接打开本文件可逐条发送；Apifox 用"导入 → HTTP 文件"导入后即为一个集合。
 ### 变量：先执行"00 登录"拿 token（登录接口属 zjx，此处只为拿凭证）
-### 落地状态：01/02/03/04 三个只读聚合接口已落地可跑；05 时间范围非法、06 未登录为异常用例。
+### 落地状态：01/02/03/04 三个只读聚合接口已落地可跑；05 时间范围非法、06 未登录、07 学生越权为异常用例。
 @host = http://127.0.0.1:8080
 @token = 请替换为登录后的 JWT
 @lectureId = 2003
@@ -40,6 +40,21 @@ Authorization: Bearer {{token}}
 
 ### 06 异常：未登录访问统计（期望 401）
 GET {{host}}/api/stats/overview
+
+### 07 越权：学生（role 1）访问统计（期望 code=40004 无权限；统计页仅主办方 / 管理员可见，后端二次校验）
+# @name studentLogin
+POST {{host}}/api/auth/login
+Content-Type: application/json
+{
+  "username": "stu2024001",
+  "password": "LSP@2026"
+}
+> {%
+  client.global.set("studentToken", response.body.data.token);
+%}
+
+GET {{host}}/api/stats/overview
+Authorization: Bearer {{studentToken}}
 
 ### 口径核对说明
 # 到场率 = 签到人数 / 有效报名人数（剔除候补、已取消、未签到取消）；分母为 0 时返回 0，不返回 null。

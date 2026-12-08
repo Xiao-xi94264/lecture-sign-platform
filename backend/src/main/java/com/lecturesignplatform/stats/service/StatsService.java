@@ -1,5 +1,7 @@
 package com.lecturesignplatform.stats.service;
 
+import com.lecturesignplatform.common.context.UserContext;
+import com.lecturesignplatform.common.enums.Role;
 import com.lecturesignplatform.common.exception.BizException;
 import com.lecturesignplatform.common.result.ResultCode;
 import com.lecturesignplatform.registration.support.LectureBrief;
@@ -52,9 +54,23 @@ public class StatsService {
     private final ObjectProvider<LectureQueryPort> lectureQueryPortProvider;
 
     /**
+     * 统计页仅主办方 / 管理员可访问。后端二次角色校验，前端路由守卫不能替代；
+     * 学生（role 1）直接调统计接口一律按无权限拒绝（40004）。
+     */
+    private void requireOrganizerOrAdmin() {
+        Integer roleCode = UserContext.currentRoleCode();
+        boolean allowed = Integer.valueOf(Role.ORGANIZER.getCode()).equals(roleCode)
+                || Integer.valueOf(Role.ADMIN.getCode()).equals(roleCode);
+        if (!allowed) {
+            throw new BizException(ResultCode.FORBIDDEN);
+        }
+    }
+
+    /**
      * 总览卡片：讲座数、有效报名、签到、评价、总到场率、全站均分。
      */
     public StatsOverviewVO overview(StatsRangeQueryDTO query) {
+        requireOrganizerOrAdmin();
         validateRange(query);
         LocalDate start = query == null ? null : query.getStartDate();
         LocalDate end = query == null ? null : query.getEndDate();
@@ -73,6 +89,7 @@ public class StatsService {
      * 单场讲座统计：报名数、签到数、到场率、评价数、平均分。
      */
     public LectureStatsVO lectureStats(Long lectureId) {
+        requireOrganizerOrAdmin();
         if (lectureId == null) {
             throw new BizException(ResultCode.PARAM_ERROR, "讲座 ID 不能为空");
         }
@@ -102,6 +119,7 @@ public class StatsService {
      * 各讲座到场率列表（柱状图用），可按讲座与日期范围过滤。
      */
     public List<AttendanceRateVO> attendanceRate(StatsRangeQueryDTO query) {
+        requireOrganizerOrAdmin();
         validateRange(query);
         LocalDate start = query == null ? null : query.getStartDate();
         LocalDate end = query == null ? null : query.getEndDate();

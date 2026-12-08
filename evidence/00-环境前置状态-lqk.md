@@ -37,7 +37,7 @@
 | evidence 目录 | 负责人 | 条目 | 当前状态 |
 |---|---|---|---|
 | `02-compose/` | lqk | C-1 配置校验 / C-2 起服务 / C-3 状态 / C-4 日志 / C-5 卷重建持久化 | 待 Docker 环境 |
-| `04-logs-events/` | lqk（mysql + events） | E-1 MySQL Pod / E-2 MySQL 日志 / E-3 describe / E-4 集群 Events；E-5 后端连库 UP | E-1~E-4 待集群；**E-5 已本机直跑采集**，见 `05-health-db-up.txt`；只读链路核对见 `../api-readonly-check-lqk.txt` |
+| `04-logs-events/` | lqk（mysql + events） | E-1 MySQL Pod / E-2 MySQL 日志 / E-3 describe / E-4 集群 Events；E-5 后端连库 UP | E-1~E-4 待集群；**E-5 已本机直跑采集**，见 `05-health-db-up.txt`；只读链路核对见 `../api-readonly-check-lqk.txt`；统计接口后端角色二次校验实测见 `../api-stats-role-guard-lqk.txt` |
 | `05-release-rollback/lqk/` | lqk | R-1~R-7 基线 / v1→v2 / rollout / 历史 / v9 异常 / undo / 扩缩 | 待 minikube + kubectl |
 | `06-hpa/` | lqk | H-1~H-7 基线 / describe / top / 压测前后副本 / 回落 | 待 minikube + metrics-server |
 
