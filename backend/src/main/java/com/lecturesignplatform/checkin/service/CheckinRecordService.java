@@ -107,6 +107,8 @@ public class CheckinRecordService {
             throw new BizException(ResultCode.CHECKIN_NOT_REGISTERED);
         }
         requireInWindow(dto.getLectureId());
+        // TODO(跨模块): 30001 签到码与本场讲座码比对，需讲座只读端口在摘要中暴露 signCode；
+        //  当前 LectureBrief 未带签到码，比对分支待该端口扩展后接通，空码已由 DTO @NotBlank 兜底。
 
         LocalDateTime now = LocalDateTime.now();
         CheckinRecord record = new CheckinRecord();

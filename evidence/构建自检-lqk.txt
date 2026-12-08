@@ -19,3 +19,8 @@ npm     : 10.9.8
 [备注]
 - 后端镜像 lsp-api:v1 依赖 zjx 落地的 backend/Dockerfile，当前尚未构建。
 - 前端镜像 lsp-web:v1 的多阶段构建在 Docker 环境就绪后执行，本记录不含镜像层信息。
+
+[2026-12-08 复核]
+- 后端 mvnw clean compile：退出码 0。
+- 前端 npm run build：退出码 0，Checkin / Stats / Profile 等页面产物均生成。
+- 本轮改动仅：需求文档签到/统计权限口径对齐、签到码 30001 比对 TODO 注释与报名/讲座端口缺口登记；未改业务表与接口签名。

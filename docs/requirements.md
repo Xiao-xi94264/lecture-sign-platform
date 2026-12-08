@@ -112,9 +112,10 @@
 | 报名 / 取消本人报名 | ✅ | ✅ | ✅ |
 | 查看本人报名单 | ✅ | ✅ | ✅ |
 | 某讲座的报名列表、审核、候补转正、未签到判定 | ❌ | ✅ | ✅ |
-| 签到核销（单条 / 批量） | ❌ | ✅ | ✅ |
+| 批量核销 / 标记已听讲（管理端核销他人） | ❌ | ✅ | ✅ |
+| 自助签到（本人凭签到码） | ✅ 本人已报名 | ✅ | ✅ |
 | 提交评价 | ✅ 仅本人已听讲 | ✅ | ✅ |
-| 统计（到场率 / 单场 / 总览） | 本人相关 | ✅ 本人讲座 | ✅ 全站 |
+| 统计（到场率 / 单场 / 总览） | ❌ | ✅ 本人讲座 | ✅ 全站 |
 | 用户分页列表、启用/禁用账号 | ❌ | ❌ | ✅ |
 
 ### 3.3 权限实现原则
@@ -320,7 +321,7 @@ WAITLISTED ──转正──▶ REGISTERED ──签到──▶ CHECKED_IN ─
 | 我的报名 | `views/registration/MyRegistration.vue` | 1/2/3 | ✅ |
 | 报名详情 | `views/registration/RegistrationDetail.vue` | 1/2/3 | ✅ |
 | 候补与名额管理 | `views/registration/WaitlistManage.vue` | 2/3 | ✅ |
-| 签到核销 | `views/checkin/Checkin.vue` | 2/3 | ⏳ 分支 |
+| 签到核销 | `views/checkin/Checkin.vue` | 1/2/3 | ⏳ 分支 |
 | 统计 | `views/stats/Stats.vue` | 2/3 | ⏳ 分支 |
 | 个人中心 | `views/profile/Profile.vue` | 1/2/3 | ⏳ 分支 |
 | 404 | `views/NotFound.vue` | 公开 | ✅ |
@@ -339,7 +340,7 @@ WAITLISTED ──转正──▶ REGISTERED ──签到──▶ CHECKED_IN ─
 | `/registrations` | MyRegistration | 我的报名 / `[1,2,3]` | lhg |
 | `/registrations/:id` | RegistrationDetail | `hidden` | lhg |
 | `/waitlist` | WaitlistManage | 候补管理 / `[2,3]` | lhg |
-| `/checkin` | Checkin | 签到核销 / `[2,3]` | lqk |
+| `/checkin` | Checkin | 签到核销 / `[1,2,3]` | lqk |
 | `/stats` | Stats | 统计 / `[2,3]` | lqk |
 | `/profile` | Profile | 个人中心 / `[1,2,3]` | lqk |
 | `/:pathMatch(.*)*` | NotFound | `public: true` | zjx |
@@ -424,13 +425,13 @@ WAITLISTED ──转正──▶ REGISTERED ──签到──▶ CHECKED_IN ─
 |---|---|---|---|
 | POST | `/checkins` | 登录 | 签到核销 |
 | POST | `/checkins/batch` | 主办方 / 管理员 | 批量核销 |
-| GET | `/checkins` | 主办方 / 管理员 | 某讲座签到记录（分页） |
+| GET | `/checkins` | 登录（学生本人 / 主办方、管理员本场） | 某讲座签到记录（分页；学生按本人过滤待报名端口接通） |
 | PATCH | `/registrations/{id}/attended` | 主办方 / 管理员 | 标记已听讲 |
 | POST | `/feedbacks` | 登录 | 提交评价 |
 | GET | `/feedbacks` | 登录 | 讲座评价列表（分页） |
-| GET | `/stats/attendance-rate` | 登录 | 到场率 |
-| GET | `/stats/lectures/{id}` | 登录 | 单场统计 |
-| GET | `/stats/overview` | 登录 | 总览统计 |
+| GET | `/stats/attendance-rate` | 主办方 / 管理员 | 到场率 |
+| GET | `/stats/lectures/{id}` | 主办方 / 管理员 | 单场统计 |
+| GET | `/stats/overview` | 主办方 / 管理员 | 总览统计 |
 
 **运维（zjx，1 个）**：`GET /health`（公开，供探针）
 
