@@ -20,3 +20,7 @@
 
 - Events 里若出现 `BackOff` / `Unhealthy` / `FailedScheduling` / `ImagePullBackOff`，需在运行记录里记录根因与处置。
 - MySQL 数据卷挂载异常会在 describe 的 Volumes 段体现，需对照 PVC 绑定状态。
+
+## 采集脚本
+
+同目录 `collect-events.sh` 已落盘（bash 语法已校验）：依次采集 E-1 Pod 状态、E-2 MySQL 日志、E-3 describe、E-4 集群 Events，输出落 01~04 文本。前置：项目已部署到集群、MySQL Deployment 与 PVC 就绪。
