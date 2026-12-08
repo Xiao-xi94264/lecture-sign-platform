@@ -1,7 +1,7 @@
 # evidence/04-logs-events（lqk 份：MySQL 日志 + 集群 Events）
 
 > 每条证据写清：**来源命令、采集时间、观察结论**。backend 日志归 zjx、frontend 日志归 lhg，本目录 lqk 只负责 MySQL 侧日志与集群 Events。
-> 当前本机未安装 kubectl / minikube（见 `../00-环境前置状态-lqk.md`），E-1~E-4 为采集清单占位；E-5 后端连库 UP 待 MySQL 启动后本机直跑采集。
+> 当前本机未安装 kubectl / minikube（见 `../00-环境前置状态-lqk.md`），E-1~E-4 为采集清单占位；E-5 后端连库 UP 已本机直跑采集（见 `05-health-db-up.txt`），集群 Pod 探针截图待环境就位后补。
 
 ## 待采集清单
 
