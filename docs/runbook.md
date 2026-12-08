@@ -84,6 +84,10 @@ npm run dev      # http://localhost:5173，/api 由 Vite proxy 转发到后端
 docker compose config
 ```
 
+> VM 实测（2026-12-08，Docker Compose v5.5.1）：`docker compose config --quiet` 退出码 0，
+> mysql 服务配置与变量替换正确；backend / frontend 在 full profile，默认不展开。
+> 输出见 `evidence/02-compose/01-compose-config.txt`。
+
 ### 3.2 起服务
 
 ```bash
@@ -111,7 +115,10 @@ docker compose up -d mysql
 # 重新连接后核对表与种子数据仍在
 ```
 
-> 证据采集见 `evidence/02-compose/`（config / up / ps / logs / 重建前后对比）。
+> VM 实测（2026-12-08，mysql:8.0.40）：停删 MySQL 容器（保留具名卷）后重建，
+> 7 张表与种子数据完整保留，行数前后一致（sys_role3 / sys_user10 / lecture10 /
+> registration12 / status_log15 / checkin_record7 / feedback2）。
+> 输出见 `evidence/02-compose/05-volume-rebuild.txt`；其余 config / up / ps / logs 见 `evidence/02-compose/`。
 
 ## 4. Kubernetes 部署
 
@@ -124,6 +131,13 @@ minikube addons enable metrics-server
 ```
 
 > metrics-server 是 HPA 取 CPU 利用率的前提；启用后等待 1~2 分钟，`kubectl top pods` 能出指标再继续。
+>
+> VM 实测（2026-12-08，现成 Ubuntu 22.04 虚拟机）：节点 Ready v1.37.0，metrics-server v0.7.1
+> 出指标，ingress-nginx-controller Running。minikube 内置模板按镜像 `@sha256` digest 锁定，
+> 部分 digest 在国内镜像仓不存在会 ImagePullBackOff；处置为 `docker pull` 同 tag 版本镜像后
+> `minikube image load` 导入节点、改 Deployment/Job 镜像为去 digest 的 tag 引用，细节见
+> `evidence/00-环境前置状态-lqk.md` 2.4。既有 profile 内存沿用旧配置，`--memory=4096` 对
+> 既有集群不生效，须删集群重建才能改内存。
 
 ### 4.2 导入镜像（镜像先载入集群）
 
