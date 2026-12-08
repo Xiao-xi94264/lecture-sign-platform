@@ -111,9 +111,18 @@ const single = reactive({
 const chartRef = ref(null)
 let chartInstance = null
 
+function rangeParams() {
+  const params = {}
+  if (dateRange.value?.length === 2) {
+    params.startDate = dateRange.value[0]
+    params.endDate = dateRange.value[1]
+  }
+  return params
+}
+
 async function loadOverview() {
   try {
-    const data = await getOverview()
+    const data = await getOverview(rangeParams())
     if (data) Object.assign(overview, data)
   } catch {
     // 拦截器统一提示
@@ -124,11 +133,7 @@ async function loadRate() {
   rateLoading.value = true
   rateError.value = false
   try {
-    const params = {}
-    if (dateRange.value?.length === 2) {
-      params.startDate = dateRange.value[0]
-      params.endDate = dateRange.value[1]
-    }
+    const params = rangeParams()
     const data = await getAttendanceRate(params)
     rateList.value = data || []
     await nextTick()

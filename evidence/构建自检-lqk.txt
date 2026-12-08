@@ -24,3 +24,9 @@ npm     : 10.9.8
 - 后端 mvnw clean compile：退出码 0。
 - 前端 npm run build：退出码 0，Checkin / Stats / Profile 等页面产物均生成。
 - 本轮改动仅：需求文档签到/统计权限口径对齐、签到码 30001 比对 TODO 注释与报名/讲座端口缺口登记；未改业务表与接口签名。
+
+[2026-12-08 第七轮复核]
+- 只读复核：报名只读/推进端口适配 Bean 仍由报名域（lhg）提供，后端无 implements 类，写链路接通卡点不变；03 DDL 与 checkin_record/feedback 实体字段、唯一键、CHECK 约束一致；compose/ingress/hpa 清单与基线口径一致；StatsMapper 有效报名状态集合、报名/签到/评价时间列与到场率/均分口径正确；JWT 拦截器白名单、全局异常处理与三域角色二次校验链路完备。
+- 契约核对：9 个 lqk 接口路径、DTO 字段与 docs/api-test 三份 .http、frontend/src/api 封装逐一对应一致。
+- 本轮改动：前端统计页总览卡片补日期范围透传（getOverview 接收 params，抽 rangeParams 与到场率接口复用同一日期参数）；05 证据 README 运行记录条目编号引用顺延修正。
+- 前端 npm run build：退出码 0（Vite 14.89s），Stats 等页面产物生成；本轮未改后端 Java，后端 mvnw clean compile 复核退出码 0。

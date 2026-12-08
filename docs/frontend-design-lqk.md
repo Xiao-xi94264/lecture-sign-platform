@@ -76,7 +76,7 @@
 | `checkin.js` | `markAttended(registrationId)` | `PATCH /registrations/{id}/attended` | 标记已听讲（写链路待端口） |
 | `feedback.js` | `feedbackCreate(data)` | `POST /feedbacks` | 提交评价（写链路待端口） |
 | `feedback.js` | `feedbackPage(params)` | `GET /feedbacks` | 评价分页，参数 `lectureId? / page / pageSize` |
-| `stats.js` | `getOverview()` | `GET /stats/overview` | 总览卡片六字段 |
+| `stats.js` | `getOverview(params)` | `GET /stats/overview` | 总览卡片六字段，参数 `startDate? / endDate?` |
 | `stats.js` | `getLectureStats(lectureId)` | `GET /stats/lectures/{lectureId}` | 单场讲座统计 |
 | `stats.js` | `getAttendanceRate(params)` | `GET /stats/attendance-rate` | 到场率列表，参数 `lectureId? / startDate? / endDate?` |
 

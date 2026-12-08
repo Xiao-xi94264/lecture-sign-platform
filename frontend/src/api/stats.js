@@ -6,9 +6,9 @@ import request from './request'
  * 只读聚合数据，不写业务表。后端 context-path 已是 /api，这里写 /stats/xxx。
  */
 
-/** 总览卡片数据：讲座/报名/签到/评价数 + 总到场率 + 均分 */
-export function getOverview() {
-  return request.get('/stats/overview')
+/** 总览卡片数据：讲座/报名/签到/评价数 + 总到场率 + 均分；入参 { startDate?, endDate? } */
+export function getOverview(params) {
+  return request.get('/stats/overview', { params })
 }
 
 /** 单场讲座统计：报名/签到/到场率/评价数/均分，路径参数为讲座 ID */

@@ -19,4 +19,4 @@
 
 - 镜像标签必须带版本号（v1 / v2），禁止 latest；否则 `rollout undo` 没有历史版本可回。
 - 异常发布用 `v9` 这类不存在的标签，用于观察 ImagePullBackOff 与 Events 表现，不是真的发版。
-- 每步记录时间，便于在 `docs/operation-record-lqk.md` 第 10 条回填对应证据编号。
+- 每步记录时间，便于在 `docs/operation-record-lqk.md` 第 11 条回填对应证据编号。
