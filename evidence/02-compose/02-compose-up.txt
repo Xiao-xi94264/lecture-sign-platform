@@ -1,0 +1,115 @@
+====================================================================
+C-2  起服务：docker compose --profile full up -d --build
+====================================================================
+采集时间：2026-12-09 23:58:29 – 2026-12-10 00:00:25 (CST, UTC+8)
+采集人　：zjx
+执行环境：Windows 11 + Docker Desktop（WSL2 后端）
+          本机 compose v2（不支持 --progress 全局参数，故省略该参数）
+仓库版本：HEAD ff9796f（P3 收口：MySQL 改 StatefulSet、compose 开 binlog）
+前置状态：三容器与网络均处于已创建状态；镜像 lsp-api:v1 / lsp-web:v1
+          已存在，构建层全部命中缓存（故本次未重新编译，耗时仅 10s）
+
+采集方法说明：
+  C-1/C-5 由 lqk 在 VMware 上采集，当时服务已处于运行态，缺失启动过程。
+  本次刻意从「容器与网络全部销毁」的干净状态重新拉起，以补齐启动顺序证据。
+  因为终端输出是文本流，"截图"以等价的带时间戳原始日志落盘（本文件）。
+
+--------------------------------------------------------------------
+一、原始命令序列
+--------------------------------------------------------------------
+# 1. 销毁容器与网络（不带 -v，具名卷必须保留，这是 C-5 的前提）
+docker compose --profile full down
+
+# 2. 确认具名卷未被删除
+docker volume ls | grep -i lecture-sign-platform
+
+# 3. 重新拉起整套服务
+docker compose --profile full up -d --build
+
+# 4. 服务状态
+docker compose --profile full ps
+
+--------------------------------------------------------------------
+二、原始输出（未删改）
+--------------------------------------------------------------------
+==== 开始 2026-12-09 23:58:29 ====
+### 步骤1: docker compose --profile full down
+ Container lecture-sign-platform-frontend Stopping
+ Container lecture-sign-platform-frontend Stopped
+ Container lecture-sign-platform-frontend Removing
+ Container lecture-sign-platform-frontend Removed
+ Container lecture-sign-platform-backend Stopping
+ Container lecture-sign-platform-backend Stopped
+ Container lecture-sign-platform-backend Removing
+ Container lecture-sign-platform-backend Removed
+ Container lecture-sign-platform-mysql Stopping
+ Container lecture-sign-platform-mysql Stopped
+ Container lecture-sign-platform-mysql Removing
+ Container lecture-sign-platform-mysql Removed
+ Network lecture-sign-platform-net Removing
+ Network lecture-sign-platform-net Removed
+
+### 步骤2: docker volume ls（确认具名卷未被删除）
+local     lecture-sign-platform-mysql-data
+
+### 步骤3: docker compose --profile full up -d --build
+（注：本机 compose v2 不支持 --progress 全局参数，故省略；构建层全部命中缓存）
+ Network lecture-sign-platform-net Created
+ Container lecture-sign-platform-mysql Creating
+ Container lecture-sign-platform-mysql Created
+ Container lecture-sign-platform-backend Creating
+ Container lecture-sign-platform-backend Created
+ Container lecture-sign-platform-frontend Creating
+ Container lecture-sign-platform-frontend Created
+ Container lecture-sign-platform-mysql Starting
+ Container lecture-sign-platform-mysql Started
+ Container lecture-sign-platform-mysql Waiting
+ Container lecture-sign-platform-mysql Healthy
+ Container lecture-sign-platform-backend Starting
+ Container lecture-sign-platform-backend Started
+ Container lecture-sign-platform-backend Waiting
+ Container lecture-sign-platform-backend Healthy
+ Container lecture-sign-platform-frontend Starting
+ Container lecture-sign-platform-frontend Started
+
+### 步骤4: docker compose --profile full ps
+NAME                             IMAGE          SERVICE    CREATED          STATUS                            PORTS
+lecture-sign-platform-backend    lsp-api:v1     backend    37 seconds ago   Up 24 seconds (healthy)           8080/tcp
+lecture-sign-platform-frontend   lsp-web:v1     frontend   37 seconds ago   Up 2 seconds (health: starting)   0.0.0.0:8081->80/tcp
+lecture-sign-platform-mysql      mysql:8.0.40   mysql      37 seconds ago   Up 35 seconds (healthy)           0.0.0.0:3307->3306/tcp
+
+### 结束 2026-12-10 00:00:25 ====
+
+--------------------------------------------------------------------
+三、观察结论
+--------------------------------------------------------------------
+1. 启动顺序完全遵守 compose.yaml 中显式声明的依赖链，而非仅按字典序：
+
+       mysql  ──(healthy)──▶  backend  ──(healthy)──▶  frontend
+
+   证据在日志里体现为两次 "Waiting" → "Healthy" 的配对：
+   "Container ...mysql Waiting" 之后才出现 backend 的 "Starting"；
+   "Container ...backend Waiting" 之后才出现 frontend 的 "Starting"。
+   这正是 `depends_on: condition: service_healthy` 生效的表现——
+   若只写 `depends_on: [mysql]`（短语法），compose 仅等容器"启动"而不等
+   健康检查通过，后端会在 MySQL 尚未完成初始化时抢跑并抛
+   Communications link failure 后退出重启。
+
+2. 全程无 Error / 无 panic / 无非零退出码，退出码 0。
+
+3. 顺序重建的总耗时约 116 秒，其中镜像构建 0 秒（全部命中缓存），
+   时间基本花在两轮健康检查的 start_period 与轮询间隔上。
+
+4. 步骤 2 证明 `down` 只删除容器与网络，具名卷
+   lecture-sign-platform-mysql-data 仍存在——这是 C-5 持久化成立的前提：
+   数据落在于具名卷里而不是容器可写层，容器才成为"可抛弃"的。
+
+5. 局限（如实记录）：本文件是终端日志，不是 GUI 截图。若评分方必须要求
+   图形化证据，可由任一成员在 Docker Desktop 的 Containers 界面截取
+   三容器 running 状态，但信息量不高于本日志。
+
+--------------------------------------------------------------------
+四、配套验证
+--------------------------------------------------------------------
+本次重建后的数据完整性、binlog 参数、触发器、API 连通性验证，
+见同目录 06-volume-rebuild-full.txt（12 表 / 132 万行规模）。

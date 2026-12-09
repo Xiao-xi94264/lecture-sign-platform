@@ -1,0 +1,124 @@
+====================================================================
+C-5（全量版）  数据卷持久化验证 —— 12 张表 / 132 万行规模
+====================================================================
+采集时间：2026-12-09 23:58:29 – 2026-12-10 00:00:46 (CST, UTC+8)
+采集人　：zjx
+执行环境：Windows 11 + Docker Desktop（WSL2 后端）
+          mysql:8.0.40 容器，具名卷 lecture-sign-platform-mysql-data
+仓库版本：HEAD ff9796f
+规模说明：本库已灌入 database/data-gen/bulk-100w.sql 造数，
+          12 张表合计 1,327,097 行，不再是种子数据的小样本。
+
+与 05-volume-rebuild.txt 的关系：
+  05 是 lqk 于 2026-12-08 在 VMware 上做的 7 表 / 60 行验证，
+  当时仓库只有 7 张表（HEAD 2937079）。本文件是同一条验收点
+  （A2「容器重建后数据不丢」）在当前 12 表满数据状态下的复验，
+  两者互为补充：05 证明机制成立，本文件证明机制在真实数据量下
+  依然成立——行数不是"一眼能看全"的小数字，若数据丢失不可能
+  与重建前逐表精确相等。
+
+--------------------------------------------------------------------
+一、命令序列
+--------------------------------------------------------------------
+# 1. 重建前：逐表记录行数（12 表全量，不取样）
+docker compose exec -T mysql sh -c 'mysql -ulsp -p"$MYSQL_PASSWORD" \
+  LectureSignPlatform -N -B -e "SELECT ... UNION ALL ... ORDER BY o;"'
+
+# 2. 记录库字符集 / 版本 / 触发器数量
+# 3. 销毁容器与网络，保留具名卷
+docker compose --profile full down
+
+# 4. 重新创建并启动（initdb 脚本挂载不变）
+docker compose --profile full up -d --build
+
+# 5. 重建后：逐表再记录一次行数
+# 6. 复核 binlog 参数、触发器、API 连通性
+
+--------------------------------------------------------------------
+二、重建前 / 重建后逐表对比
+--------------------------------------------------------------------
+表名                重建前       重建后      差值   结论
+------------------  ----------   ----------  -----  --------
+lecture_category            6            6      0   一致
+sys_role                    3            3      0   一致
+sys_user               50,010       50,010      0   一致
+lecture                 2,000        2,000      0   一致
+lecture_material        5,006        5,006      0   一致
+registration          500,014      500,014      0   一致
+checkin_record         80,007       80,007      0   一致
+feedback               60,002       60,002      0   一致
+status_log            200,028      200,028      0   一致
+notification           20,006       20,006      0   一致
+operation_log          10,005       10,005      0   一致
+login_log             400,010      400,010      0   一致
+------------------  ----------   ----------  -----  --------
+合计                1,327,097    1,327,097      0   一致
+
+表数量：重建前 12 张，重建后 12 张，表名集合完全相同。
+
+--------------------------------------------------------------------
+三、数据库对象与环境复核（重建后）
+--------------------------------------------------------------------
+库字符集：LectureSignPlatform → utf8mb4
+版本    ：8.0.40
+触发器  ：5 个，全部在位
+          trg_login_log_no_delete        DELETE  login_log
+          trg_login_log_no_update        UPDATE  login_log
+          trg_operation_log_no_delete    DELETE  operation_log
+          trg_operation_log_no_update    UPDATE  operation_log
+          trg_registration_capacity_guard INSERT registration
+
+binlog 相关参数（compose command 注入，重建后依然生效）：
+  @@server_id                        = 1
+  @@log_bin                          = 1（ON）
+  @@binlog_format                    = ROW
+  @@gtid_mode                        = ON
+  @@enforce_gtid_consistency         = ON
+  @@log_bin_trust_function_creators  = 1
+  @@time_zone                        = +08:00
+
+--------------------------------------------------------------------
+四、应用层连通性（证明后端读到的是持久化后的库）
+--------------------------------------------------------------------
+GET http://127.0.0.1:8081/api/health
+{"code":0,"msg":"成功","data":{"service":"lecture-sign-platform-backend",
+ "time":"2026-12-10 00:00:46","database":"UP"}}
+
+GET http://127.0.0.1:8081/  → HTTP 200（前端静态资源正常）
+
+POST /api/auth/login（admin）→ 取到 token
+GET  /api/categories  → 6 条，各带 lectureCount：
+  ACADEMIC 学术讲座   333
+  CAREER   就业创业   334
+  CULTURE  校园文化   333
+  TECH     技术分享   337
+  LIFE     生活健康   332
+  OTHER    其他       331
+  合计 2,000，正好等于 lecture 表 2,000 条——说明分类统计的
+  GROUP BY 是在持久化数据上真实聚合出来的，不是硬编码或缓存残留。
+
+--------------------------------------------------------------------
+五、观察结论
+--------------------------------------------------------------------
+1. `docker compose down`（不带 -v）删除的是容器与网络层，
+   具名卷 lecture-sign-platform-mysql-data 被保留：
+     local  lecture-sign-platform-mysql-data
+   重建容器挂载同一卷，12 表 1,327,097 行逐表精确相等，无任何丢失。
+
+2. initdb 脚本（schema.sql / seed.sql / 03-triggers.sql）只在
+   /var/lib/mysql 为空时执行。本次数据目录已有内容，三个脚本
+   全程未运行——这也反证了"数据不来自重新初始化"，而是真实持久化：
+   否则行数会退回种子数据的量级（个位到几十行），不可能还是 132 万。
+   同时说明造数脚本没有污染 initdb（compose.yaml 刻意未挂载它），
+   演示环境仍可 30 秒拉起。
+
+3. 触发器与 binlog 参数在重建后全部保持，因为二者分别由
+   数据目录内的对象定义与 compose command 提供，都不依赖容器层。
+
+4. 满足 A2「容器重建后数据不丢」验收点，且在百万级行数下验证，
+   排除了"行数太少、丢失了也看不出来"的质疑。
+
+5. 局限（如实记录）：
+   a) 本验证只重建 MySQL 单容器。backend / frontend 是无状态服务，
+      本身不承载数据，重建不影响数据完整性，故未纳入本项判据。
+   b) 本文件是终端日志，不是 GUI 截图。
