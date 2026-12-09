@@ -1,0 +1,22 @@
+# 构建上下文越小越快，也避免把不该进镜像的东西带进去
+target/
+!target/*.jar
+
+# 版本库与 IDE
+.git/
+.gitignore
+.idea/
+*.iml
+
+# 本地个人配置：里面有真实数据库密码，绝不能进镜像（已在 .gitignore）
+src/main/resources/application-local.yml
+
+# Maven wrapper：镜像内用的是 maven 基础镜像自带的 mvn，wrapper 用不上
+mvnw
+mvnw.cmd
+.mvn/
+
+# 文档与日志
+*.md
+logs/
+*.log

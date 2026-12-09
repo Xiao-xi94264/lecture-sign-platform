@@ -1,0 +1,35 @@
+# MySQL 持久卷声明（PVC）—— zjx 负责的 K8s 存储产物
+#
+# 名称必须与 k8s/10-mysql-deploy.yaml 里 volumes.data.persistentVolumeClaim.claimName
+# 完全一致：lecture-sign-platform-mysql-pvc。改名则 Deployment 卡在 Pending，
+# 事件里报 "persistentvolumeclaim not found"。
+#
+# 与 03-mysql-pv.yaml 的对应关系（三项都要对上，否则永远 Pending）：
+#   1. storageClassName 同为 lecture-sign-platform-manual
+#   2. accessModes 同为 ReadWriteOnce
+#   3. requests.storage（5Gi）不超过 PV 的 capacity
+# 另外用 volumeName 显式指定 PV，跳过调度器的绑定匹配，绑定结果可预期。
+#
+# 验证命令：
+#   kubectl -n lecture-sign-platform get pv,pvc
+#   期望：PV  STATUS=Bound  CLAIM=lecture-sign-platform/lecture-sign-platform-mysql-pvc
+#         PVC STATUS=Bound  VOLUME=lecture-sign-platform-mysql-pv  CAPACITY=5Gi
+#   只看到 PVC=Pending 时，先 describe pvc 看 Events，再核对上面三项是否有一项不一致。
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: lecture-sign-platform-mysql-pvc
+  namespace: lecture-sign-platform
+  labels:
+    app.kubernetes.io/name: lecture-sign-platform-mysql
+    app.kubernetes.io/part-of: lecture-sign-platform
+spec:
+  accessModes:
+    - ReadWriteOnce
+  volumeMode: Filesystem
+  storageClassName: lecture-sign-platform-manual
+  # 显式指向静态 PV；去掉此行则依赖 storageClassName + capacity 自动匹配
+  volumeName: lecture-sign-platform-mysql-pv
+  resources:
+    requests:
+      storage: 5Gi
