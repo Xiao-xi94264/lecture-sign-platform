@@ -1,0 +1,102 @@
+===== 场景 1：我的报名（500,015 行中找 2 行）=====
+----- 优化前：IGNORE 全部索引，强制全表扫描 -----
+-> Limit: 20 row(s)  (cost=50390 rows=20) (actual time=226..226 rows=2 loops=1)
+    -> Sort: `registration`.applied_at DESC, limit input to 20 row(s) per chunk  (cost=50390 rows=497727) (actual time=226..226 rows=2 loops=1)
+        -> Filter: ((`registration`.user_id = 1003) and (`registration`.`status` in ('REGISTERED','WAITLISTED')))  (cost=50390 rows=497727) (actual time=0.105..226 rows=2 loops=1)
+            -> Table scan on registration  (cost=50390 rows=497727) (actual time=0.102..183 rows=500015 loops=1)
+
+----- 优化后：命中 idx_user_status_applied -----
+-> Limit: 20 row(s)  (cost=1.86 rows=3) (actual time=0.0377..0.038 rows=2 loops=1)
+    -> Sort: `registration`.applied_at DESC, limit input to 20 row(s) per chunk  (cost=1.86 rows=3) (actual time=0.0369..0.0371 rows=2 loops=1)
+        -> Index range scan on registration using idx_user_status_applied over (user_id = 1003 AND status = 'REGISTERED') OR (user_id = 1003 AND status = 'WAITLISTED'), with index condition: ((`registration`.user_id = 1003) and (`registration`.`status` in ('REGISTERED','WAITLISTED')))  (cost=1.86 rows=3) (actual time=0.0224..0.0258 rows=2 loops=1)
+
+===== 场景 2：候补队首 =====
+----- 优化前：强制全表 -----
+-> Limit: 1 row(s)  (cost=50390 rows=1) (actual time=248..248 rows=1 loops=1)
+    -> Sort: `registration`.queue_no, limit input to 1 row(s) per chunk  (cost=50390 rows=497727) (actual time=248..248 rows=1 loops=1)
+        -> Filter: ((`registration`.`status` = 'WAITLISTED') and (`registration`.lecture_id = 1000001))  (cost=50390 rows=497727) (actual time=0.169..248 rows=150 loops=1)
+            -> Table scan on registration  (cost=50390 rows=497727) (actual time=0.152..167 rows=500015 loops=1)
+
+----- 优化后：命中 idx_lecture_status_queue -----
+-> Limit: 1 row(s)  (cost=52.5 rows=1) (actual time=0.0418..0.0418 rows=1 loops=1)
+    -> Index lookup on registration using idx_lecture_status_queue (lecture_id = 1000001, status = 'WAITLISTED')  (cost=52.5 rows=150) (actual time=0.0414..0.0414 rows=1 loops=1)
+
+===== 场景 3：讲座列表按分类筛选 =====
+----- 优化前：强制全表 -----
+-> Limit: 20 row(s)  (cost=202 rows=20) (actual time=0.425..0.426 rows=20 loops=1)
+    -> Sort: lecture.start_time DESC, limit input to 20 row(s) per chunk  (cost=202 rows=1941) (actual time=0.424..0.425 rows=20 loops=1)
+        -> Filter: ((lecture.`status` = 4) and (lecture.category_id = 2104))  (cost=202 rows=1941) (actual time=0.0212..0.378 rows=334 loops=1)
+            -> Table scan on lecture  (cost=202 rows=1941) (actual time=0.0203..0.29 rows=2002 loops=1)
+
+----- 优化后：优化器选 idx_status_start + 反向索引扫描 -----
+-> Limit: 20 row(s)  (cost=56 rows=20) (actual time=0.325..0.327 rows=20 loops=1)
+    -> Sort: lecture.start_time DESC, limit input to 20 row(s) per chunk  (cost=56 rows=338) (actual time=0.325..0.326 rows=20 loops=1)
+        -> Filter: (lecture.`status` = 4)  (cost=56 rows=338) (actual time=0.034..0.283 rows=334 loops=1)
+            -> Index lookup on lecture using idx_category (category_id = 2104)  (cost=56 rows=338) (actual time=0.0335..0.264 rows=338 loops=1)
+
+===== 场景 4：单讲座报名列表（对比新增索引前后）=====
+----- 优化前：走 uk_lecture_user，必然 filesort -----
+-> Limit: 20 row(s)  (cost=87.5 rows=20) (actual time=0.235..0.237 rows=20 loops=1)
+    -> Sort: `registration`.applied_at DESC, limit input to 20 row(s) per chunk  (cost=87.5 rows=250) (actual time=0.235..0.236 rows=20 loops=1)
+        -> Index lookup on registration using uk_lecture_user (lecture_id = 1000001)  (cost=87.5 rows=250) (actual time=0.0314..0.213 rows=250 loops=1)
+
+----- 优化后：新增 idx_lecture_applied(lecture_id, applied_at) -----
+-> Limit: 20 row(s)  (cost=87.5 rows=20) (actual time=0.0335..0.036 rows=20 loops=1)
+    -> Index lookup on registration using idx_lecture_applied (lecture_id = 1000001) (reverse)  (cost=87.5 rows=250) (actual time=0.033..0.0347 rows=20 loops=1)
+
+===== 场景 5：用户名登录 =====
+----- 优化前：IGNORE 唯一索引，全表 50,010 行 -----
+-> Filter: (sys_user.username = 'stu2024001')  (cost=5527 rows=1.03) (actual time=7.02..73.3 rows=1 loops=1)
+    -> Table scan on sys_user  (cost=5527 rows=49368) (actual time=7.02..70.7 rows=50010 loops=1)
+
+----- 优化后：uk_username，type=const -----
+-> Rows fetched before execution  (cost=0..0 rows=1) (actual time=300e-6..400e-6 rows=1 loops=1)
+
+===== 场景 6：讲座到场人数（覆盖索引）=====
+----- 优化前：强制全表 -----
+-> Aggregate: count(0)  (cost=50398 rows=1) (actual time=162..162 rows=1 loops=1)
+    -> Filter: ((`registration`.`status` = 'CHECKED_IN') and (`registration`.lecture_id = 1000001))  (cost=50390 rows=36.2) (actual time=162..162 rows=0 loops=1)
+        -> Table scan on registration  (cost=50390 rows=497727) (actual time=0.124..118 rows=500015 loops=1)
+
+----- 优化后：idx_lecture_status_queue 覆盖索引 -----
+-> Aggregate: count(0)  (cost=1.33 rows=1) (actual time=0.0058..0.0059 rows=1 loops=1)
+    -> Covering index lookup on registration using idx_lecture_status_queue (lecture_id = 1000001, status = 'CHECKED_IN')  (cost=1.1 rows=1) (actual time=0.005..0.005 rows=0 loops=1)
+
+===== 场景 7a：深分页现状（ORDER BY applied_at DESC OFFSET 400000）=====
+-> Limit/Offset: 20/400000 row(s)  (cost=50390 rows=20) (actual time=540..540 rows=20 loops=1)
+    -> Sort: `registration`.applied_at DESC, limit input to 400020 row(s) per chunk  (cost=50390 rows=497727) (actual time=469..520 rows=400020 loops=1)
+        -> Covering index scan on registration using idx_user_status_applied  (cost=50390 rows=497727) (actual time=0.12..152 rows=500015 loops=1)
+
+===== 场景 7b：强制走 idx_applied_at（反向扫描 + 40 万次回表）=====
+----- 注意：比 7a 更慢，因为每行都要回表取 user_id/status -----
+-> Limit/Offset: 20/400000 row(s)  (cost=132155 rows=20) (actual time=1154..1154 rows=20 loops=1)
+    -> Index scan on registration using idx_applied_at (reverse)  (cost=132155 rows=400020) (actual time=0.947..1131 rows=400020 loops=1)
+
+===== 场景 7c：延迟关联改写（子查询只取 id，20 行再回表）=====
+----- 有效：把 40 万次回表压成 20 次 -----
+-> Nested loop inner join  (cost=132660 rows=20) (actual time=170..170 rows=20 loops=1)
+    -> Table scan on t  (cost=32650..32653 rows=20) (actual time=170..170 rows=20 loops=1)
+        -> Materialize  (cost=32650..32650 rows=20) (actual time=170..170 rows=20 loops=1)
+            -> Limit/Offset: 20/400000 row(s)  (cost=32645 rows=20) (actual time=170..170 rows=20 loops=1)
+                -> Covering index scan on registration using idx_applied_at (reverse)  (cost=32645 rows=400020) (actual time=0.108..148 rows=400020 loops=1)
+    -> Single-row index lookup on r using PRIMARY (id = t.id)  (cost=0.25 rows=1) (actual time=0.00476..0.00483 rows=1 loops=20)
+
+===== 场景 8：登录日志按时间范围查询（2026-10-17，2,561 条）=====
+----- 优化前：IGNORE 全部索引 -----
+-> Limit: 50 row(s)  (cost=41474 rows=50) (actual time=689..689 rows=50 loops=1)
+    -> Sort: login_log.login_time DESC, limit input to 50 row(s) per chunk  (cost=41474 rows=395517) (actual time=689..689 rows=50 loops=1)
+        -> Filter: (login_log.login_time between '2026-10-17 00:00:00' and '2026-10-17 23:59:59')  (cost=41474 rows=395517) (actual time=685..688 rows=2561 loops=1)
+            -> Table scan on login_log  (cost=41474 rows=395517) (actual time=7.85..400 rows=400010 loops=1)
+
+----- 优化后：idx_login_time 范围扫描 -----
+-> Limit: 50 row(s)  (cost=1370 rows=50) (actual time=0.856..0.864 rows=50 loops=1)
+    -> Index range scan on login_log using idx_login_time over ('2026-10-17 00:00:00' <= login_time <= '2026-10-17 23:59:59') (reverse), with index condition: (login_log.login_time between '2026-10-17 00:00:00' and '2026-10-17 23:59:59')  (cost=1370 rows=2561) (actual time=0.855..0.861 rows=50 loops=1)
+
+===== 附：registration 索引清单 =====
+idx_applied_at	applied_at,id	NORMAL
+idx_lecture_applied	lecture_id,applied_at	NORMAL
+idx_lecture_status_queue	lecture_id,status,queue_no	NORMAL
+idx_status_applied	status,applied_at	NORMAL
+idx_user_status_applied	user_id,status,applied_at	NORMAL
+PRIMARY	id	UNIQUE
+uk_lecture_user	lecture_id,user_id	UNIQUE

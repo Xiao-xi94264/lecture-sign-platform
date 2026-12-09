@@ -43,7 +43,14 @@ CREATE TABLE `registration` (
   -- 候补队列 / 某讲座报名列表：lecture_id + status 过滤，queue_no 用于队首定位
   KEY `idx_lecture_status_queue` (`lecture_id`, `status`, `queue_no`),
   -- 定时任务扫描 NO_SHOW 候选
-  KEY `idx_status_applied` (`status`, `applied_at`)
+  KEY `idx_status_applied` (`status`, `applied_at`),
+  -- 2026-12-09 新增（数据库课索引优化证据，见 database/evidence/01-index-optimization.md）：
+  -- 单讲座报名名单按 applied_at 倒序：原有两个以 lecture_id 开头的索引都不含 applied_at，
+  -- 排序只能 filesort；本索引让查询变反向索引扫描、取 20 行即停（实测 6.5 倍）
+  KEY `idx_lecture_applied` (`lecture_id`, `applied_at`),
+  -- 全站最近报名（深分页）：延迟关联改写后子查询只取 id，需要一条纯时间序索引
+  -- 才能不回表；注意优化器不会主动选它，必须配合改写 SQL 或 FORCE INDEX
+  KEY `idx_applied_at` (`applied_at`, `id`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_0900_ai_ci
