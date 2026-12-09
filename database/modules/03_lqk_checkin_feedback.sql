@@ -14,7 +14,46 @@
 -- ● 统计接口读取 01/02/03 三张表的数据，只读不写
 --
 -- 公共字段与建表模板见 01_zjx_user_lecture.sql 顶部注释，规则完全一致。
+-- 说明：本域与 registration 为逻辑关联，不建物理外键；lecture_id 作为冗余列，
+-- 仅用于按讲座维度聚合统计与列表展示，避免每次查询都联表回 registration。
 -- ============================================================
 
--- TODO lqk：checkin_record
--- TODO lqk：feedback
+-- ------------------------------------------------------------
+-- 签到核销记录：一条有效报名记录对应一条签到记录（uk_registration）
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS checkin_record (
+    id              BIGINT       NOT NULL COMMENT '主键（雪花算法生成）',
+    registration_id BIGINT       NOT NULL COMMENT '报名记录 ID，关联 registration.id（核心关联键）',
+    lecture_id      BIGINT       NOT NULL COMMENT '讲座 ID（冗余，按讲座统计/列表用）',
+    checkin_code    VARCHAR(32)  NULL     COMMENT '本次核销使用的签到码（审计留存，自助签到可为空）',
+    checkin_time    DATETIME     NOT NULL COMMENT '签到时间',
+    checkin_method  TINYINT      NOT NULL DEFAULT 1 COMMENT '签到方式：1 自助签到 2 主讲人手动核销 3 批量核销',
+    operator_id     BIGINT       NULL     COMMENT '核销操作人 ID（主讲人/管理员）；学生自助签到为空',
+    create_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted         TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 正常 1 已删除',
+    PRIMARY KEY (id),
+    -- 同一报名记录只能签到一次；配合逻辑删除，(registration_id, deleted) 唯一
+    UNIQUE KEY uk_registration (registration_id, deleted),
+    KEY idx_lecture (lecture_id),
+    KEY idx_checkin_time (checkin_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='签到核销记录';
+
+-- ------------------------------------------------------------
+-- 讲座评价：一条有效报名记录对应一条评价；评分限 1-5
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS feedback (
+    id              BIGINT       NOT NULL COMMENT '主键（雪花算法生成）',
+    registration_id BIGINT       NOT NULL COMMENT '报名记录 ID，关联 registration.id（核心关联键）',
+    lecture_id      BIGINT       NOT NULL COMMENT '讲座 ID（冗余，按讲座均分统计/列表用）',
+    score           TINYINT      NOT NULL COMMENT '评分，1-5 分',
+    content         VARCHAR(500) NULL     COMMENT '评语，可空（允许只打分不写评语）',
+    anonymous       TINYINT      NOT NULL DEFAULT 0 COMMENT '是否匿名：0 否 1 是；匿名时列表不展示评价人',
+    create_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted         TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 正常 1 已删除',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_registration (registration_id, deleted),
+    KEY idx_lecture (lecture_id),
+    CONSTRAINT chk_feedback_score CHECK (score BETWEEN 1 AND 5)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='讲座评价';

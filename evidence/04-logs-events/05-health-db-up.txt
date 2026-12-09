@@ -1,0 +1,29 @@
+evidence/04-logs-events ｜ E-5 后端连库核对（本机直跑，非集群 Pod）
+采集时间：2026-12-08 11:09:21（Asia/Shanghai）
+
+来源命令：
+  GET http://127.0.0.1:8080/api/health
+
+请求环境：
+  - 本机 MySQL 8.0.27（mysqld 直起，datadir=D:\mysql-8.0.27-winx64\data，端口 3306）
+  - 应用账号 lsp@localhost 连通库 lecturesignplatform
+  - 后端 LectureSignPlatformApplication 直起，Tomcat 8080，context-path=/api
+
+响应体（Result 外壳已剥除外的原始 JSON；msg 为中文成功，控制台编码显示不影响结论）：
+{
+  "code": 0,
+  "msg": "成功",
+  "data": {
+    "service": "lecture-sign-platform-backend",
+    "time": "2026-12-08 11:09:21",
+    "database": "UP"
+  }
+}
+
+观察结论：
+  - code=0，database=UP，后端到本机 MySQL 链路连通、探活通过。
+  - 本证据为「本机直跑」链路，不等同于集群内 Pod 的 healthcheck（集群证据待 minikube 环境就位后补采）。
+
+本机库表行数核对（同次连库只读统计）：
+  sys_role 3 ｜ sys_user 10 ｜ lecture 10 ｜ registration 12 ｜
+  status_log 15 ｜ checkin_record 7 ｜ feedback 2
