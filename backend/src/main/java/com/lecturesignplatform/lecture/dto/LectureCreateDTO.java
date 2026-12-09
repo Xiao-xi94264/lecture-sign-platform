@@ -37,6 +37,10 @@ public class LectureCreateDTO {
     @Size(max = 50, message = "头衔过长")
     private String speakerTitle;
 
+    @Schema(description = "分类 ID，来自 GET /categories；不传则归为未分类",
+            example = "2104")
+    private Long categoryId;
+
     @Schema(description = "举办地点", example = "计算机学院学术报告厅")
     @NotBlank(message = "请输入举办地点")
     @Size(max = 100, message = "地点过长")

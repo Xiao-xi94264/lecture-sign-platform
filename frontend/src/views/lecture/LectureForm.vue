@@ -55,10 +55,36 @@
         </el-col>
       </el-row>
 
-      <el-form-item label="名额" prop="capacity">
-        <el-input-number v-model="form.capacity" :min="0" :max="10000" :step="10" />
-        <span class="hint">0 表示不限名额；名额满后学生报名会自动进入候补队列</span>
-      </el-form-item>
+      <el-row :gutter="12">
+        <el-col :span="12">
+          <el-form-item label="分类" prop="categoryId">
+            <!-- 分类是字典数据，由 GET /categories 提供。留空 = 未分类，
+                 不另外造一个「未分类」选项，因为"不选"本身就是这个含义 -->
+            <el-select
+              v-model="form.categoryId"
+              placeholder="选填，留空为未分类"
+              clearable
+              filterable
+              style="width: 100%"
+            >
+              <el-option
+                v-for="item in categories"
+                :key="item.id"
+                :label="`${item.name}（${item.code}）`"
+                :value="String(item.id)"
+              />
+            </el-select>
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="名额" prop="capacity">
+            <el-input-number v-model="form.capacity" :min="0" :max="10000" :step="10" />
+          </el-form-item>
+        </el-col>
+      </el-row>
+      <div class="capacity-hint">
+        名额填 0 表示不限；名额满后学生报名会自动进入候补队列
+      </div>
 
       <el-form-item label="封面图" prop="coverUrl">
         <el-input v-model="form.coverUrl" maxlength="255" placeholder="选填，图片 URL" />
@@ -94,6 +120,7 @@ import {
   createLecture,
   updateLecture
 } from '@/api/lecture'
+import { getCategoryList, UNCATEGORIZED_ID } from '@/api/category'
 
 /**
  * 讲座新建 / 编辑表单（owner: zjx）
@@ -129,10 +156,31 @@ const formRef = ref(null)
 const submitting = ref(false)
 const publishAfterCreate = ref(false)
 
+/**
+ * 分类字典。表单里是下拉，选项来自接口而不是写死字面量——
+ * 管理员新增分类后刷新即可看到，不用改代码再发版。
+ *
+ * 只加载一次（首次打开弹窗时），字典只有个位数行，没必要每次开窗都请求。
+ */
+const categories = ref([])
+const categoriesLoaded = ref(false)
+
+const ensureCategories = async () => {
+  if (categoriesLoaded.value) return
+  try {
+    categories.value = (await getCategoryList()) || []
+    categoriesLoaded.value = true
+  } catch {
+    // 拿不到分类不阻塞建讲座：分类可为空，属于可选信息
+    categories.value = []
+  }
+}
+
 const blankForm = () => ({
   title: '',
   speaker: '',
   speakerTitle: '',
+  categoryId: null,
   location: '',
   startTime: '',
   endTime: '',
@@ -171,12 +219,15 @@ watch(
   (open) => {
     if (!open) return
     publishAfterCreate.value = false
+    ensureCategories()
     Object.assign(form, blankForm())
     if (props.mode === 'edit' && props.lecture) {
       Object.assign(form, {
         title: props.lecture.title || '',
         speaker: props.lecture.speaker || '',
         speakerTitle: props.lecture.speakerTitle || '',
+        // categoryId 是 Long，后端序列化成字符串；option 的 value 也是字符串，直接对齐
+        categoryId: props.lecture.categoryId ? String(props.lecture.categoryId) : null,
         location: props.lecture.location || '',
         startTime: props.lecture.startTime || '',
         endTime: props.lecture.endTime || '',
@@ -196,17 +247,31 @@ const reset = () => {
   formRef.value?.clearValidate()
 }
 
-const buildPayload = () => ({
-  title: form.title.trim(),
-  speaker: form.speaker.trim(),
-  speakerTitle: form.speakerTitle.trim(),
-  location: form.location.trim(),
-  startTime: form.startTime,
-  endTime: form.endTime,
-  capacity: Number(form.capacity) || 0,
-  coverUrl: form.coverUrl.trim(),
-  description: form.description
-})
+const buildPayload = () => {
+  // 分类的三种取值必须分清，混了会出两种不同的 bug：
+  //  - create + 未选 → null（不写分类，落库为未分类）
+  //  - edit  + 未选 → 0（后端约定 0 = 清空分类；若传 null 会被当成"不修改"，
+  //    用户清空下拉再保存会毫无变化，是典型的"点了没反应"）
+  //  - 选了分类     → String(id)（后端的 Long 序列化为字符串，option 的 value 也是字符串）
+  let categoryId = null
+  if (form.categoryId) {
+    categoryId = String(form.categoryId)
+  } else if (props.mode === 'edit') {
+    categoryId = UNCATEGORIZED_ID
+  }
+  return {
+    title: form.title.trim(),
+    speaker: form.speaker.trim(),
+    speakerTitle: form.speakerTitle.trim(),
+    categoryId,
+    location: form.location.trim(),
+    startTime: form.startTime,
+    endTime: form.endTime,
+    capacity: Number(form.capacity) || 0,
+    coverUrl: form.coverUrl.trim(),
+    description: form.description
+  }
+}
 
 const submit = async () => {
   if (submitting.value) return
@@ -248,6 +313,14 @@ const submit = async () => {
 <style scoped>
 .hint {
   margin-left: 10px;
+  font-size: 12px;
+  color: #909399;
+  line-height: 1.4;
+}
+
+/* 名额说明单独一行并左缩进对齐 label，避免挤在输入框右侧把表单撑宽 */
+.capacity-hint {
+  margin: -12px 0 14px 104px;
   font-size: 12px;
   color: #909399;
   line-height: 1.4;

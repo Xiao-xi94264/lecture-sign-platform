@@ -44,6 +44,9 @@ public enum ResultCode {
     LECTURE_STATUS_ILLEGAL(11002, "当前讲座状态不允许该操作"),
     LECTURE_TIME_CONFLICT(11003, "讲座时间与已有安排冲突"),
     LECTURE_HAS_REGISTRATION(11004, "已有报名记录，不能删除讲座"),
+    CATEGORY_NOT_FOUND(11005, "讲座分类不存在"),
+    CATEGORY_IN_USE(11006, "该分类下还有讲座，不能删除"),
+    CATEGORY_CODE_DUPLICATE(11007, "分类编码已存在"),
 
     // ==================== 20xxx 报名与名额（lhg） ====================
     // 取值以 registration.support.RegistrationErrorCodes 的实际实现为准（2026-12-07 对齐）。

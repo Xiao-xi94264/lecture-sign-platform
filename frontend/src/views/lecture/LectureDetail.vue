@@ -48,6 +48,11 @@
         </div>
 
         <el-descriptions :column="2" border class="info">
+          <el-descriptions-item label="分类">
+            <el-tag :type="lecture.categoryId ? 'primary' : 'info'" size="small" effect="plain">
+              {{ lecture.categoryName }}
+            </el-tag>
+          </el-descriptions-item>
           <el-descriptions-item label="主办方">{{ lecture.organizerName }}</el-descriptions-item>
           <el-descriptions-item label="地点">{{ lecture.location }}</el-descriptions-item>
           <el-descriptions-item label="开始时间">{{ formatTime(lecture.startTime) }}</el-descriptions-item>

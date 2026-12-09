@@ -50,6 +50,15 @@ public class Lecture {
     /** 主办方/创建人，逻辑关联 {@code sys_user.id}，不建物理外键 */
     private Long organizerId;
 
+    /**
+     * 分类 ID，物理外键 → {@code lecture_category.id}（域内，见 ADR-0002）。
+     *
+     * <p>可空：历史讲座或未选择分类时允许为空，列表页显示「未分类」。
+     * 数据库侧 {@code ON DELETE SET NULL}：分类行被真删除时讲座不会跟着消失，
+     * 只是退化成未分类——比级联删掉讲座安全得多。</p>
+     */
+    private Long categoryId;
+
     /** 举办地点 */
     private String location;
 

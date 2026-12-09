@@ -17,6 +17,7 @@ import com.lecturesignplatform.lecture.dto.LectureUpdateDTO;
 import com.lecturesignplatform.lecture.entity.Lecture;
 import com.lecturesignplatform.lecture.mapper.LectureMapper;
 import com.lecturesignplatform.lecture.port.UserLookupPort;
+import com.lecturesignplatform.lecture.service.CategoryService;
 import com.lecturesignplatform.lecture.service.LectureService;
 import com.lecturesignplatform.lecture.support.LectureStateMachine;
 import com.lecturesignplatform.lecture.support.SignCodeGenerator;
@@ -50,6 +51,7 @@ public class LectureServiceImpl implements LectureService {
     private final LectureMapper lectureMapper;
     private final UserLookupPort userLookupPort;
     private final SignCodeGenerator signCodeGenerator;
+    private final CategoryService categoryService;
 
     @Override
     public PageVO<LectureVO> page(LectureQuery query) {
@@ -86,6 +88,16 @@ public class LectureServiceImpl implements LectureService {
         if (query.getOrganizerId() != null) {
             wrapper.eq(Lecture::getOrganizerId, query.getOrganizerId());
         }
+        // 分类筛选：传具体 ID 走等值（命中 idx_category），传 0 表示"只看未分类"。
+        // 用 0 而不是另开一个 boolean 参数，是因为前端下拉里"未分类"就是一个选项，
+        // 一个参数既表达"筛选什么"又表达"不筛选"，写起来和用起来都少一层分支
+        if (query.getCategoryId() != null) {
+            if (query.getCategoryId() == 0L) {
+                wrapper.isNull(Lecture::getCategoryId);
+            } else {
+                wrapper.eq(Lecture::getCategoryId, query.getCategoryId());
+            }
+        }
 
         wrapper.orderByDesc(Lecture::getCreateTime).orderByDesc(Lecture::getId);
 
@@ -94,10 +106,12 @@ public class LectureServiceImpl implements LectureService {
 
         List<Lecture> records = result.getRecords();
         Map<Long, String> names = lookupOrganizerNames(records);
+        Map<Long, String> categoryNames = lookupCategoryNames(records);
         boolean adminOrOwner = admin;
         List<LectureVO> vos = records.stream()
                 .map(lecture -> LectureVO.of(lecture,
                         names.get(lecture.getOrganizerId()),
+                        categoryNames.get(lecture.getCategoryId()),
                         adminOrOwner || isOwner(lecture)))
                 .toList();
         return PageVO.of(vos, result.getTotal(), result.getCurrent(), result.getSize());
@@ -120,12 +134,14 @@ public class LectureServiceImpl implements LectureService {
     public LectureVO create(LectureCreateDTO dto) {
         requireOrganizerOrAdmin();
         assertTimeRange(dto.getStartTime(), dto.getEndTime());
+        assertCategoryExists(dto.getCategoryId());
 
         Lecture lecture = new Lecture();
         lecture.setTitle(dto.getTitle().trim());
         lecture.setSpeaker(dto.getSpeaker().trim());
         lecture.setSpeakerTitle(dto.getSpeakerTitle());
         lecture.setOrganizerId(UserContext.currentUserId());
+        lecture.setCategoryId(dto.getCategoryId());
         lecture.setLocation(dto.getLocation().trim());
         lecture.setStartTime(dto.getStartTime());
         lecture.setEndTime(dto.getEndTime());
@@ -168,6 +184,21 @@ public class LectureServiceImpl implements LectureService {
         if (dto.getSpeakerTitle() != null) {
             update.set(Lecture::getSpeakerTitle, dto.getSpeakerTitle());
             touched = true;
+        }
+        if (dto.getCategoryId() != null) {
+            // 0 是"清空分类"的哨兵值，与列表筛选 GET /lectures?categoryId=0（只看未分类）
+            // 共用同一个约定。没有它就无法表达"把分类改回未分类"——
+            // null 已经被"不修改"的语义占用了。
+            if (dto.getCategoryId() == 0L) {
+                update.set(Lecture::getCategoryId, null);
+                touched = true;
+            } else {
+                // 先校验分类存在，让它以 11005 返回；否则不存在的 id 会撞物理外键，
+                // 抛成 DataIntegrityViolationException → 前端只看到 40002「系统繁忙」
+                assertCategoryExists(dto.getCategoryId());
+                update.set(Lecture::getCategoryId, dto.getCategoryId());
+                touched = true;
+            }
         }
         if (dto.getLocation() != null) {
             update.set(Lecture::getLocation, dto.getLocation().trim());
@@ -309,10 +340,32 @@ public class LectureServiceImpl implements LectureService {
         }
     }
 
-    /** 收藏单条讲座为 VO（补主办方姓名 + 判定可见性） */
+    /** 收藏单条讲座为 VO（补主办方姓名、分类名 + 判定可见性） */
     private LectureVO toVO(Lecture lecture) {
         Map<Long, String> names = lookupOrganizerNames(List.of(lecture));
-        return LectureVO.of(lecture, names.get(lecture.getOrganizerId()), canOperate(lecture));
+        Map<Long, String> categoryNames = lookupCategoryNames(List.of(lecture));
+        return LectureVO.of(lecture,
+                names.get(lecture.getOrganizerId()),
+                categoryNames.get(lecture.getCategoryId()),
+                canOperate(lecture));
+    }
+
+    /**
+     * 校验分类 ID 存在。
+     *
+     * <p>不校验就落库的后果不是"数据不一致"这么抽象：{@code lecture.category_id}
+     * 上有物理外键，插入会直接抛 SQL 异常，被全局异常处理器兜成 40002「系统繁忙」。
+     * 用户看到的是"系统挂了"，实际只是选了个不存在的分类。</p>
+     *
+     * @param categoryId 允许为 null（未分类）
+     */
+    private void assertCategoryExists(Long categoryId) {
+        if (categoryId == null) {
+            return;
+        }
+        if (categoryService.findNames(List.of(categoryId)).isEmpty()) {
+            throw new BizException(ResultCode.CATEGORY_NOT_FOUND);
+        }
     }
 
     /**
@@ -330,5 +383,22 @@ public class LectureServiceImpl implements LectureService {
                 .distinct()
                 .collect(Collectors.toList());
         return new HashMap<>(userLookupPort.findRealNames(organizerIds));
+    }
+
+    /**
+     * 批量取分类名称，避免每行一次查询。
+     *
+     * <p>分类是字典表（6 行），哪怕一页全是不同分类，也就是一次 {@code selectBatchIds}。</p>
+     */
+    private Map<Long, String> lookupCategoryNames(List<Lecture> lectures) {
+        if (lectures == null || lectures.isEmpty()) {
+            return new HashMap<>(0);
+        }
+        List<Long> categoryIds = lectures.stream()
+                .map(Lecture::getCategoryId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        return new HashMap<>(categoryService.findNames(categoryIds));
     }
 }

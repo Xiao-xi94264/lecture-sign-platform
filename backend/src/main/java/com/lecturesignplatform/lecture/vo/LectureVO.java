@@ -45,6 +45,12 @@ public class LectureVO {
     @Schema(description = "主办方姓名，由用户查询端口补齐，查不到时显示「未知用户」")
     private String organizerName;
 
+    @Schema(description = "分类 ID，未分类为 null")
+    private Long categoryId;
+
+    @Schema(description = "分类名称，由分类字典补齐，未分类时显示「未分类」")
+    private String categoryName;
+
     @Schema(description = "地点")
     private String location;
 
@@ -86,11 +92,13 @@ public class LectureVO {
      *
      * @param lecture       讲座实体
      * @param organizerName 主办方姓名，可为 null（查不到时由本方法填「未知用户」）
+     * @param categoryName  分类名称，可为 null（未选分类时由本方法填「未分类」）
      * @param ownerOrAdmin  查看者是否为管理员或主办方本人。签到码可见性与编辑权限
      *                      用的是同一个判定条件，所以合并成一个参数，避免调用方
      *                      分别计算两遍后其中一处写错
      */
-    public static LectureVO of(Lecture lecture, String organizerName, boolean ownerOrAdmin) {
+    public static LectureVO of(Lecture lecture, String organizerName,
+                               String categoryName, boolean ownerOrAdmin) {
         if (lecture == null) {
             return null;
         }
@@ -101,6 +109,9 @@ public class LectureVO {
         vo.setSpeakerTitle(lecture.getSpeakerTitle());
         vo.setOrganizerId(lecture.getOrganizerId());
         vo.setOrganizerName(organizerName == null ? "未知用户" : organizerName);
+        vo.setCategoryId(lecture.getCategoryId());
+        // 分类是字典表，页面只需要名字；ID 仍保留，供"按分类筛选"回填当前选中项
+        vo.setCategoryName(categoryName == null ? "未分类" : categoryName);
         vo.setLocation(lecture.getLocation());
         vo.setStartTime(lecture.getStartTime());
         vo.setEndTime(lecture.getEndTime());

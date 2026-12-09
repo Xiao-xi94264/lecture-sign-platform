@@ -33,6 +33,9 @@ public class LectureUpdateDTO {
     @Size(max = 50, message = "头衔过长")
     private String speakerTitle;
 
+    @Schema(description = "分类 ID；不传表示不修改")
+    private Long categoryId;
+
     @Schema(description = "举办地点")
     @Size(max = 100, message = "地点过长")
     private String location;

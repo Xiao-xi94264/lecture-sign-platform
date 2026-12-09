@@ -41,4 +41,7 @@ public class LectureQuery extends PageQuery {
 
     @Schema(description = "仅看某位主办方创建的讲座，不传表示全部")
     private Long organizerId;
+
+    @Schema(description = "分类 ID，不传表示全部分类；传 0 表示只看未分类")
+    private Long categoryId;
 }

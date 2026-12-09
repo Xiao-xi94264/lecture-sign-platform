@@ -47,6 +47,14 @@
           </div>
         </template>
 
+        <!-- 分类：字典表里的名字由后端补齐到 categoryName，未分类时后端已填「未分类」。
+             用 plain 小标签而不是彩色，是因为分类没有语义色，上色会误导（红≠危险） -->
+        <template #category="{ row }">
+          <el-tag :type="row.categoryId ? 'primary' : 'info'" size="small" effect="plain">
+            {{ row.categoryName }}
+          </el-tag>
+        </template>
+
         <template #capacity="{ row }">
           <span v-if="!row.capacity" class="sub">不限</span>
           <span v-else>{{ row.capacity }}</span>
@@ -107,6 +115,7 @@ import StatusTag from '@/components/StatusTag.vue'
 import LectureForm from './LectureForm.vue'
 import { canOperate, transitionsOf, transitionTip } from './rules'
 import { LECTURE_STATUS, changeLectureStatus, deleteLecture, getLectureList } from '@/api/lecture'
+import { UNCATEGORIZED_ID, getCategoryList } from '@/api/category'
 import { registerLecture } from '@/api/registration'
 import { useUserStore } from '@/stores/user'
 
@@ -138,11 +147,34 @@ const canOperateRow = (row) => canOperate(userStore.roleCode, userStore.userId, 
 /* ---------------- 查询条件 ---------------- */
 
 /**
+ * 分类字典。只有个位数行，全站共用一份，这里加载后同时供筛选下拉使用。
+ *
+ * 加载失败**不阻塞列表**：分类筛选是增强功能，拿不到分类时列表照常可用。
+ * 若把失败当致命错误，一个字典接口抖动会让整个讲座页打不开。
+ */
+const categories = ref([])
+const categoryOptions = computed(() => [
+  ...categories.value.map((c) => ({ label: c.name, value: String(c.id) })),
+  { label: '未分类', value: String(UNCATEGORIZED_ID) }
+])
+
+const loadCategories = async () => {
+  try {
+    categories.value = (await getCategoryList()) || []
+  } catch {
+    categories.value = []
+  }
+}
+
+/**
  * 字段配置交给 SearchBar 渲染。
  * status 的 options 直接取 api/lecture.js 的 LECTURE_STATUS，避免在页面里再写一份
  * 「0 草稿 / 1 已发布」的字面量 —— 后端加状态时只改一个地方。
+ *
+ * 必须是 computed：分类选项来自接口，静态数组拿不到后到的数据。
+ * SearchBar 内部用 props.fields 计算 visibleFields，computed 变化能正确触发重渲染。
  */
-const searchFields = [
+const searchFields = computed(() => [
   { key: 'keyword', label: '关键字', placeholder: '标题 / 主讲人 / 地点', width: '220px' },
   {
     key: 'status',
@@ -152,6 +184,13 @@ const searchFields = [
     options: Object.values(LECTURE_STATUS).map((s) => ({ label: s.label, value: s.code }))
   },
   {
+    key: 'categoryId',
+    label: '分类',
+    type: 'select',
+    width: '150px',
+    options: categoryOptions.value
+  },
+  {
     key: 'startRange',
     label: '开始时间',
     type: 'daterange',
@@ -159,14 +198,15 @@ const searchFields = [
     rangeKeys: ['startFrom', 'startTo'],
     width: '260px'
   }
-]
+])
 
 const columns = [
-  { prop: 'title', label: '讲座', slot: 'lectureInfo', minWidth: 280 },
-  { prop: 'startTime', label: '时间', slot: 'timeRange', width: 190 },
-  { prop: 'location', label: '地点', minWidth: 140 },
-  { prop: 'organizerName', label: '主办方', width: 120 },
-  { prop: 'capacity', label: '名额', slot: 'capacity', width: 90, align: 'center' },
+  { prop: 'title', label: '讲座', slot: 'lectureInfo', minWidth: 260 },
+  { prop: 'startTime', label: '时间', slot: 'timeRange', width: 180 },
+  { prop: 'categoryName', label: '分类', slot: 'category', width: 110 },
+  { prop: 'location', label: '地点', minWidth: 130 },
+  { prop: 'organizerName', label: '主办方', width: 110 },
+  { prop: 'capacity', label: '名额', slot: 'capacity', width: 80, align: 'center' },
   { prop: 'status', label: '状态', slot: 'status', width: 100, align: 'center' },
   { prop: 'id', label: '操作', slot: 'actions', minWidth: 240, align: 'right', tooltip: false }
 ]
@@ -329,7 +369,11 @@ const goDetail = (id) => router.push(`/lectures/${id}`)
 /** 后端已统一输出 `yyyy-MM-dd HH:mm:ss`，这里只做「去掉秒」的展示级裁剪 */
 const formatTime = (value) => (value ? String(value).replace('T', ' ').slice(0, 16) : '-')
 
-onMounted(load)
+onMounted(() => {
+  // 并行发起：分类字典失败不影响列表，两个请求不需要串行等待
+  loadCategories()
+  load()
+})
 </script>
 
 <style scoped>
