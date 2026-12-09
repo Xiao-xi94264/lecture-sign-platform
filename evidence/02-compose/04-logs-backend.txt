@@ -1,0 +1,46 @@
+====================================================================
+C-4  服务日志（backend，最近 40 行）
+====================================================================
+采集时间：2026-12-09 16:11
+来源命令：docker compose --profile full logs --tail=40 --no-color backend
+--------------------------------------------------------------------
+lecture-sign-platform-backend  | 2026-12-09 14:53:43.701 DEBUG [http-nio-8080-exec-8] c.l.a.mapper.UserMapper.selectList - <==      Total: 1
+lecture-sign-platform-backend  | 2026-12-09 14:53:43.756 DEBUG [http-nio-8080-exec-8] c.l.auth.mapper.UserMapper.update - ==>  Preparing: UPDATE sys_user SET last_login_time=?,update_time=? WHERE deleted=0 AND (id = ?)
+lecture-sign-platform-backend  | 2026-12-09 14:53:43.756 DEBUG [http-nio-8080-exec-8] c.l.auth.mapper.UserMapper.update - ==> Parameters: 2026-12-09T14:53:43.754962403(LocalDateTime), 2026-12-09T14:53:43.754962403(LocalDateTime), 1003(Long)
+lecture-sign-platform-backend  | 2026-12-09 14:53:43.761 DEBUG [http-nio-8080-exec-8] c.l.auth.mapper.UserMapper.update - <==    Updates: 1
+lecture-sign-platform-backend  | 2026-12-09 14:53:43.762 INFO  [http-nio-8080-exec-8] c.l.a.service.impl.AuthServiceImpl - 用户登录成功 id=1003 username=stu2024001 role=1
+lecture-sign-platform-backend  | 2026-12-09 14:53:44.138 WARN  [http-nio-8080-exec-9] c.l.c.e.GlobalExceptionHandler - 业务异常 code=40003 msg=未登录或登录已失效
+lecture-sign-platform-backend  | 2026-12-09 14:53:44.532 DEBUG [http-nio-8080-exec-1] c.l.c.m.C.selectList_mpCount - ==>  Preparing: SELECT COUNT(*) AS total FROM checkin_record WHERE deleted = 0
+lecture-sign-platform-backend  | 2026-12-09 14:53:44.532 DEBUG [http-nio-8080-exec-1] c.l.c.m.C.selectList_mpCount - ==> Parameters: 
+lecture-sign-platform-backend  | 2026-12-09 14:53:44.533 DEBUG [http-nio-8080-exec-1] c.l.c.m.C.selectList_mpCount - <==      Total: 1
+lecture-sign-platform-backend  | 2026-12-09 14:53:44.533 DEBUG [http-nio-8080-exec-1] c.l.c.m.C.selectList - ==>  Preparing: SELECT id,registration_id,lecture_id,checkin_code,checkin_time,checkin_method,operator_id,create_time,update_time,deleted FROM checkin_record WHERE deleted=0 ORDER BY checkin_time DESC LIMIT ?
+lecture-sign-platform-backend  | 2026-12-09 14:53:44.534 DEBUG [http-nio-8080-exec-1] c.l.c.m.C.selectList - ==> Parameters: 10(Long)
+lecture-sign-platform-backend  | 2026-12-09 14:53:44.535 DEBUG [http-nio-8080-exec-1] c.l.c.m.C.selectList - <==      Total: 7
+lecture-sign-platform-backend  | 2026-12-09 14:53:44.921 WARN  [http-nio-8080-exec-3] c.l.c.e.GlobalExceptionHandler - 业务异常 code=40004 msg=没有操作权限
+lecture-sign-platform-backend  | 2026-12-09 14:53:45.319 WARN  [http-nio-8080-exec-5] c.l.c.e.GlobalExceptionHandler - 业务异常 code=40002 msg=报名域只读端口未就绪，评价功能暂不可用
+lecture-sign-platform-backend  | 2026-12-09 14:53:49.922 DEBUG [http-nio-8080-exec-7] c.l.a.mapper.UserMapper.selectList - ==>  Preparing: SELECT id,username,password,real_name,role_code,student_no,college,class_name,phone,email,avatar,status,last_login_time,deleted,create_time,update_time FROM sys_user WHERE deleted=0 AND (username = ?)
+lecture-sign-platform-backend  | 2026-12-09 14:53:49.923 DEBUG [http-nio-8080-exec-7] c.l.a.mapper.UserMapper.selectList - ==> Parameters: stu2024001(String)
+lecture-sign-platform-backend  | 2026-12-09 14:53:49.925 DEBUG [http-nio-8080-exec-7] c.l.a.mapper.UserMapper.selectList - <==      Total: 1
+lecture-sign-platform-backend  | 2026-12-09 14:53:49.990 DEBUG [http-nio-8080-exec-7] c.l.auth.mapper.UserMapper.update - ==>  Preparing: UPDATE sys_user SET last_login_time=?,update_time=? WHERE deleted=0 AND (id = ?)
+lecture-sign-platform-backend  | 2026-12-09 14:53:49.990 DEBUG [http-nio-8080-exec-7] c.l.auth.mapper.UserMapper.update - ==> Parameters: 2026-12-09T14:53:49.989352175(LocalDateTime), 2026-12-09T14:53:49.989352175(LocalDateTime), 1003(Long)
+lecture-sign-platform-backend  | 2026-12-09 14:53:49.994 DEBUG [http-nio-8080-exec-7] c.l.auth.mapper.UserMapper.update - <==    Updates: 1
+lecture-sign-platform-backend  | 2026-12-09 14:53:49.995 INFO  [http-nio-8080-exec-7] c.l.a.service.impl.AuthServiceImpl - 用户登录成功 id=1003 username=stu2024001 role=1
+lecture-sign-platform-backend  | 2026-12-09 14:53:50.433 DEBUG [http-nio-8080-exec-8] c.l.a.mapper.UserMapper.selectList - ==>  Preparing: SELECT id,username,password,real_name,role_code,student_no,college,class_name,phone,email,avatar,status,last_login_time,deleted,create_time,update_time FROM sys_user WHERE deleted=0 AND (username = ?)
+lecture-sign-platform-backend  | 2026-12-09 14:53:50.433 DEBUG [http-nio-8080-exec-8] c.l.a.mapper.UserMapper.selectList - ==> Parameters: admin(String)
+lecture-sign-platform-backend  | 2026-12-09 14:53:50.435 DEBUG [http-nio-8080-exec-8] c.l.a.mapper.UserMapper.selectList - <==      Total: 1
+lecture-sign-platform-backend  | 2026-12-09 14:53:50.492 DEBUG [http-nio-8080-exec-8] c.l.auth.mapper.UserMapper.update - ==>  Preparing: UPDATE sys_user SET last_login_time=?,update_time=? WHERE deleted=0 AND (id = ?)
+lecture-sign-platform-backend  | 2026-12-09 14:53:50.492 DEBUG [http-nio-8080-exec-8] c.l.auth.mapper.UserMapper.update - ==> Parameters: 2026-12-09T14:53:50.491219184(LocalDateTime), 2026-12-09T14:53:50.491219184(LocalDateTime), 1001(Long)
+lecture-sign-platform-backend  | 2026-12-09 14:53:50.496 DEBUG [http-nio-8080-exec-8] c.l.auth.mapper.UserMapper.update - <==    Updates: 1
+lecture-sign-platform-backend  | 2026-12-09 14:53:50.497 INFO  [http-nio-8080-exec-8] c.l.a.service.impl.AuthServiceImpl - 用户登录成功 id=1001 username=admin role=3
+lecture-sign-platform-backend  | 2026-12-09 14:53:50.877 DEBUG [http-nio-8080-exec-9] c.l.c.m.C.selectList_mpCount - ==>  Preparing: SELECT COUNT(*) AS total FROM checkin_record WHERE deleted = 0
+lecture-sign-platform-backend  | 2026-12-09 14:53:50.877 DEBUG [http-nio-8080-exec-9] c.l.c.m.C.selectList_mpCount - ==> Parameters: 
+lecture-sign-platform-backend  | 2026-12-09 14:53:50.878 DEBUG [http-nio-8080-exec-9] c.l.c.m.C.selectList_mpCount - <==      Total: 1
+lecture-sign-platform-backend  | 2026-12-09 14:53:50.878 DEBUG [http-nio-8080-exec-9] c.l.c.m.C.selectList - ==>  Preparing: SELECT id,registration_id,lecture_id,checkin_code,checkin_time,checkin_method,operator_id,create_time,update_time,deleted FROM checkin_record WHERE deleted=0 ORDER BY checkin_time DESC LIMIT ?
+lecture-sign-platform-backend  | 2026-12-09 14:53:50.878 DEBUG [http-nio-8080-exec-9] c.l.c.m.C.selectList - ==> Parameters: 20(Long)
+lecture-sign-platform-backend  | 2026-12-09 14:53:50.881 DEBUG [http-nio-8080-exec-9] c.l.c.m.C.selectList - <==      Total: 7
+lecture-sign-platform-backend  | 2026-12-09 14:53:51.269 DEBUG [http-nio-8080-exec-2] c.l.c.m.C.selectList_mpCount - ==>  Preparing: SELECT COUNT(*) AS total FROM checkin_record WHERE deleted = 0
+lecture-sign-platform-backend  | 2026-12-09 14:53:51.270 DEBUG [http-nio-8080-exec-2] c.l.c.m.C.selectList_mpCount - ==> Parameters: 
+lecture-sign-platform-backend  | 2026-12-09 14:53:51.271 DEBUG [http-nio-8080-exec-2] c.l.c.m.C.selectList_mpCount - <==      Total: 1
+lecture-sign-platform-backend  | 2026-12-09 14:53:51.271 DEBUG [http-nio-8080-exec-2] c.l.c.m.C.selectList - ==>  Preparing: SELECT id,registration_id,lecture_id,checkin_code,checkin_time,checkin_method,operator_id,create_time,update_time,deleted FROM checkin_record WHERE deleted=0 ORDER BY checkin_time DESC LIMIT ?
+lecture-sign-platform-backend  | 2026-12-09 14:53:51.271 DEBUG [http-nio-8080-exec-2] c.l.c.m.C.selectList - ==> Parameters: 20(Long)
+lecture-sign-platform-backend  | 2026-12-09 14:53:51.272 DEBUG [http-nio-8080-exec-2] c.l.c.m.C.selectList - <==      Total: 7

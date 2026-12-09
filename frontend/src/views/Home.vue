@@ -68,7 +68,7 @@
             </el-timeline-item>
           </el-timeline>
           <p class="text-muted" style="font-size: 12px; margin: 0">
-            骨架已就绪，接下来各自在自己的域里补 controller / service / mapper。
+            M0–M3 已完成，M4 容器与 K8s 编排进行中。
           </p>
         </el-card>
       </el-col>
@@ -135,9 +135,9 @@ const members = [
 
 const stages = [
   { label: 'M0 仓库与骨架', done: true },
-  { label: 'M1 建表与登录打通', done: false },
-  { label: 'M2 主流程闭环', done: false },
-  { label: 'M3 前端页面补齐', done: false },
+  { label: 'M1 建表与登录打通', done: true },
+  { label: 'M2 主流程闭环', done: true },
+  { label: 'M3 前端页面补齐', done: true },
   { label: 'M4 容器与 K8s', done: false },
   { label: 'M5 冻结答辩', done: false }
 ]

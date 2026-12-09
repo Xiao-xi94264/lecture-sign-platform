@@ -96,7 +96,8 @@ public class StatsService {
 
         List<LectureStatsVO> registrations = statsMapper.countRegistrationsByLecture(
                 lectureId, null, null, VALID_REGISTRATION_STATUSES);
-        List<LectureStatsVO> checkins = statsMapper.countCheckinsByLecture(lectureId, null, null);
+        List<LectureStatsVO> checkins = statsMapper.countCheckinsByLecture(
+                lectureId, null, null, VALID_REGISTRATION_STATUSES);
         List<LectureStatsVO> feedbacks = statsMapper.countFeedbacksByLecture(lectureId, null, null);
 
         long registrationCount = firstCount(registrations, LectureStatsVO::getRegistrationCount);
@@ -127,7 +128,8 @@ public class StatsService {
 
         List<LectureStatsVO> registrations = statsMapper.countRegistrationsByLecture(
                 lectureId, start, end, VALID_REGISTRATION_STATUSES);
-        List<LectureStatsVO> checkins = statsMapper.countCheckinsByLecture(lectureId, start, end);
+        List<LectureStatsVO> checkins = statsMapper.countCheckinsByLecture(
+                lectureId, start, end, VALID_REGISTRATION_STATUSES);
 
         Map<Long, Long> registrationMap = new HashMap<>();
         Set<Long> lectureIds = new HashSet<>();

@@ -101,6 +101,8 @@ springdoc:
 logging:
   level:
     root: info
-    com.lecturesignplatform: debug
+    # 主配置保持 info：容器里用 debug 会把每条 SQL 连同参数一起打到 stdout，
+    # 既泄露数据又让日志膨胀。本地调试需要看 SQL 时由 application-local.yml 覆盖为 debug。
+    com.lecturesignplatform: info
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"

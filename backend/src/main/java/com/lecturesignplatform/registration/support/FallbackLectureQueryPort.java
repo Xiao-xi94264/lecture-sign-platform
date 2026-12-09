@@ -29,6 +29,8 @@ public class FallbackLectureQueryPort implements LectureQueryPort {
                 LocalDateTime.now().plusDays(3),
                 LocalDateTime.now().plusDays(3).plusHours(2),
                 MOCK_CAPACITY,
-                "PUBLISHED");
+                "PUBLISHED",
+                // 兜底场景没有真实讲座，不给码；签到侧对 null 码一律拒绝，避免 mock 链路被误当成可核销
+                null);
     }
 }

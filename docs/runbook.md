@@ -40,9 +40,15 @@ mysql -h127.0.0.1 -P3306 -ulsp -p LectureSignPlatform < database/schema.sql
 mysql -h127.0.0.1 -P3306 -ulsp -p LectureSignPlatform < database/seed.sql
 ```
 
-> 本地实测（2026-12-07，MySQL 8.0.27，`lower_case_table_names=1`）：总装导入 EXIT=0，七表行数
-> `sys_role 3 / sys_user 10 / lecture 10 / registration 12 / status_log 15 / checkin_record 7 / feedback 2`。
-> 种子中 3001 / 3011 / 3012 有签到记录但报名单仍为 `REGISTERED`、3010 链路过短，属 02 分片自洽瑕疵，待 lhg 修种子后归一。
+> 容器内实测（2026-12-09，MySQL 8.0.40 容器，空库一次执行）：总装导入 EXIT=0，七表行数
+> `sys_role 3 / sys_user 10 / lecture 10 / registration 14 / status_log 28 / checkin_record 7 / feedback 2`，
+> `sys_user.real_name` 的 HEX 为 `E7B3BB...`（UTF-8 正确，无双重编码）。
+>
+> 种子自洽性已于 2026-12-09 修正：原先 3001 / 3011 / 3012 有签到记录但报名单仍为 `REGISTERED`、
+> 3010 链路过短，导致到场率算出 116.67%。现已保证「有签到必有对应状态」并补齐 3007/3010 的状态日志，
+> 同时把 2002 改为容量 2 + 2 正式 + 1 候补（原先容量 3 却有 3 个候补、0 个正式报名，逻辑不成立）。
+> 复核 SQL：`SELECT r.id, r.status FROM registration r JOIN checkin_record c ON c.registration_id=r.id
+> WHERE r.status NOT IN ('CHECKED_IN','ATTENDED','EVALUATED');` 应返回空集。
 
 ### 2.2 后端
 

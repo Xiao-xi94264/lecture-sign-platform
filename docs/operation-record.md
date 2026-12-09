@@ -1,7 +1,23 @@
-# 运行记录｜lhg 负责章节（合并进 docs/operation-record.md 第 2 节）
+# 运行记录
 
-> 格式：时间 / 操作人 / 环境 / 动作 / 命令或页面 / 结果 / 证据编号。
-> 只记"我真的做过并留下证据"的动作，便于老师对照 `evidence/` 抽查。
+> 格式：时间 / 动作 / 命令或页面 / 结果 / 证据。
+> 只记「我真的做过并留下证据」的动作，便于老师对照 `evidence/` 抽查。
+> 三节按域划分：1 账号权限与讲座发布（zjx）、2 报名与候补（lhg）、3 签到评价统计（lqk）。
+
+## 1. zjx 负责章节（账号权限 / 讲座发布 / 容器化与编排）
+
+| # | 时间 | 动作 | 命令 / 页面路径 | 结果 | 证据 |
+|---|---|---|---|---|---|
+| 1 | 2026-12-09 15:40 | 容器内空库重建，总装 schema 与 seed 导入 | `docker exec -i lecture-sign-platform-mysql mysql ... < database/schema.sql` → `seed.sql` | 七表行数 `role3 / user10 / lecture10 / registration14 / status_log28 / checkin7 / feedback2`；`real_name` 的 HEX 为 `E7B3BB...`（UTF-8 正确，无双重编码） | `evidence/04-logs-events/06-seed-consistency.txt` |
+| 2 | 2026-12-09 15:45 | 种子自洽性两条断言 | `registration JOIN checkin_record WHERE status NOT IN (...)`；`registration LEFT JOIN status_log WHERE s.id IS NULL` | 两条断言均返回空集；有效报名 10 / 签到 7，逐场到场率无一超过 100% | 同上 |
+| 3 | 2026-12-09 15:55 | 导出 OpenAPI 快照 | `GET http://127.0.0.1:8080/api/v3/api-docs` → `docs/api-doc/openapi.json` | 25 路径 / 33 操作，8 个分组；Knife4j 首页截图存 `docs/api-doc/screenshots/` | `docs/api-doc/openapi.json`、`01-knife4j-home.png` |
+| 4 | 2026-12-09 16:00 | 前端实机验证（非仅构建通过） | `npm run dev` + 真实浏览器：学生登录 → 讲座列表 → 签到页提交 | 登录跳转正常；学生侧无「签到记录」卡片；提交返回「签到成功」并落库 | `evidence/m2-e2e-01-checkin-before.png`、`m2-e2e-02-checkin-after.png` |
+| 5 | 2026-12-09 16:11 | 采集 compose 三服务状态 | `docker compose --profile full ps` | mysql / backend / frontend 均 `Up (healthy)`；端口 3307 / 8081 映射，后端仅容器内 8080 | `evidence/02-compose/03-compose-ps.txt` |
+| 6 | 2026-12-09 16:12 | 采集镜像清单与关键配置 | `docker images`；`docker image inspect lsp-api:v1` | `lsp-api:v1` 542MB、`lsp-web:v1` 75.5MB；后端 `User=lsp`（uid/gid 1001）、入口 `sh -c exec java ...`、HEALTHCHECK 打 `/api/health` | `evidence/01-image/01-images-list.txt` |
+| 7 | 2026-12-09 16:13 | 采集三服务日志并核查异常 | `docker compose --profile full logs --tail=40 mysql/backend/frontend` | 无异常堆栈；**发现容器内业务包日志级别为 DEBUG，SQL 与参数全部打到 stdout** | `evidence/02-compose/04-logs-mysql.txt`、`04-logs-backend.txt`、`04-logs-frontend.txt` |
+| 8 | 2026-12-09 16:15 | 修正日志级别 | `application.yml`：`logging.level.com.lecturesignplatform` 由 `debug` 改为 `info`（本地调试仍由 `application-local.yml` 覆盖为 debug） | 配置已改；**镜像需重建后才生效**，当前运行中的 `lsp-api:v1` 仍是旧配置 | 本条为代码改动，无运行证据（待重建后补 `04-logs-backend.txt` 的 info 版） |
+
+## 2. lhg 负责章节（报名 / 候补 / 取消）
 
 | # | 时间 | 动作 | 命令 / 页面路径 | 结果 | 证据 |
 |---|---|---|---|---|---|

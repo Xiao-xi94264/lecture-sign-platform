@@ -44,8 +44,8 @@ import java.util.Set;
  * 不抛 NPE、不返回 500；接通后业务规则与错误码分支即生效。</p>
  *
  * <p>学生昵称：签到表只存 {@code registration_id}，昵称需经报名/用户端口回填；
- * 该跨模块只读端口尚未就绪，列表 {@code userName} 暂留空。按 {@code userId} 过滤
- * 同样依赖报名端口把用户映射成报名单，当前先接收参数、不参与 SQL 过滤。</p>
+ * 用户只读端口尚未就绪，列表 {@code userName} 暂留空。按 {@code userId} 过滤已接通——
+ * 经报名只读端口把用户映射成报名单 ID 后再下推 {@code IN} 条件。</p>
  *
  * @author lqk
  */
@@ -64,14 +64,29 @@ public class CheckinRecordService {
 
     /**
      * 签到记录分页，可按讲座过滤，按签到时间倒序。
+     *
+     * <p><b>仅主办方 / 管理员可查</b>：返回行含他人 {@code registrationId} 与 {@code operatorId}，
+     * 对任意登录用户开放等于把别人的出勤明细交出去，属越权读取。学生若要查本人签到，
+     * 应走"我的报名"详情，而不是这个全站列表接口。</p>
      */
     public PageVO<CheckinRecordVO> page(CheckinQueryDTO query) {
         UserContext.getRequired();
+        requireOrganizerOrAdmin();
+
+        // 按学生过滤：签到表只有 registration_id，没有 user_id，必须先经报名域把用户映射成报名单。
+        // 映射为空说明该学生名下没有报名单 → 直接返回空页；不能跳过条件，否则退化成返回全站记录。
+        List<Long> registrationIds = null;
+        if (query.getUserId() != null) {
+            registrationIds = requireReadPort().findIdsByUser(query.getUserId());
+            if (registrationIds.isEmpty()) {
+                return PageVO.of(new ArrayList<>(), 0L, query.safePage(), query.safePageSize());
+            }
+        }
 
         LambdaQueryWrapper<CheckinRecord> wrapper = Wrappers.<CheckinRecord>lambdaQuery()
                 .eq(query.getLectureId() != null, CheckinRecord::getLectureId, query.getLectureId())
+                .in(registrationIds != null, CheckinRecord::getRegistrationId, registrationIds)
                 .orderByDesc(CheckinRecord::getCheckinTime);
-        // TODO(跨模块): query.getUserId() 经报名只读端口反查 registrationIds 后再过滤，端口就绪前不下推
 
         Page<CheckinRecord> page = checkinRecordMapper.selectPage(
                 new Page<>(query.safePage(), query.safePageSize()), wrapper);
@@ -107,8 +122,7 @@ public class CheckinRecordService {
             throw new BizException(ResultCode.CHECKIN_NOT_REGISTERED);
         }
         requireInWindow(dto.getLectureId());
-        // TODO(跨模块): 30001 签到码与本场讲座码比对，需讲座只读端口在摘要中暴露 signCode；
-        //  当前 LectureBrief 未带签到码，比对分支待该端口扩展后接通，空码已由 DTO @NotBlank 兜底。
+        requireSignCode(dto.getLectureId(), dto.getCheckinCode());
 
         LocalDateTime now = LocalDateTime.now();
         CheckinRecord record = new CheckinRecord();
@@ -186,6 +200,10 @@ public class CheckinRecordService {
             throw new BizException(ResultCode.REGISTRATION_NOT_FOUND);
         }
         if (!brief.checkedIn()) {
+            // 区分「已听过」与「没签到」：前者是重复操作，后者是流程未走到，提示语不能混用
+            if (brief.attended() || "EVALUATED".equals(brief.status())) {
+                throw new BizException(ResultCode.REGISTRATION_ILLEGAL_TRANSITION, "该报名单已标记过听讲，无需重复操作");
+            }
             throw new BizException(ResultCode.REGISTRATION_ILLEGAL_TRANSITION, "尚未签到，不能标记已听讲");
         }
         transitionPort.markAttended(registrationId, me.id(), operatorType(me), null);
@@ -215,6 +233,41 @@ public class CheckinRecordService {
         boolean afterEnd = lecture.endTime() != null && now.isAfter(lecture.endTime());
         if (beforeStart || afterEnd) {
             throw new BizException(ResultCode.CHECKIN_NOT_IN_WINDOW);
+        }
+    }
+
+    /**
+     * 签到码核对：与讲座发布时生成的 {@code sign_code} 严格比对。
+     *
+     * <p><b>为什么必须做：</b>此前该分支只有 DTO 的 {@code @NotBlank} 兜底，等于任何已报名的人
+     * 随便填一串字符都能核销，签到码作为"现场核销凭证"完全失效——这是签到域最严重的错误类型。
+     *
+     * <p><b>为什么不校验格式：</b>{@code SignCodeGenerator} 产出 {@code LS}+6 位，但历史种子数据
+     * （如 {@code QC200101}）与手工下发的码是别的形态。按格式拒绝会把合法数据挡在门外，
+     * 所以以库值为唯一依据，形态交给生成侧约束。
+     *
+     * <p><b>比对口径：</b>{@code trim} + 忽略大小写。码是给人口头传达、手输的，大小写差异
+     * 不构成安全边界，但会让现场签到大量失败。
+     *
+     * <p><b>降级口径与 {@link #requireInWindow} 一致：</b>讲座端口缺失或查不到讲座时不阻断，
+     * 交由报名域状态机兜底；但端口可用而 {@code sign_code} 为空时一律拒绝——无码不可核销。
+     */
+    private void requireSignCode(Long lectureId, String inputCode) {
+        LectureQueryPort port = lectureQueryPortProvider.getIfAvailable();
+        if (port == null || lectureId == null) {
+            return;
+        }
+        LectureBrief lecture = port.getBrief(lectureId);
+        if (lecture == null) {
+            return;
+        }
+        String expected = lecture.signCode();
+        if (expected == null || expected.isBlank()) {
+            throw new BizException(ResultCode.CHECKIN_CODE_INVALID, "该讲座尚未生成签到码，无法核销");
+        }
+        String actual = inputCode == null ? "" : inputCode.trim();
+        if (!expected.equalsIgnoreCase(actual)) {
+            throw new BizException(ResultCode.CHECKIN_CODE_INVALID);
         }
     }
 

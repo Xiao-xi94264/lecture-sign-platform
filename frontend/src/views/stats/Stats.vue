@@ -136,17 +136,20 @@ async function loadRate() {
     const params = rangeParams()
     const data = await getAttendanceRate(params)
     rateList.value = data || []
-    await nextTick()
-    if (rateList.value.length) {
-      renderChart()
-    } else {
-      clearChart()
-    }
   } catch {
     rateError.value = true
-    clearChart()
+    rateList.value = []
   } finally {
     rateLoading.value = false
+  }
+  // 必须等 loading 置 false 之后再 init 图表。
+  // 模板里 loading / error / empty / chart 是互斥的 v-if/v-else 链，loading 为 true 时
+  // .chart 根本没挂载，此时 chartRef 为 null，renderChart 会静默 return，图表永远空白。
+  await nextTick()
+  if (rateList.value.length) {
+    renderChart()
+  } else {
+    clearChart()
   }
 }
 
@@ -189,7 +192,13 @@ function renderChart() {
     xAxis: {
       type: 'category',
       data: rateList.value.map((item) => item.lectureTitle || `讲座 ${item.lectureId}`),
-      axisLabel: { interval: 0, rotate: 20 }
+      // 讲座标题动辄十几个字，rotate 20 后仍会互相压盖：标签只留前 8 字，
+      // 完整标题由 tooltip 的 axisValue 给出（trigger: 'axis' 默认显示类目原名）
+      axisLabel: {
+        interval: 0,
+        rotate: 20,
+        formatter: (value) => (value && value.length > 8 ? `${value.slice(0, 8)}…` : value)
+      }
     },
     yAxis: { type: 'value', max: 100, axisLabel: { formatter: '{value}%' } },
     series: [

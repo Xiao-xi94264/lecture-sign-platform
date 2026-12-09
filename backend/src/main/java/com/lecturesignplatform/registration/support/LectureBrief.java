@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
  * @param endTime   结束时间
  * @param capacity  容量，null 或 <= 0 视为不限名额
  * @param status    讲座状态名（DRAFT/PUBLISHED/CLOSED/ONGOING/FINISHED/ARCHIVED）
+ * @param signCode  发布时生成的签到码，未发布为 null；签到域用它核对核销凭证
  * @author lhg
  */
 public record LectureBrief(
@@ -24,7 +25,8 @@ public record LectureBrief(
         LocalDateTime startTime,
         LocalDateTime endTime,
         Integer capacity,
-        String status) {
+        String status,
+        String signCode) {
 
     /** 报名是否开放：讲座已发布，且尚未开始 */
     public boolean registrationOpen() {
