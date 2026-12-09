@@ -1,0 +1,58 @@
+########## 1. 确认 binlog 已开启 ##########
+Variable_name	Value
+binlog_format	ROW
+gtid_mode	ON
+log_bin	ON
+server_id	1
+########## 2. 切一个干净 binlog 文件 ##########
+当前文件：binlog.000047
+########## 2.5 清理上一轮残留（保证脚本幂等）##########
+残留行数：0
+########## 3. 记位点 P1（插入前）##########
+P1 = 198
+########## 4. 写入 5 条测试讲座 ##########
+rows_after_insert
+5
+P2 = 1183（插入后 / 误删前，恢复的上界）
+########## 5. 模拟误操作：DELETE 5 行 ##########
+rows_after_delete
+0
+P3 = 2356（误删后）
+########## 6. 解析 binlog：确认能定位到误删事件 ##########
+--- P1~P2 区间应看到 5 条 Write_rows（INSERT）---
+#261209 23:42:45 server id 1  end_log_pos 1152 CRC32 0x2eba8ec7 	Write_rows: table id 106 flags: STMT_END_F USE_SQL_FOREIGN_KEY_F
+### INSERT INTO `lecturesignplatform`.`lecture`
+###   @1=999100000000000001
+### INSERT INTO `lecturesignplatform`.`lecture`
+###   @1=999100000000000002
+### INSERT INTO `lecturesignplatform`.`lecture`
+###   @1=999100000000000003
+### INSERT INTO `lecturesignplatform`.`lecture`
+###   @1=999100000000000004
+### INSERT INTO `lecturesignplatform`.`lecture`
+###   @1=999100000000000005
+--- P2~P3 区间应看到 5 条 Delete_rows（DELETE）---
+#261209 23:42:45 server id 1  end_log_pos 2325 CRC32 0x3b6ab9e9 	Delete_rows: table id 106 flags: STMT_END_F USE_SQL_FOREIGN_KEY_F
+### DELETE FROM `lecturesignplatform`.`lecture`
+###   @1=999100000000000001
+### DELETE FROM `lecturesignplatform`.`lecture`
+###   @1=999100000000000002
+### DELETE FROM `lecturesignplatform`.`lecture`
+###   @1=999100000000000003
+### DELETE FROM `lecturesignplatform`.`lecture`
+###   @1=999100000000000004
+### DELETE FROM `lecturesignplatform`.`lecture`
+###   @1=999100000000000005
+########## 7. 重放到 P2（误删前一刻）恢复数据 ##########
+重放退出码=0，耗时 200 ms
+########## 8. 验证恢复结果 ##########
+5
+999100000000000001	BINLOG �ָ����� 01	binlog �ָ�ʵ��� 1 ��
+999100000000000002	BINLOG �ָ����� 02	binlog �ָ�ʵ��� 2 ��
+999100000000000003	BINLOG �ָ����� 03	binlog �ָ�ʵ��� 3 ��
+999100000000000004	BINLOG �ָ����� 04	binlog �ָ�ʵ��� 4 ��
+999100000000000005	BINLOG �ָ����� 05	binlog �ָ�ʵ��� 5 ��
+########## 9. 清理测试数据 ##########
+rows_left_after_cleanup
+0
+完成。位点记录：P1=198 P2=1183 P3=2356 文件=binlog.000047
