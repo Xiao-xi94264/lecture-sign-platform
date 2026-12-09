@@ -51,10 +51,15 @@ public interface StatsMapper {
                 <if test="startDate != null"> AND DATE(applied_at) &gt;= #{startDate}</if>
                 <if test="endDate != null"> AND DATE(applied_at) &lt;= #{endDate}</if>
               ) AS totalRegistrations,
-              (SELECT COUNT(*) FROM checkin_record
-                WHERE deleted = 0
-                <if test="startDate != null"> AND DATE(checkin_time) &gt;= #{startDate}</if>
-                <if test="endDate != null"> AND DATE(checkin_time) &lt;= #{endDate}</if>
+              (SELECT COUNT(*) FROM checkin_record c
+                JOIN registration r ON r.id = c.registration_id AND r.deleted = 0
+                WHERE c.deleted = 0
+                <if test="validStatuses != null and !validStatuses.isEmpty()">
+                  AND r.status IN
+                  <foreach collection="validStatuses" item="s" open="(" separator="," close=")">#{s}</foreach>
+                </if>
+                <if test="startDate != null"> AND DATE(c.checkin_time) &gt;= #{startDate}</if>
+                <if test="endDate != null"> AND DATE(c.checkin_time) &lt;= #{endDate}</if>
               ) AS totalCheckins,
               (SELECT COUNT(*) FROM feedback
                 WHERE deleted = 0
@@ -97,21 +102,31 @@ public interface StatsMapper {
 
     /**
      * 按讲座统计签到人数，返回行仅填充 lectureId 与 checkinCount。
+     *
+     * <p><b>必须 JOIN registration 并按有效报名状态过滤</b>：签到记录的归属是报名单，
+     * 若只数 {@code checkin_record}，已归档（ARCHIVED）报名单的签到会进入分子却不在分母，
+     * 到场率就会算出 116.67% 这种不可能的值。分子恒为分母的子集，结果才天然 ≤ 100%。</p>
      */
     @Select("""
             <script>
-            SELECT lecture_id AS lectureId, COUNT(*) AS checkinCount
-              FROM checkin_record
-             WHERE deleted = 0
-              <if test="lectureId != null"> AND lecture_id = #{lectureId}</if>
-              <if test="startDate != null"> AND DATE(checkin_time) &gt;= #{startDate}</if>
-              <if test="endDate != null"> AND DATE(checkin_time) &lt;= #{endDate}</if>
-             GROUP BY lecture_id
+            SELECT c.lecture_id AS lectureId, COUNT(*) AS checkinCount
+              FROM checkin_record c
+              JOIN registration r ON r.id = c.registration_id AND r.deleted = 0
+             WHERE c.deleted = 0
+              <if test="lectureId != null"> AND c.lecture_id = #{lectureId}</if>
+              <if test="validStatuses != null and !validStatuses.isEmpty()">
+                AND r.status IN
+                <foreach collection="validStatuses" item="s" open="(" separator="," close=")">#{s}</foreach>
+              </if>
+              <if test="startDate != null"> AND DATE(c.checkin_time) &gt;= #{startDate}</if>
+              <if test="endDate != null"> AND DATE(c.checkin_time) &lt;= #{endDate}</if>
+             GROUP BY c.lecture_id
             </script>
             """)
     List<LectureStatsVO> countCheckinsByLecture(@Param("lectureId") Long lectureId,
                                                 @Param("startDate") LocalDate startDate,
-                                                @Param("endDate") LocalDate endDate);
+                                                @Param("endDate") LocalDate endDate,
+                                                @Param("validStatuses") Collection<String> validStatuses);
 
     /**
      * 全站讲座总数（只读 lecture 表，不写）。
