@@ -1,0 +1,48 @@
+########## 1. 从库实例：初始化（若已存在则跳过）##########
+datadir 已存在，跳过初始化
+########## 2. 从库是否已在运行 ##########
+3308 已在运行
+port	server_id	version
+3308	2	9.7.1
+########## 3. 主库：建复制账号 ##########
+user	host
+repl	%
+########## 4. 主库：全量备份（含 GTID_PURGED）##########
+dump 已存在，跳过（删掉可重新生成）
+########## 5. 从库：导入基线数据 ##########
+从库已有数据，跳过导入
+  lecture=2002
+  registration=500015
+  GTID=75f3e266-9873-11f1-8749-743af4551f35:1-39247917
+########## 6. 配置复制源（GTID 自动定位）##########
+wait_for_connect
+0
+########## 7. 复制状态（三项必须同时满足）##########
+                  Source_Host: 127.0.0.1
+                  Source_Port: 3306
+           Replica_IO_Running: Yes
+          Replica_SQL_Running: Yes
+                   Last_Error: 
+        Seconds_Behind_Source: 0
+    Replica_SQL_Running_State: Replica has read all relay log; waiting for more updates
+           Retrieved_Gtid_Set: 
+            Executed_Gtid_Set: 75f3e266-9873-11f1-8749-743af4551f35:1-39247917
+                Auto_Position: 1
+########## 8. 同步验证：INSERT / UPDATE / DELETE ##########
+--- 8.1 主库 INSERT ---
+id	title
+999400000000000001	������ͬ�����ԡ�ԭʼ����
+--- 8.2 从库查（应看到同一行）---
+id	title
+999400000000000001	������ͬ�����ԡ�ԭʼ����
+--- 8.3 主库 UPDATE ---
+--- 8.4 从库查（应是改后的标题）---
+id	title
+999400000000000001	������ͬ�����ԡ��Ĺ��ı���
+--- 8.5 主库 DELETE ---
+--- 8.6 从库查（应为 0）---
+should_be_zero
+0
+########## 9. 收尾 ##########
+主从复制实验完成。从库仍在 3308 运行，如需停止：
+  mysql -h 127.0.0.1 -P3308 -u root -e 'SHUTDOWN;'
