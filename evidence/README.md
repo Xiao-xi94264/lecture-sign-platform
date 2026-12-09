@@ -17,11 +17,15 @@
 | `05-release-rollback/` | 发布 / 异常发布 / 回滚 | ✅ zjx 份完成；lqk 份清单就位 | zjx、lqk |
 | `06-hpa/` | HPA 自动扩缩 | ✅ 实测 2→3→4→3→2 | zjx（owner lqk） |
 | `07-incident/` | F2 故障演练 | ✅ 注入→503→诊断→修复→200，26 秒 | zjx |
+| `08-e2e/` | 端到端跨域链路（部署态） | ✅ 经 Ingress 提交评价 → 触发报名域状态机 → `status_log` 留痕 | zjx |
 
-另有两份单文件证据：
-- `m2-e2e-checkin.md` + 两张截图：报名→签到→听讲→评价全链路
+另有三份单文件证据（早期，开发态）：
+- `m2-e2e-checkin.md` + 两张截图：报名→签到→听讲→评价全链路（本地 `spring-boot:run`）
 - `m2-frontend-backend-closeout.md`：M2 收尾时 21 项断言回归
 - `api-stats-role-guard-lqk.txt`、`api-readonly-check-lqk.txt`：统计接口角色守卫实测
+
+> `08-e2e/` 与 `m2-e2e-checkin.md` 是**同一条链路在两个环境下的交叉验证**（部署态 vs 开发态），
+> 不是重复采集。两者的差异与互补关系写在 `08-e2e/01-business-chain.txt` 第零节。
 
 ## 三条硬证据（答辩最可能被抽的）
 

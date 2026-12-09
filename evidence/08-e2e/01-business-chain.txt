@@ -1,0 +1,161 @@
+# 端到端业务链路实测：报名 → 签到 → 听讲 → 评价（跨域端口协作）
+
+> **为什么单独采这一份**：三个人各自模块的单元验证都有，但"三个域拼起来能不能跑通"从未有过完整证据。
+> 这份记录的是**一次真实的 HTTP 写请求穿过了三个人的代码**，落库后能追到跨域状态流转。
+>
+> 采集时间：2026-12-10 00:44 (CST)
+> 采集人　：zjx
+> 环境　　：Docker Desktop 内置 K8s（kind 单节点）v1.36.1，经 Ingress 访问
+
+## 零、与 `m2-e2e-checkin.md` 的关系（不重复劳动，是交叉验证）
+
+lqk 已在 `evidence/m2-e2e-checkin.md` 验证过同一条链路，但环境是**本地 `spring-boot:run` + Vite dev**。
+本份的区别与价值：
+
+| | `m2-e2e-checkin.md`（lqk） | 本份（zjx） |
+|---|---|---|
+| 运行环境 | `spring-boot:run` 直连容器 MySQL | **K8s Pod 内，经 Ingress → Service → Pod** |
+| 覆盖范围 | 发布 → 报名 → 签到 → 听讲 → 评价，5 步全链路 | 只取**听讲 → 评价**两跳，重点验跨域端口 |
+| 额外验证 | 异常与越权（重复听讲、重复评价等） | `registration.status` 枚举名 vs `lecture.status` int code 的口径陷阱 |
+| 数据处置 | 未回滚；在既有讲座 `2010` 上操作（临时调整 `start_time` / `status` 以满足签到时间窗），留下报名 3014 等记录 | 用种子数据 `3010`，测完**精确回滚**，库内数据与 `seed.sql` 保持一致 |
+
+两份放在一起才完整：一份证明"开发态能跑"，一份证明"**部署态也能跑**"。
+若只有前一份，答辩时会被问"容器里还一样吗"；若只有后一份，缺异常路径。
+
+
+## 一、验证目标
+
+答辩时最容易被问的一句话是：**"你们三个人的模块真的接上了吗？"**
+
+单看代码各自都能编译、各自都能跑，但接口契约对不上时编译期发现不了。唯一可靠的证明是：
+发起一个**属于 lqk 域**的写请求，让它穿过 **lqk 的 Service** → **lhg 的报名状态机** → **lhg 的 `status_log`**，
+最后落在 **lqk 的 `feedback` 表**里。全程经 Ingress，不绕过任何一层。
+
+链路设计意图：`feedback` 提交不是单纯 INSERT，它必须把报名单从 `ATTENDED` 推到 `EVALUATED`，
+而"推进报名单状态"这件事 **lqk 不许自己写 SQL 改表**，必须调用 lhg 的 `RegistrationTransitionPort`。
+这就是依赖倒置在跨域协作上的落点（见 `adr/0001`）。
+
+## 二、实测过程
+
+### 2.1 选定测试对象
+
+要求：报名单状态为 `ATTENDED` 且尚无评价。查库确认：
+
+```sql
+SELECT r.id, r.lecture_id, r.user_id, r.status,
+       (SELECT COUNT(*) FROM feedback f WHERE f.registration_id=r.id) AS has_fb
+FROM registration r WHERE r.status IN ('ATTENDED','CHECKED_IN') LIMIT 8;
+```
+
+结果：
+
+```
+id     lecture_id  user_id  status      has_fb
+3010   2005        1008     ATTENDED    0        ← 选它
+3006   2003        1001     ATTENDED    1        （已有评价，排除）
+3001   2001        1001     CHECKED_IN  0
+3002   2001        1002     CHECKED_IN  0
+3011   2006        1009     CHECKED_IN  0
+3012   2006        1010     CHECKED_IN  0
+```
+
+**注意一个容易踩的坑**：`registration.status` 存的是**枚举名**（`'ATTENDED'`），
+而 `lecture.status` 存的是 **int code**（`0~5`）。两张表口径不同，是刻意的：
+前者要让人一眼看懂流转，后者要给前端按序比较。写 SQL 时不能混用——
+我第一次用 `status IN (3,4)` 查，返回 0 行，就是这个原因。
+
+该报名单属于用户 `1008` / `stu2024006`。
+
+### 2.2 登录（用户域，zjx 的代码）
+
+```bash
+curl -s -H "Host: lecture-sign-platform.course.local" \
+     -H "Content-Type: application/json" \
+     -X POST http://127.0.0.1:8090/api/auth/login \
+     -d '{"username":"stu2024006","password":"LSP@2026"}'
+```
+
+```
+student token=eyJhbGciOiJI...      ← 拿到 JWT，取前 12 字节示意，不打印全文
+```
+
+### 2.3 提交评价（触发跨域链路）
+
+```bash
+curl -s -H "Host: lecture-sign-platform.course.local" \
+     -H "Content-Type: application/json" \
+     -H "Authorization: Bearer <token>" \
+     -X POST http://127.0.0.1:8090/api/feedbacks \
+     -d '{"registrationId":3010,"score":5,"content":"...","anonymous":0}'
+```
+
+```
+{"code":0,"msg":"成功","data":null}
+```
+
+### 2.4 落库核验（关键：三处必须同时变化）
+
+```sql
+SELECT id, registration_id, lecture_id, score, anonymous FROM feedback WHERE registration_id=3010;
+SELECT id, status, update_time FROM registration WHERE id=3010;
+SELECT id, registration_id, from_status, to_status, operator_type FROM status_log WHERE registration_id=3010 ORDER BY id DESC LIMIT 3;
+```
+
+```
+id                  registration_id  lecture_id  score  anonymous
+2130705072635232258 3010             2005        5      0
+
+id    status     update_time
+3010  EVALUATED  2026-12-10 00:44:10
+
+id                  registration_id  from_status  to_status  operator_type
+2130705072895279105 3010             ATTENDED     EVALUATED  USER
+4021                3010             CHECKED_IN   ATTENDED   ADMIN
+4020                3010             REGISTERED   CHECKED_IN ADMIN
+```
+
+## 三、这份输出证明了什么（逐条对应到人）
+
+| 观察 | 归属 | 说明 |
+|---|---|---|
+| `feedback` 新增行，ID 是 **19 位雪花** | lqk | 19 位 > JS `Number.MAX_SAFE_INTEGER`，接口返回时会经 Jackson 转成字符串；这里直查库所以是数字 |
+| `feedback.lecture_id = 2005` 被正确回填 | lqk | 由报名单反查得到，不是前端传的——前端只传 `registrationId` |
+| `registration.status` 由 `ATTENDED` 变 `EVALUATED` | **lhg 的状态机** | lqk 的代码调用了 `RegistrationTransitionPort`，没有自己 `UPDATE registration` |
+| 新增 `status_log` 行，`ATTENDED → EVALUATED` | **lhg 的状态机** | 每次流转必留痕，`operator_type=USER`（学生自己操作，非管理员代操作） |
+| 历史两行 `REGISTERED→CHECKED_IN→ATTENDED` 的 `operator_type=ADMIN` | lhg + lqk | 批量核销由管理员触发，与自助签到区分开 |
+| 时间戳 `2026-12-10 00:44:10` 与请求时刻一致 | — | 排除"读到了旧数据"的可能 |
+
+**结论：三个域的代码在一次请求里协同工作，接口契约对齐，跨域边界（lqk 不碰 lhg 的表）真实成立。**
+
+## 四、我们主动验证过的一条边界：非法流转会被拒
+
+`status_log` 里 `ATTENDED → EVALUATED` 是合法流转。反向或跳跃（例如从 `WAITLISTED` 直接到 `EVALUATED`）
+会被 `RegistrationStateMachine.ALLOWED` 拒绝并抛 20001。这一点由 lhg 的状态机负责，
+本次未重复验证——已在他的接口用例 `api-test/registration.http` 中覆盖。
+
+## 五、本次验证对种子数据的影响（已回滚）
+
+写操作会改变数据，若不处理会让"重建后与 `seed.sql` 一致"这条结论失效。实测后已精确回滚：
+
+```sql
+-- 撤销本次验证写入的三处变化
+DELETE FROM feedback   WHERE registration_id = 3010 AND id = 2130705072635232258;
+DELETE FROM status_log WHERE id = 2130705072895279105;
+UPDATE registration    SET status = 'ATTENDED' WHERE id = 3010;
+```
+
+回滚后核对：
+
+```
+fb_total  r3010     logs_3010
+2         ATTENDED  3
+```
+
+`feedback` 恢复为 2 条、`registration 3010` 恢复 `ATTENDED`、`status_log` 恢复原有 3 条
+（`4019 NULL→REGISTERED` / `4020 REGISTERED→CHECKED_IN` / `4021 CHECKED_IN→ATTENDED`）。
+
+> 补记：我最初以为原有 2 条，是因为查询用了 `LIMIT 3` 且按 `id DESC` 排序，
+> 把最早的 `4019` 截掉了。回滚后完整查一遍才看清原貌——这也说明
+> **用 `LIMIT` 看日志容易误判"一共发生过几次"**，核对历史时应查全量。
+
+任何人都可以用第 2 节的命令重新跑一遍复现本条链路。

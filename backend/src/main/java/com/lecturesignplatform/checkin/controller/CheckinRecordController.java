@@ -34,7 +34,7 @@ public class CheckinRecordController {
 
     private final CheckinRecordService checkinRecordService;
 
-    @Operation(summary = "签到记录分页", description = "可按讲座 ID 过滤，按签到时间倒序；用户 ID 过滤待报名端口就绪")
+    @Operation(summary = "签到记录分页", description = "仅主办方/管理员可查（返回行含他人报名单号与操作人，对学生开放属越权读取）；可按讲座 ID 过滤，或按 userId 经报名域端口映射为报名单后过滤")
     @GetMapping
     public Result<PageVO<CheckinRecordVO>> page(CheckinQueryDTO query) {
         return Result.ok(checkinRecordService.page(query));

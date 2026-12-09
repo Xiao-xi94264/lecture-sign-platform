@@ -1,28 +1,148 @@
-# 贡献表｜lhg 行（合并进 docs/contribution-table.md 时拷贝下面这张表）
+# 贡献表｜T29 讲座签到与反馈平台
 
-| 成员 | 学号 | 负责业务域 | 后端模块 / 关键类 | 数据表 | 前端页面 / 组件 | 容器与 K8s 产出 | 文档 / 报告 | PR 数 | 有效提交数 |
-|---|---|---|---|---|---|---|---|---|---|
-| lhg | 2400770080 | 报名与名额限流（并发核心）+ 前端镜像与 K8s 编排 | `registration`：`RegistrationController`、`RegistrationService`、`RegistrationStateMachine`、`RegistrationMapper`、`StatusLogMapper`、`LectureQueryPort`（跨域端口）、`RegistrationNoShowJob` | `registration`、`status_log` | 页面 `MyRegistration` / `RegistrationDetail` / `WaitlistManage`；组件 `PaginationTable` / `FormDialog`；`api/registration.js`、`router/modules/registration.js` | `frontend/Dockerfile`（Node→Nginx 多阶段）、`.dockerignore`、`nginx.conf`（try_files + /api 反代）、`k8s/10-mysql-deploy`、`11-backend-deploy`、`12-frontend-deploy`、`13-services` | `incident-record.md`（主笔）、`business-flow-record.md` 第 2 节、`api-test/registration.http`、`课程设计报告-MVVM.docx`（主笔） | 0（待 PR 合并回填，目标 ≥3） | 13（`git shortlog -sn --all --no-merges` 口径） |
-| lqk | 2400770056 | 签到核销 + 评价 + 统计（流程终点） | `checkin`：`CheckinRecord`、`CheckinRecordMapper`、`CheckinCreateDTO`/`BatchCheckinDTO`/`CheckinQueryDTO`、`CheckinRecordVO`/`BatchCheckinVO`/`BatchCheckinFailVO`、`CheckinRecordService`、`CheckinRecordController`、`AttendedController`、`port/RegistrationBrief`/`RegistrationReadPort`/`RegistrationTransitionPort`；`feedback`：`Feedback`、`FeedbackMapper`、`FeedbackCreateDTO`/`FeedbackQueryDTO`、`FeedbackVO`、`FeedbackService`、`FeedbackController`；`stats`：`StatsMapper`、`StatsRangeQueryDTO`、`StatsOverviewVO`/`LectureStatsVO`/`AttendanceRateVO`、`StatsService`、`StatsController` | `checkin_record`、`feedback` | 页面 `Checkin` / `Stats` / `Profile` / `NotFound`；组件 `StatCard` / `EmptyState` / `FeedbackPanel`；`api/checkin.js`、`api/feedback.js`、`api/stats.js`；`router/modules/checkin.js`、`feedback.js`、`stats.js`；`stores/app.js` | `compose.yaml`（三服务编排 + MySQL 具名卷与 initdb 挂载）、`k8s/20-ingress.yaml`、`k8s/21-backend-hpa.yaml` | `database-design.md`（主笔）、`runbook.md`（主笔）、`api-test/checkin.http`、`feedback.http`、`stats.http`、`课程设计报告-Docker.docx`（主笔） | 0（待 PR 合并回填，目标 ≥3） | 25（`git shortlog -sn --all --no-merges` 口径） |
+> 本表是课程评分的**个人贡献核算依据**，数字全部来自仓库实测，不采用自报值。
+> 复核方式见第 3 节：任何人跑一遍同样的命令，应得到同样的结果。
 
-## 提交数核算命令（填表前跑一遍，把输出粘在 PR 描述里）
+## 0. 统计口径（先说清算法，再看数字）
 
-```bash
-# 本人在主干上的全部提交
-git log --author="lhg的GitHub邮箱" --oneline | wc -l
+| 项 | 说明 |
+|---|---|
+| 统计时间 | 2026-12-10 |
+| 统计仓库 | `https://github.com/Xiao-xi94264/lecture-sign-platform`，`main` 及全部本地/远程分支 |
+| 统计命令 | `git shortlog -sn --all --no-merges` |
+| 「有效提交数」定义 | **非 merge 提交的条数**。merge 提交（`--no-ff` 合并分支时产生）不计入个人贡献，因为它不携带独立工作量 |
+| 身份映射 | `zzjjxx <2172025182@qq.com>` = zjx（组长）；`LQK321 <3295657165@qq.com>` = lqk；`不路blue <2391459707@qq.com>` = lhg |
 
-# 按人汇总（老师核对贡献分时会用这条）
-git shortlog -sn --all --no-merges
+**2026-12-10 实测输出（原样粘贴）：**
 
-# 本人各提交的时间分布（证明不是最后三天集中刷）
-git log --author="lhg的GitHub邮箱" --pretty=format:"%ad %s" --date=short | sort
+```
+    48  zzjjxx
+    28  LQK321
+     6  不路blue
 ```
 
-## 答辩自述要点（每人 3 分钟，lhg 版）
+另有 9 条 merge 提交与 1 条初始提交不计入个人。
+
+**关于 lhg 的 6 条**：条数少但单条体量大——`787605e` 一次性提交整个报名域后端，`c9e8f46` 一次性提交三个报名相关前端页面与镜像构建。对比 lqk 的 28 条是「按文件分批提交」的习惯。**提交条数不等于工作量**，这也是本表同时列「负责业务域」与「关键类」的原因。lhg 早前自报 13 条与实测不符，已按实测值订正，若认为统计口径有误请附命令输出复核。
+
+## 1. 总表
+
+| 成员 | 学号 | 负责业务域 | 数据表 | PR 数 | 有效提交数 |
+|---|---|---|---|---|---|
+| **zjx**（组长） | ⚠ 待填 | 用户与会话（auth）＋ 讲座与分类（lecture）＋ 全部基础设施（Docker / K8s / CI）＋ 文档总装与验收 | 8 张（`sys_role`、`sys_user`、`lecture_category`、`lecture`、`lecture_material`、`login_log`、`operation_log`、`notification`） | 0（见 3.2） | **48** |
+| **lhg** | 2400770080 | 报名与名额限流（并发核心）＋ 前端镜像与 K8s 编排 | 2 张（`registration`、`status_log`） | 0 | **6** |
+| **lqk** | 2400770056 | 签到核销 ＋ 评价 ＋ 统计（流程终点） | 2 张（`checkin_record`、`feedback`） | 0 | **28** |
+
+合计 12 张表、37 个接口、82 条非 merge 提交。
+
+## 2. 分项明细
+
+### 2.1 zjx
+
+| 维度 | 内容 |
+|---|---|
+| 后端类（`auth` 包） | `AuthController`、`UserController`、`AuthService`/`AuthServiceImpl`、`UserService`/`UserServiceImpl`、`entity/User`、`mapper/UserMapper`、`support/UserLookupAdapter`、DTO：`LoginDTO`/`RegisterDTO`/`PasswordDTO`/`ProfileUpdateDTO`/`UserQuery`/`UserStatusDTO`、VO：`LoginVO`/`UserVO` |
+| 后端类（`lecture` 包） | `LectureController`、`CategoryController`、`LectureService`/`LectureServiceImpl`、`CategoryService`/`CategoryServiceImpl`、`entity/Lecture`、`entity/LectureCategory`、`mapper/LectureMapper`、`mapper/LectureCategoryMapper`、`port/UserLookupPort`、`support/LectureQueryAdapter`、`support/LectureStateMachine`、`support/SignCodeGenerator`、DTO ×6、VO ×2 |
+| 后端类（`common` 包） | `Result`、`ResultCode`（全项目错误码段位表）、`BusinessException`、`GlobalExceptionHandler`、`JwtUtil`、`JwtInterceptor`、`UserContext`、`JacksonConfig`（雪花 ID 全局 `Long → String`）、`MybatisPlusConfig`、`Knife4jConfig`、`WebMvcConfig` |
+| 前端页面 | `Home.vue`、`Login.vue`、`lecture/LectureList.vue`、`lecture/LectureForm.vue`、`lecture/LectureDetail.vue` |
+| 前端组件 / 基建 | `SearchBar.vue`、`StatusTag.vue`、`api/request.js`（统一拦截器）、`api/auth.js`、`api/lecture.js`、`api/category.js`、`router/index.js` 及守卫、`main.js`、`vite.config.js`（开发代理 + 打包优化） |
+| 容器 | `backend/Dockerfile`（Maven 构建阶段 → JRE 运行阶段，多阶段瘦身至 542MB）、`backend/.dockerignore`、`compose.yaml` 的 binlog/GTID 参数与触发器 initdb 挂载 |
+| K8s | `00-namespace`、`01-configmap`、`03-mysql-pv`、`10-mysql-statefulset`（替换原 Deployment，`volumeClaimTemplates`）、`22-networkpolicy`、`23-cronjob`、`24-backend-pdb`、`templates/02-secret.example`、`addons/metrics-server`、`addons/ingress-nginx` |
+| 文档 | `requirements.md`、`database-design.md`（升级至 12 表）、`adr/0002-外键域内物理跨域逻辑.md`、`adr/0003-统计域只读聚合.md`、`evidence/` 全部采集脚本与 30+ 份实测记录、`incident-record.md` 附录 C、`api-doc/` 重新生成、`docs/team/` 四份协作文档 |
+
+### 2.2 lhg
+
+| 维度 | 内容 |
+|---|---|
+| 后端类 | `RegistrationController`、`RegistrationService`、`RegistrationStateMachine`、`RegistrationMapper`、`StatusLogMapper`、`port/LectureQueryPort`、`RegistrationNoShowJob` |
+| 前端 | `registration/MyRegistration.vue`、`registration/RegistrationDetail.vue`、`registration/WaitlistManage.vue`、`components/PaginationTable.vue`、`FormDialog.vue`、`api/registration.js` |
+| 容器 / K8s | `frontend/Dockerfile`（Node 构建 → Nginx 运行）、`frontend/.dockerignore`、`frontend/nginx.conf`、`11-backend-deploy`、`12-frontend-deploy`、`13-services` |
+| 文档 | `incident-record.md` 主笔、`business-flow-record.md` 第 2 节、`api-test/registration.http`、`课程设计报告-MVVM.docx` |
+
+### 2.3 lqk
+
+| 维度 | 内容 |
+|---|---|
+| 后端类（`checkin`） | `CheckinRecord`、`CheckinRecordMapper`、`CheckinRecordService`、`CheckinRecordController`、`AttendedController`、DTO ×3、VO ×3、`port/RegistrationBrief`/`RegistrationReadPort`/`RegistrationTransitionPort` |
+| 后端类（`feedback`） | `Feedback`、`FeedbackMapper`、`FeedbackService`、`FeedbackController`、DTO ×2、VO ×1 |
+| 后端类（`stats`） | `StatsMapper`、`StatsService`、`StatsController`、`StatsRangeQueryDTO`、VO ×3 |
+| 前端 | `checkin/Checkin.vue`、`stats/Stats.vue`、`profile/Profile.vue`、`components/StatCard.vue`、`EmptyState.vue`、`FeedbackPanel.vue`、`api/checkin.js`、`feedback.js`、`stats.js`、`stores/app.js` |
+| 容器 / K8s | `compose.yaml` 初版（三服务编排、具名卷、initdb 挂载）、`20-ingress.yaml`、`21-backend-hpa.yaml` |
+| 文档 | `database-design.md` 初版主笔、`runbook.md` 主笔、`api-test/` 三个 http 集合、`课程设计报告-Docker.docx`、`ai-usage-statement` 第 1~3 节草案 |
+
+### 2.4 数据表归属与**实现程度**（必须如实标注）
+
+12 张表中，有 4 张**只有 DDL、种子数据与防篡改触发器，尚无业务代码接入**。本表如实列出，不把"建了表"说成"做完了功能"：
+
+| 分片 | 表 | Owner | 代码接入 | 说明 |
+|---|---|---|---|---|
+| `01_zjx_user_lecture.sql` | `sys_role` | zjx | ✅ | 角色字典，`Role` 枚举 + 前端 `meta.roles` 双处对齐 |
+| | `sys_user` | zjx | ✅ | 注册/登录/改密/资料/分页/启停 6 类接口 |
+| | `lecture_category` | zjx | ✅ | 4 接口 + 列表筛选 + 表单下拉（P1 补齐） |
+| | `lecture` | zjx | ✅ | CRUD + 发布/关闭/归档状态机 + 报名码生成 |
+| `02_lhg_registration.sql` | `registration` | lhg | ✅ | 报名/候补/取消/转正全链路 |
+| | `status_log` | lhg | ✅ | 每次流转留痕 |
+| `03_lqk_checkin_feedback.sql` | `checkin_record` | lqk | ✅ | 自助签到码 + 批量核销 |
+| | `feedback` | lqk | ✅ | 评价提交与查询 |
+| `04_zjx_audit_notify.sql` | `lecture_material` | zjx | ⚠ **未接入** | 讲座资料表，DDL + 种子，无上传/列表接口 |
+| | `login_log` | zjx | ⚠ **未接入** | 登录日志表，DDL + 种子，有 `no_update`/`no_delete` 两个触发器保证不可篡改，但登录流程未写入 |
+| | `operation_log` | zjx | ⚠ **未接入** | 操作审计表，同上，有防篡改触发器，无写入点 |
+| | `notification` | zjx | ⚠ **未接入** | 站内通知表，DDL + 种子，无接口、无触发源 |
+
+**设计意图与现状的差距**（答辩要主动说，不要等人问）：这 4 张表是为"高级数据库"课程的审计与消息场景预留的，触发器（`trg_login_log_no_update` 等 4 个）已证明防篡改机制可行；但写入侧需要业务代码配套，当前未做。若老师追问，正确回答是"表与约束已就位、代码未接入"，而不是声称功能完整。
+
+## 3. 提交数核算
+
+### 3.1 命令
+
+```bash
+# 按人汇总（老师核对贡献分时用这条）
+git shortlog -sn --all --no-merges
+
+# 本人全部提交
+git log --author="2172025182@qq.com" --oneline | wc -l
+
+# 本人提交的时间分布（证明不是最后三天集中刷）
+git log --author="2172025182@qq.com" --pretty=format:"%ad %s" --date=short | sort
+```
+
+### 3.2 关于 PR 数全为 0
+
+三人均直接向 `main` 推送或本地 `--no-ff` 合并分支，**未走 GitHub PR 流程**。仓库虽有"必须走 PR"的保护规则，实际操作中被 bypass。
+
+如实说明，不虚报。若老师要求 PR 数，可按分支补开：
+`feat/zjx-user-lecture`、`feat/zjx-infra`、`feat/zjx-m2-closeout`、`feat/lhg-registration`、`feat/lqk-checkin` 五个分支都在远程，可逐一补 PR。
+
+## 4. 答辩自述要点（每人 3 分钟）
+
+### 4.1 zjx（组长）
+
+1. **架构分层**：`auth` / `lecture` / `registration` / `checkin` / `feedback` / `stats` 六域，跨域只经 `port` 包接口（`UserLookupPort`、`LectureQueryPort`、`RegistrationReadPort`），不注入别人的 Mapper。理由见 `adr/0001`。
+2. **外键策略**（必被追问）：域内建物理外键，跨域不建、只走逻辑关联。理由是"四份分片独立可执行"这一前提，详见 `adr/0002`。
+3. **雪花 ID 与 JS 精度**：19 位 ID 超过 `Number.MAX_SAFE_INTEGER`（16 位），Jackson 全局配置 `Long → String` 序列化，否则前端所有 ID 末位被抹平——这是踩过的真 bug。
+4. **基础设施**：`backend/Dockerfile` 多阶段把镜像压到 542MB；K8s 用 StatefulSet + `volumeClaimTemplates` 而非 Deployment + 手工 PVC，因为后者在 Pod 重建时卷绑定不稳定。
+5. **数据库五项技术**：索引优化、事务并发、约束、binlog 恢复、主从复制，每项都有实测证据在 `evidence/02-compose` 与 `database/evidence`，含**三个反直觉结论**（加索引可能更慢、延迟关联只有 3.2×、验证性能必须用有数据的区间）。
+
+### 4.2 lhg
 
 1. **业务**：报名 → 名额满转候补 → 取消/未签到释放 → 队首自动转正，一条链路闭环。
-2. **并发**（必被追问）：唯一键 + `SELECT ... FOR UPDATE` 的 next-key 锁 + 状态机条件更新，三道防线，现场给 SQL 解释"为什么不会超卖"。
-3. **状态机**：8 个状态、合法流转表在 `RegistrationStateMachine.ALLOWED`，所有变更都写 `status_log`，异常流转抛 20001。
-4. **容器**：前端两阶段构建（Node 构建 → Nginx 运行，镜像从 ~500MB 降到 ~50MB），`try_files` 解决刷新 404，`/api` 反代到 Service DNS。
-5. **K8s**：MySQL 用 `Recreate` + PVC；后端 `startupProbe` 给 JVM 冷启动留窗口；前端探针只探 `/healthz` 不探 `/api/health`（避免后端故障连坐）。
-6. **故障**：F2 —— Service selector 与 Pod label 不一致导致 Endpoints 为空，用 `get endpoints` 一条命令定位，最小修复是 patch selector 而不是重启 Pod。
+2. **并发**（必被追问）：唯一键 + `SELECT ... FOR UPDATE` 的 next-key 锁 + 状态机条件更新，三道防线。20 并发抢 5 名额的实测结果在 `database/evidence/02-transaction-concurrency-result.txt`：恰好 5 条 `REGISTERED` + 15 条 `WAITLISTED`。
+3. **状态机**：8 个状态，合法流转表在 `RegistrationStateMachine.ALLOWED`，所有变更写 `status_log`，非法流转抛 20001。
+4. **容器**：前端两阶段构建，`try_files` 解决刷新 404，`/api` 反代到 Service DNS。
+5. **故障**：F2 —— Service selector 与 Pod label 不一致导致 Endpoints 为空。定位命令是 `kubectl get endpoints`，最小修复是 patch selector，**不要重启 Pod**（那会破坏"应用本来就没事"这个证据）。
+
+### 4.3 lqk
+
+1. **统计口径**（必被追问）：到场率 = 签到人数 / 有效报名人数，剔除候补与已取消；分母为 0 返回 0 而非 null；均分一位小数、到场率两位小数。
+2. **跨模块边界**：只调报名域/讲座域的 Service，报名状态推进一律走报名域状态机，不直接 `update registration set status`。
+3. **数据设计**：签到与评价都用 `(registration_id, deleted)` 唯一键兼容逻辑删除，保证一条报名最多一条签到、一条评价；`score` 有 CHECK 约束限定 1~5，Service 层二次校验。
+4. **HPA**：2~4 副本按 CPU 60% 伸缩，前提是 metrics-server 就绪 + 容器声明 `requests.cpu`。缺任一条件 HPA 就永远 `<unknown>`。
+5. **前端三态**：列表/图表统一覆盖加载中、空数据、错误三态，提交按钮防重复点击。
+
+## 5. 待确认项
+
+| 项 | 状态 |
+|---|---|
+| zjx 学号 | ⚠ **待填**（仓库内无记录，不猜） |
+| PR 数 | 当前 0，可按 3.2 补开 |
+| 4 张未接入表 | 待决策：如实说明现状，或补写业务代码 |
