@@ -1,0 +1,30 @@
+采集时间：2026-12-10 00:21:26    
+
+===== IngressClass =====
+NAME    CONTROLLER             PARAMETERS   AGE
+nginx   k8s.io/ingress-nginx   <none>       8m38s
+
+===== Ingress =====
+NAME                            CLASS   HOSTS                                ADDRESS         PORTS   AGE
+lecture-sign-platform-ingress   nginx   lecture-sign-platform.course.local   10.96.194.229   80      10m
+
+===== Ingress 详情 =====
+Name:             lecture-sign-platform-ingress
+Labels:           app.kubernetes.io/name=lecture-sign-platform
+                  app.kubernetes.io/part-of=lecture-sign-platform
+Namespace:        lecture-sign-platform
+Address:          10.96.194.229
+Ingress Class:    nginx
+Default backend:  <default>
+Rules:
+  Host                                Path  Backends
+  ----                                ----  --------
+  lecture-sign-platform.course.local  
+                                      /api   lecture-sign-platform-backend:8080 (10.244.0.9:8080)
+                                      /      lecture-sign-platform-frontend:80 (10.244.0.10:80,10.244.0.11:80)
+Annotations:                          <none>
+Events:
+
+===== Ingress 控制器 Pod =====
+NAME                                        READY   STATUS    RESTARTS        AGE   IP            NODE                    NOMINATED NODE   READINESS GATES
+ingress-nginx-controller-78fc7dbf57-2vvfz   1/1     Running   3 (7m47s ago)   8m    10.244.0.15   desktop-control-plane   <none>           <none>

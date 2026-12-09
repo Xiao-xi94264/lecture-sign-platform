@@ -1,0 +1,48 @@
+====================================================================
+A6 存储验收：删 MySQL Pod 重建，数据是否还在（StatefulSet + PV）
+====================================================================
+采集时间：2026-12-10 00:36:21    
+
+--- 重建前：PVC 绑定关系与数据
+NAME                                 STATUS   VOLUME                           CAPACITY   ACCESS MODES   STORAGECLASS                   VOLUMEATTRIBUTESCLASS   AGE
+data-lecture-sign-platform-mysql-0   Bound    lecture-sign-platform-mysql-pv   5Gi        RWO            lecture-sign-platform-manual   <unset>                 26m
+
+tables_cnt
+12
+lecture_cnt
+10
+archived
+4
+reg_cnt
+14
+
+--- 删除 StatefulSet 的 Pod（不是删 StatefulSet）
+pod "lecture-sign-platform-mysql-0" deleted from lecture-sign-platform namespace
+
+--- 等待重建
+pod/lecture-sign-platform-mysql-0 condition met
+
+--- 重建后：PVC 是否挂回同一个卷
+NAME                                 STATUS   VOLUME                           CAPACITY   ACCESS MODES   STORAGECLASS                   VOLUMEATTRIBUTESCLASS   AGE
+data-lecture-sign-platform-mysql-0   Bound    lecture-sign-platform-mysql-pv   5Gi        RWO            lecture-sign-platform-manual   <unset>                 27m
+
+NAME                            READY   STATUS    RESTARTS   AGE   IP            NODE                    NOMINATED NODE   READINESS GATES
+lecture-sign-platform-mysql-0   1/1     Running   0          22s   10.244.0.36   desktop-control-plane   <none>           <none>
+
+--- 重建后：数据核对
+tables_cnt
+12
+lecture_cnt
+10
+archived
+4
+reg_cnt
+14
+
+--- 结论
+1. Pod 名字重建后仍是 lecture-sign-platform-mysql-0（StatefulSet 的稳定标识）；
+2. PVC 名字仍是 data-lecture-sign-platform-mysql-0，没有新建 PVC；
+3. 表数、讲座数、已归档数、报名数全部与删除前一致。
+   注意 archived=4 是上一次 CronJob 归档的结果——若挂的是新卷，
+   seed 数据里 ARCHIVED 只有 1 条，这里必然对不上，
+   所以这个数字本身就是"确实是同一个卷"的证据。

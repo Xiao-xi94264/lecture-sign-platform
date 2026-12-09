@@ -1,0 +1,53 @@
+===== F2 故障演练 INC-LSP-001 =====
+演练时间：2026-12-10 00:29:53    
+环境：Docker Desktop 内置 K8s（kind 单节点），namespace lecture-sign-platform
+
+--- 0. 基线：三个 Endpoints 均非空
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+NAME                             ENDPOINTS                                                        AGE
+lecture-sign-platform-backend    10.244.0.24:8080,10.244.0.25:8080,10.244.0.26:8080 + 1 more...   20m
+lecture-sign-platform-frontend   10.244.0.10:80,10.244.0.11:80                                    20m
+lecture-sign-platform-mysql      10.244.0.5:3306                                                  20m
+
+--- 1. 注入故障：把 selector 改成不存在的标签
+service/lecture-sign-platform-mysql patched
+service/lecture-sign-platform-backend patched
+
+--- 2. 故障现象：Endpoints 变 <none>
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+NAME                             ENDPOINTS                       AGE
+lecture-sign-platform-backend    <none>                          20m
+lecture-sign-platform-frontend   10.244.0.10:80,10.244.0.11:80   20m
+lecture-sign-platform-mysql      <none>                          20m
+
+--- 3. 业务层现象（经 Ingress）
+GET /            → HTTP 200
+GET /api/health  → HTTP 503
+
+（页面 200、接口 502 → 分层判断：问题在前端到后端这一段，不在静态资源）
+
+--- 4. 关键点：Pod 全是 Running，说明不是应用崩溃
+NAME                                              READY   STATUS      RESTARTS   AGE
+archive-manual-txgj9                              0/1     Completed   0          9m51s
+lecture-sign-platform-backend-54c55cbd59-8sxfl    1/1     Running     0          3m32s
+lecture-sign-platform-backend-54c55cbd59-ks4h7    1/1     Running     0          67s
+lecture-sign-platform-backend-54c55cbd59-m5bns    1/1     Running     0          3m48s
+lecture-sign-platform-backend-54c55cbd59-t7cxn    1/1     Running     0          3m48s
+lecture-sign-platform-frontend-6fbc944475-bvpm9   1/1     Running     0          19m
+lecture-sign-platform-frontend-6fbc944475-skx5x   1/1     Running     0          19m
+lecture-sign-platform-mysql-0                     1/1     Running     0          20m
+
+--- 5. 诊断一：Service 的 selector 是什么
+{"app.kubernetes.io/name":"backend-typo"}
+{"app.kubernetes.io/name":"mysql-typo"}
+
+--- 6. 诊断二：Pod 实际标签是什么
+NAME LABELS   
+archive-manual-txgj9 app.kubernetes.io/name=lecture-sign-platform-archive,batch.kubernetes.io/controller-uid=679e7b6b-4666-49f7-bcc9-806ca48674d0,batch.kubernetes.io/job-name=archive-manual,controller-uid=679e7b6b-4666-49f7-bcc9-806ca48674d0,job-name=archive-manual   
+lecture-sign-platform-backend-54c55cbd59-8sxfl app.kubernetes.io/name=lecture-sign-platform-backend,app.kubernetes.io/part-of=lecture-sign-platform,pod-template-hash=54c55cbd59   
+lecture-sign-platform-backend-54c55cbd59-ks4h7 app.kubernetes.io/name=lecture-sign-platform-backend,app.kubernetes.io/part-of=lecture-sign-platform,pod-template-hash=54c55cbd59   
+lecture-sign-platform-backend-54c55cbd59-m5bns app.kubernetes.io/name=lecture-sign-platform-backend,app.kubernetes.io/part-of=lecture-sign-platform,pod-template-hash=54c55cbd59   
+lecture-sign-platform-backend-54c55cbd59-t7cxn app.kubernetes.io/name=lecture-sign-platform-backend,app.kubernetes.io/part-of=lecture-sign-platform,pod-template-hash=54c55cbd59   
+lecture-sign-platform-frontend-6fbc944475-bvpm9 app.kubernetes.io/name=lecture-sign-platform-frontend,app.kubernetes.io/part-of=lecture-sign-platform,pod-template-hash=6fbc944475   
+lecture-sign-platform-frontend-6fbc944475-skx5x app.kubernetes.io/name=lecture-sign-platform-frontend,app.kubernetes.io/part-of=lecture-sign-platform,pod-template-hash=6fbc944475   
+lecture-sign-platform-mysql-0 app.kubernetes.io/name=lecture-sign-platform-mysql,app.kubernetes.io/part-of=lecture-sign-platform,apps.kubernetes.io/pod-index=0,controller-revision-hash=lecture-sign-platform-mysql-68c55df595,statefulset.kubernetes.io/pod-name=lecture-sign-platform-mysql-0   

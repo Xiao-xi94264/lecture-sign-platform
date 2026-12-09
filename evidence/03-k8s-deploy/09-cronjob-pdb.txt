@@ -1,0 +1,84 @@
+采集时间：2026-12-10 00:21:29    
+
+===== CronJob =====
+NAME                            SCHEDULE     TIMEZONE        SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+lecture-sign-platform-archive   30 2 * * *   Asia/Shanghai   False     0        <none>          10m
+
+===== CronJob 详情 =====
+Name:                          lecture-sign-platform-archive
+Namespace:                     lecture-sign-platform
+Labels:                        app.kubernetes.io/name=lecture-sign-platform-archive
+                               app.kubernetes.io/part-of=lecture-sign-platform
+Annotations:                   <none>
+Schedule:                      30 2 * * *
+Concurrency Policy:            Forbid
+Suspend:                       False
+Time Zone:                     Asia/Shanghai
+Successful Job History Limit:  3
+Failed Job History Limit:      1
+Starting Deadline Seconds:     3600s
+Selector:                      <unset>
+Parallelism:                   <unset>
+Completions:                   <unset>
+Active Deadline Seconds:       300s
+Pod Template:
+  Labels:  app.kubernetes.io/name=lecture-sign-platform-archive
+  Containers:
+   archive:
+    Image:      mysql:8.0.40
+    Port:       <none>
+    Host Port:  <none>
+    Command:
+      /bin/sh
+      -c
+      set -e
+      echo "[$(date '+%F %T')] 开始归档：FINISHED 且结束超过 7 天"
+      mysql -h"$DB_HOST" -P"$DB_PORT" -u"$DB_USER" -p"$DB_PASSWORD" "$DB_NAME" <<'SQL'
+      -- 只动 status，不删数据：ARCHIVED 只是可见性收窄，历史报名/签到/评价全部保留
+      UPDATE lecture
+         SET status = 5
+       WHERE status = 4
+         AND deleted = 0
+         AND end_time < NOW() - INTERVAL 7 DAY;
+      SELECT ROW_COUNT() AS archived_rows;
+      SQL
+      echo "[$(date '+%F %T')] 归档完成"
+      
+    Limits:
+      cpu:     200m
+      memory:  128Mi
+    Requests:
+      cpu:     50m
+      memory:  64Mi
+    Environment:
+      DB_HOST:       lecture-sign-platform-mysql
+      DB_PORT:       3306
+      DB_NAME:       LectureSignPlatform
+      DB_USER:       lsp
+      DB_PASSWORD:   <set to the key 'DB_PASSWORD' in secret 'lecture-sign-platform-secret'>  Optional: false
+      TZ:            Asia/Shanghai
+    Mounts:          <none>
+  Volumes:           <none>
+  Node-Selectors:    <none>
+  Tolerations:       <none>
+Last Schedule Time:  <unset>
+Active Jobs:         <none>
+Events:
+
+===== Job（含手动触发的一次） =====
+NAME             STATUS     COMPLETIONS   DURATION   AGE
+archive-manual   Complete   1/1           3s         75s
+
+===== PodDisruptionBudget =====
+NAME                                MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+lecture-sign-platform-backend-pdb   1               N/A               0                     10m
+Name:           lecture-sign-platform-backend-pdb
+Namespace:      lecture-sign-platform
+Min available:  1
+Selector:       app.kubernetes.io/name=lecture-sign-platform-backend
+Status:
+    Allowed disruptions:  0
+    Current:              1
+    Desired:              1
+    Total:                1
+Events:                   <none>

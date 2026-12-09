@@ -1,0 +1,94 @@
+采集时间：2026-12-10 00:21:30    
+
+===== 命名空间内全部资源类型一览 =====
+----- ns
+NAME                    STATUS   AGE
+default                 Active   13m
+ingress-nginx           Active   8m43s
+kube-node-lease         Active   13m
+kube-public             Active   13m
+kube-system             Active   13m
+lecture-sign-platform   Active   12m
+local-path-storage      Active   12m
+----- sts
+NAME                          READY   AGE
+lecture-sign-platform-mysql   1/1     12m
+----- deploy
+NAME                             READY   UP-TO-DATE   AVAILABLE   AGE
+lecture-sign-platform-backend    1/1     1            1           11m
+lecture-sign-platform-frontend   2/2     2            2           11m
+----- pods
+NAME                                              READY   STATUS      RESTARTS   AGE
+archive-manual-txgj9                              0/1     Completed   0          76s
+lecture-sign-platform-backend-57894c4f6b-wbkxg    1/1     Running     0          11m
+lecture-sign-platform-frontend-6fbc944475-bvpm9   1/1     Running     0          11m
+lecture-sign-platform-frontend-6fbc944475-skx5x   1/1     Running     0          11m
+lecture-sign-platform-mysql-0                     1/1     Running     0          12m
+----- svc
+NAME                             TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+lecture-sign-platform-backend    ClusterIP   10.96.160.29    <none>        8080/TCP   11m
+lecture-sign-platform-frontend   ClusterIP   10.96.28.51     <none>        80/TCP     11m
+lecture-sign-platform-mysql      ClusterIP   10.96.181.238   <none>        3306/TCP   11m
+----- endpoints
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+NAME                             ENDPOINTS                       AGE
+lecture-sign-platform-backend    10.244.0.9:8080                 11m
+lecture-sign-platform-frontend   10.244.0.10:80,10.244.0.11:80   11m
+lecture-sign-platform-mysql      10.244.0.5:3306                 11m
+----- pvc
+NAME                                 STATUS   VOLUME                           CAPACITY   ACCESS MODES   STORAGECLASS                   VOLUMEATTRIBUTESCLASS   AGE
+data-lecture-sign-platform-mysql-0   Bound    lecture-sign-platform-mysql-pv   5Gi        RWO            lecture-sign-platform-manual   <unset>                 12m
+----- ingress
+NAME                            CLASS   HOSTS                                ADDRESS         PORTS   AGE
+lecture-sign-platform-ingress   nginx   lecture-sign-platform.course.local   10.96.194.229   80      10m
+----- hpa
+NAME                                REFERENCE                                  TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+lecture-sign-platform-backend-hpa   Deployment/lecture-sign-platform-backend   cpu: 2%/60%   2         4         2          10m
+----- networkpolicy
+NAME                          POD-SELECTOR                                            AGE
+allow-backend-from-frontend   app.kubernetes.io/name=lecture-sign-platform-backend    10m
+allow-frontend-from-ingress   app.kubernetes.io/name=lecture-sign-platform-frontend   10m
+allow-mysql-from-backend      app.kubernetes.io/name=lecture-sign-platform-mysql      10m
+default-deny-all              <none>                                                  10m
+----- cronjob
+NAME                            SCHEDULE     TIMEZONE        SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+lecture-sign-platform-archive   30 2 * * *   Asia/Shanghai   False     0        <none>          10m
+----- job
+NAME             STATUS     COMPLETIONS   DURATION   AGE
+archive-manual   Complete   1/1           3s         78s
+----- pdb
+NAME                                MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+lecture-sign-platform-backend-pdb   1               N/A               0                     10m
+
+===== kubectl get all =====
+NAME                                                  READY   STATUS      RESTARTS   AGE
+pod/archive-manual-txgj9                              0/1     Completed   0          78s
+pod/lecture-sign-platform-backend-57894c4f6b-wbkxg    1/1     Running     0          11m
+pod/lecture-sign-platform-frontend-6fbc944475-bvpm9   1/1     Running     0          11m
+pod/lecture-sign-platform-frontend-6fbc944475-skx5x   1/1     Running     0          11m
+pod/lecture-sign-platform-mysql-0                     1/1     Running     0          12m
+
+NAME                                     TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+service/lecture-sign-platform-backend    ClusterIP   10.96.160.29    <none>        8080/TCP   11m
+service/lecture-sign-platform-frontend   ClusterIP   10.96.28.51     <none>        80/TCP     11m
+service/lecture-sign-platform-mysql      ClusterIP   10.96.181.238   <none>        3306/TCP   11m
+
+NAME                                             READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/lecture-sign-platform-backend    1/1     1            1           11m
+deployment.apps/lecture-sign-platform-frontend   2/2     2            2           11m
+
+NAME                                                        DESIRED   CURRENT   READY   AGE
+replicaset.apps/lecture-sign-platform-backend-57894c4f6b    1         1         1       11m
+replicaset.apps/lecture-sign-platform-frontend-6fbc944475   2         2         2       11m
+
+NAME                                           READY   AGE
+statefulset.apps/lecture-sign-platform-mysql   1/1     12m
+
+NAME                                                                    REFERENCE                                  TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/lecture-sign-platform-backend-hpa   Deployment/lecture-sign-platform-backend   cpu: 2%/60%   2         4         2          10m
+
+NAME                                          SCHEDULE     TIMEZONE        SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+cronjob.batch/lecture-sign-platform-archive   30 2 * * *   Asia/Shanghai   False     0        <none>          10m
+
+NAME                       STATUS     COMPLETIONS   DURATION   AGE
+job.batch/archive-manual   Complete   1/1           3s         78s

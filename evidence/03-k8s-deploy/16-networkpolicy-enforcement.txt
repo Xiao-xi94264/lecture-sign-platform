@@ -1,0 +1,82 @@
+====================================================================
+NetworkPolicy 是否真的在执行：三组对照实验
+====================================================================
+采集时间：2026-12-10 00:34:09    
+采集人　：zjx
+环境　　：Docker Desktop 内置 K8s（kind 单节点）v1.36.1，CNI=kindnet
+
+为什么必须做对照实验：
+  NetworkPolicy 只是声明。CNI 不支持时 apply 一样成功、kubectl describe
+  一样能看到对象，但流量不被拦。所以"apply 成功"不能证明隔离生效。
+  唯一可靠的判定是**实际发起连接看通不通**。
+
+实验设计：三个 Pod 用**同一个镜像**（lsp-web:v1，含 busybox nc），
+唯一变量是 Pod 标签——即策略里用来选人的那一位。
+
+--------------------------------------------------------------------
+被测策略（k8s/22-networkpolicy.yaml）
+--------------------------------------------------------------------
+NAME                          POD-SELECTOR                                            AGE
+allow-backend-from-frontend   app.kubernetes.io/name=lecture-sign-platform-backend    23m
+allow-frontend-from-ingress   app.kubernetes.io/name=lecture-sign-platform-frontend   23m
+allow-mysql-from-backend      app.kubernetes.io/name=lecture-sign-platform-mysql      23m
+default-deny-all              <none>                                                  23m
+
+  default-deny-all          ：本命名空间所有 Pod 入站全拒
+  allow-frontend-from-ingress：ingress-nginx/kube-system → frontend:80
+  allow-backend-from-frontend：frontend Pod / ingress-nginx → backend:8080
+  allow-mysql-from-backend  ：backend Pod / archive Job → mysql:3306
+
+--------------------------------------------------------------------
+对照组 A：标签 app.kubernetes.io/name=np-test-deny（不在任何白名单）
+--------------------------------------------------------------------
+$ nc -z -w 3 lecture-sign-platform-mysql 3306
+BLOCKED
+→ BLOCKED：被 default-deny-all 拦住
+
+$ nc -z -w 3 lecture-sign-platform-backend 8080
+BLOCKED
+→ BLOCKED：同上
+
+--------------------------------------------------------------------
+对照组 B：标签 app.kubernetes.io/name=lecture-sign-platform-backend
+--------------------------------------------------------------------
+$ nc -z -w 3 lecture-sign-platform-mysql 3306
+CONNECTED
+→ CONNECTED：命中 allow-mysql-from-backend
+
+--------------------------------------------------------------------
+对照组 C：同一个 Pod（后端标签）连后端自己 8080
+--------------------------------------------------------------------
+$ nc -z -w 3 lecture-sign-platform-backend 8080
+BLOCKED
+→ BLOCKED：allow-backend-from-frontend 只放行 frontend Pod 与 ingress-nginx，
+   "后端连后端"不在白名单内，同样被拒
+
+--------------------------------------------------------------------
+结论
+--------------------------------------------------------------------
+1. 同一镜像、只改标签，连通性从 BLOCKED 变为 CONNECTED —— 唯一变量生效，
+   说明拦截来自 NetworkPolicy，而不是镜像、DNS 或网络插件故障。
+2. 三组结果与策略文字完全对应，逐条可预测：
+   deny 组两条全 BLOCKED；backend 标签连 mysql CONNECTED、连 backend BLOCKED。
+3. 因此可以确定：本集群的 kindnet **确实在执行** NetworkPolicy。
+   这纠正了项目早期文档里"kindnet 不支持 NetworkPolicy"的旧结论
+   （2026 年随 kind 1.36 发行的 kindnet 已实现该能力）。
+
+--------------------------------------------------------------------
+部署时踩到的两次真实拦截（都是策略生效过头，不是没生效）
+--------------------------------------------------------------------
+① Ingress → 后端被拦：
+   20-ingress.yaml 把 /api 直连后端，而策略只放行"前端 Pod"。
+   现象极具误导性——首页 / 返回 200（Ingress→前端 放行），
+   只有 /api/* 全部连接重置。已在 allow-backend-from-frontend
+   补上 ingress-nginx 命名空间。
+② 归档 CronJob → MySQL 被拦：
+   23-cronjob.yaml 用 mysql 镜像直连库跑 UPDATE，标签是
+   lecture-sign-platform-archive，不在 allow-mysql-from-backend 里。
+   现象：Job 永远停在"开始归档"，activeDeadlineSeconds 到点才被杀，
+   日志除第一行外没有任何报错。已把该标签补进白名单。
+
+局限（如实记录）：本次只验证了入站方向。出站（egress）未做白名单，
+原因见 22-networkpolicy.yaml 顶部注释（会连带挡掉 DNS，收益低于风险）。

@@ -1,0 +1,195 @@
+# ============================================================
+# ingress-nginx 控制器 —— 让 k8s/20-ingress.yaml 真正生效
+# ============================================================
+# 【为什么必须有它】
+#   Ingress 只是一个"路由声明"，本身不转发任何流量；真正干活的是
+#   Ingress 控制器。Docker Desktop 内置 K8s（kind 模式）**不自带**
+#   任何控制器，所以只 apply 20-ingress.yaml 的话：
+#     kubectl get ingress → ADDRESS 为空，curl 任何地址都 404/连接拒绝。
+#   装了控制器之后 ADDRESS 才会被填上。
+#
+# 【为什么不用官方的完整清单】
+#   官方 deploy.yaml 带 admission webhook（需要 cert-manager 风格的
+#   自签证书 Job）与一堆 CRD。本项目的 Ingress 只有一个 host、两条 path，
+#   用不上 webhook 的校验能力，反而多两个会失败的 Job。
+#   这里保留控制器本体、RBAC、IngressClass 与 Service，
+#   去掉 validating-webhook 相关参数与对象，最小可用。
+#
+# 【端口方案：NodePort 而不是 hostPort】
+#   kind 节点是容器，hostPort 只把端口开在节点容器内，Windows 宿主
+#   无法直接访问。用 NodePort(30080/30443) 配合
+#     kubectl port-forward -n ingress-nginx svc/ingress-nginx-controller 8090:80
+#   就能在宿主 curl，且带 -H "Host: lecture-sign-platform.course.local"
+#   即等价于改 hosts 文件后的访问效果。
+#
+# 【镜像来源】registry.k8s.io 国内不可直连，改用 daocloud 镜像站，
+#   先 docker pull 再 ctr import 进节点。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ingress-nginx
+  labels:
+    app.kubernetes.io/name: ingress-nginx
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ingress-nginx
+  namespace: ingress-nginx
+  labels:
+    app.kubernetes.io/name: ingress-nginx
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ingress-nginx
+  labels:
+    app.kubernetes.io/name: ingress-nginx
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps", "endpoints", "nodes", "pods", "secrets", "namespaces"]
+    # 必须含 get：控制器启动时要读"我自己这个 Pod"（POD_NAME → get pods），
+    # 只给 list/watch 会 F1210 Unexpected error obtaining ingress-nginx pod:
+    #   pods "xxx" is forbidden: cannot get resource "pods"
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["list", "watch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses", "ingressclasses"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses/status"]
+    verbs: ["update"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: ingress-nginx
+  labels:
+    app.kubernetes.io/name: ingress-nginx
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: ingress-nginx
+subjects:
+  - kind: ServiceAccount
+    name: ingress-nginx
+    namespace: ingress-nginx
+---
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata:
+  name: nginx
+  labels:
+    app.kubernetes.io/name: ingress-nginx
+spec:
+  controller: k8s.io/ingress-nginx
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ingress-nginx-controller
+  namespace: ingress-nginx
+  labels:
+    app.kubernetes.io/name: ingress-nginx
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ingress-nginx
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ingress-nginx
+    spec:
+      serviceAccountName: ingress-nginx
+      containers:
+        - name: controller
+          image: k8s.m.daocloud.io/ingress-nginx/controller:v1.11.3
+          imagePullPolicy: IfNotPresent
+          args:
+            - /nginx-ingress-controller
+            - --publish-service=$(POD_NAMESPACE)/ingress-nginx-controller
+            - --election-id=ingress-nginx-leader
+            - --controller-class=k8s.io/ingress-nginx
+            - --ingress-class=nginx
+            - --report-node-internal-ip-address=true
+            # 注：v1.11.x 已移除 --disable-custom-resources 参数，
+            # 写了会 unknown flag 直接退出、Pod CrashLoopBackOff。
+            # 不装 CRD 时控制器只是打一条 WARN，不影响 Ingress 转发。
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: TZ
+              value: Asia/Shanghai
+          ports:
+            - name: http
+              containerPort: 80
+            - name: https
+              containerPort: 443
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 10254
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 10254
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
+          securityContext:
+            allowPrivilegeEscalation: true
+            capabilities:
+              add: ["NET_BIND_SERVICE"]
+              drop: ["ALL"]
+            runAsUser: 101
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ingress-nginx-controller
+  namespace: ingress-nginx
+  labels:
+    app.kubernetes.io/name: ingress-nginx
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: ingress-nginx
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      nodePort: 30080
+    - name: https
+      port: 443
+      targetPort: https
+      nodePort: 30443

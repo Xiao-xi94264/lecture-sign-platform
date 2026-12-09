@@ -1,0 +1,33 @@
+采集时间：2026-12-10 00:21:22    
+
+===== StatefulSet（MySQL） =====
+NAME                          READY   AGE   CONTAINERS   IMAGES
+lecture-sign-platform-mysql   1/1     11m   mysql        mysql:8.0.40
+
+===== Deployment（backend / frontend） =====
+NAME                             READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES       SELECTOR
+lecture-sign-platform-backend    1/1     1            1           11m   api          lsp-api:v1   app.kubernetes.io/name=lecture-sign-platform-backend
+lecture-sign-platform-frontend   2/2     2            2           11m   web          lsp-web:v1   app.kubernetes.io/name=lecture-sign-platform-frontend
+
+===== Pod（含节点、IP） =====
+NAME                                              READY   STATUS      RESTARTS   AGE   IP            NODE                    NOMINATED NODE   READINESS GATES
+archive-manual-txgj9                              0/1     Completed   0          68s   10.244.0.19   desktop-control-plane   <none>           <none>
+lecture-sign-platform-backend-57894c4f6b-wbkxg    1/1     Running     0          11m   10.244.0.9    desktop-control-plane   <none>           <none>
+lecture-sign-platform-frontend-6fbc944475-bvpm9   1/1     Running     0          11m   10.244.0.10   desktop-control-plane   <none>           <none>
+lecture-sign-platform-frontend-6fbc944475-skx5x   1/1     Running     0          11m   10.244.0.11   desktop-control-plane   <none>           <none>
+lecture-sign-platform-mysql-0                     1/1     Running     0          11m   10.244.0.5    desktop-control-plane   <none>           <none>
+
+===== Pod 标签（与被 Service selector 匹配的键） =====
+NAME                                              READY   STATUS      RESTARTS   AGE   LABELS
+archive-manual-txgj9                              0/1     Completed   0          68s   app.kubernetes.io/name=lecture-sign-platform-archive,batch.kubernetes.io/controller-uid=679e7b6b-4666-49f7-bcc9-806ca48674d0,batch.kubernetes.io/job-name=archive-manual,controller-uid=679e7b6b-4666-49f7-bcc9-806ca48674d0,job-name=archive-manual
+lecture-sign-platform-backend-57894c4f6b-wbkxg    1/1     Running     0          11m   app.kubernetes.io/name=lecture-sign-platform-backend,app.kubernetes.io/part-of=lecture-sign-platform,pod-template-hash=57894c4f6b
+lecture-sign-platform-frontend-6fbc944475-bvpm9   1/1     Running     0          11m   app.kubernetes.io/name=lecture-sign-platform-frontend,app.kubernetes.io/part-of=lecture-sign-platform,pod-template-hash=6fbc944475
+lecture-sign-platform-frontend-6fbc944475-skx5x   1/1     Running     0          11m   app.kubernetes.io/name=lecture-sign-platform-frontend,app.kubernetes.io/part-of=lecture-sign-platform,pod-template-hash=6fbc944475
+lecture-sign-platform-mysql-0                     1/1     Running     0          11m   app.kubernetes.io/name=lecture-sign-platform-mysql,app.kubernetes.io/part-of=lecture-sign-platform,apps.kubernetes.io/pod-index=0,controller-revision-hash=lecture-sign-platform-mysql-68c55df595,statefulset.kubernetes.io/pod-name=lecture-sign-platform-mysql-0
+
+===== 接管关系 ownerReferences =====
+archive-manual-txgj9  ←  Job/archive-manual
+lecture-sign-platform-backend-57894c4f6b-wbkxg  ←  ReplicaSet/lecture-sign-platform-backend-57894c4f6b
+lecture-sign-platform-frontend-6fbc944475-bvpm9  ←  ReplicaSet/lecture-sign-platform-frontend-6fbc944475
+lecture-sign-platform-frontend-6fbc944475-skx5x  ←  ReplicaSet/lecture-sign-platform-frontend-6fbc944475
+lecture-sign-platform-mysql-0  ←  StatefulSet/lecture-sign-platform-mysql

@@ -1,0 +1,121 @@
+====================================================================
+PodDisruptionBudget 驱逐语义实测
+====================================================================
+采集时间：2026-12-10 00:30 – 00:33 (CST, UTC+8)
+采集人　：zjx
+环境　　：Docker Desktop 内置 K8s（kind 单节点）v1.36.1
+仓库版本：P3 收口后（MySQL 已改 StatefulSet）
+
+--------------------------------------------------------------------
+零、先纠正一个常见误解
+--------------------------------------------------------------------
+`kubectl drain --dry-run=server` **不会**执行 PDB 判定，它只打印"打算驱逐哪些
+Pod"的计划。本项目首次采集时把它当作"PDB 生效"的证据，是错误的：
+
+    node/desktop-control-plane cordoned (server dry run)
+    evicting pod .../lecture-sign-platform-backend-...-ks4h7 (server dry run)
+    evicting pod .../lecture-sign-platform-backend-...-t7cxn (server dry run)
+    evicting pod .../lecture-sign-platform-backend-...-m5bns (server dry run)
+    evicting pod .../lecture-sign-platform-backend-...-8sxfl (server dry run)
+
+4 个后端 Pod 全被列进计划，而 PDB 是 minAvailable=1（4 副本时允许干扰 3 个），
+第 4 个按规则应当被拒——dry-run 没拒，因为它没有真的改变集群状态，
+PDB 的"当前健康副本数"在整个 dry-run 过程中始终没变。
+
+真正的判定入口是 **Eviction 子资源**（`POST .../pods/<name>/eviction`），
+`kubectl drain` 内部就是逐个调用它。下面用 Eviction API 做对照实验。
+
+--------------------------------------------------------------------
+一、被测对象
+--------------------------------------------------------------------
+项目自身 PDB：
+    lecture-sign-platform-backend-pdb   minAvailable: 1   当前 4 副本
+    → ALLOWED DISRUPTIONS = 4 - 1 = 3
+
+    实测输出：
+    NAME                              MIN AVAILABLE  MAX UNAVAILABLE  ALLOWED DISRUPTIONS  AGE
+    lecture-sign-platform-backend-pdb 1              N/A              3                    19m
+
+对照组（隔离实验，避免真驱逐后端 Pod 影响服务）：
+    在同一命名空间建 Deployment `pdb-demo`（replicas=2，镜像 lsp-web:v1）
+    + PDB `pdb-demo`，只改 PDB 的 minAvailable 这一个变量，其余完全相同。
+
+--------------------------------------------------------------------
+二、场景 1：ALLOWED DISRUPTIONS = 0 → 驱逐被拒
+--------------------------------------------------------------------
+    kubectl -n lecture-sign-platform patch pdb pdb-demo --type=merge \
+      -p '{"spec":{"minAvailable":2}}'
+    # pdb-demo  minAvailable=2  2 副本  → ALLOWED DISRUPTIONS = 0
+
+    curl -X POST -H "Content-Type: application/json" \
+      -d '{"apiVersion":"policy/v1","kind":"Eviction",
+           "metadata":{"name":"<pod>","namespace":"lecture-sign-platform"}}' \
+      http://127.0.0.1:8011/api/v1/namespaces/lecture-sign-platform/pods/<pod>/eviction
+
+实测响应：
+    {
+      "kind": "Status",
+      "apiVersion": "v1",
+      "metadata": {},
+      "status": "Failure",
+      "message": "Cannot evict pod as it would violate the pod's disruption budget.",
+      "reason": "TooManyRequests",
+      ...
+    }
+    HTTP 429
+
+结论：Pod 未被删除；API Server 在 PDB 这一层就把请求挡下了。
+
+--------------------------------------------------------------------
+三、场景 2：ALLOWED DISRUPTIONS = 1 → 驱逐成功
+--------------------------------------------------------------------
+    kubectl -n lecture-sign-platform patch pdb pdb-demo --type=merge \
+      -p '{"spec":{"minAvailable":1}}'
+    # pdb-demo  minAvailable=1  2 副本  → ALLOWED DISRUPTIONS = 1
+
+    对同一个 Pod 再发一次驱逐请求：
+    {
+      "kind": "Status",
+      "apiVersion": "v1",
+      "metadata": {},
+      "status": "Success",
+      "code": 201
+    }
+    HTTP 201
+
+    驱逐后（Deployment 立刻补副本，可用数不下降）：
+    NAME                        READY   STATUS    RESTARTS   AGE
+    pdb-demo-5895dc85fc-b95j4   1/1     Running   0          4s     ← 新补的
+    pdb-demo-5895dc85fc-t5q89   1/1     Running   0          45s
+
+结论：PDB 的判定完全由"当前健康副本数 - minAvailable"驱动，
+      与被驱逐的是哪个 Pod、用哪个工具无关。
+      minAvailable 是"底线"，ALLOWED DISRUPTIONS 是"还能动几个"。
+
+--------------------------------------------------------------------
+四、为什么 MySQL 不加 PDB（答辩必问，答案反直觉）
+--------------------------------------------------------------------
+MySQL 是 StatefulSet **单副本** + RWO 卷，任何时刻只能有一个 Pod 挂载该卷。
+如果给它写 minAvailable: 1：
+  - 唯一的那个 Pod 被驱逐时，驱逐后健康副本数 = 0 < 1 → PDB 拒绝
+  - 但单副本不存在"另一个副本顶上"的可能，新 Pod 必须等旧 Pod 释放卷才能起
+  - 结果不是"保护了数据"，而是 **drain 永远卡住、节点无法维护**，
+    最后只能人工删 PDB 才能继续——这在生产上是事故放大器，不是保护措施
+
+正确的保护手段是另外三样，本项目都已具备：
+  1. StatefulSet 有序启停 + terminationGracePeriodSeconds: 60（让 InnoDB 正常 shutdown）
+  2. PV 的 persistentVolumeReclaimPolicy: Retain（删 PVC 也不回收数据）
+  3. volumeClaimTemplates 的稳定绑定（Pod 重建仍挂回同一个 data-...-0）
+
+PDB 的正确适用对象是**可替代的无状态副本**，所以本项目只给 backend 加 PDB。
+
+--------------------------------------------------------------------
+五、局限（如实记录）
+--------------------------------------------------------------------
+1. 未真跑 `kubectl drain`：本集群单节点，drain 会同时驱逐 CoreDNS、
+   metrics-server、ingress 控制器且无处重调度（节点被 cordon），
+   恢复成本高、演示价值低。PDB 的判定逻辑用 Eviction API 直接验证，
+   与 drain 走的是同一个入口。
+2. PDB 只在**自愿中断**（drain / 节点维护 / 集群升级）时生效。
+   `kubectl delete pod`、节点宕机、OOM kill 属于非自愿中断，PDB 完全不拦——
+   PDB 不是"Pod 不会被删"的保证，这一点必须讲清楚。

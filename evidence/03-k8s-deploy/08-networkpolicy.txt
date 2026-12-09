@@ -1,0 +1,73 @@
+采集时间：2026-12-10 00:21:28    
+
+===== NetworkPolicy 列表 =====
+NAME                          POD-SELECTOR                                            AGE
+allow-backend-from-frontend   app.kubernetes.io/name=lecture-sign-platform-backend    10m
+allow-frontend-from-ingress   app.kubernetes.io/name=lecture-sign-platform-frontend   10m
+allow-mysql-from-backend      app.kubernetes.io/name=lecture-sign-platform-mysql      10m
+default-deny-all              <none>                                                  10m
+
+===== 逐条规则详情 =====
+----- default-deny-all
+Name:         default-deny-all
+Namespace:    lecture-sign-platform
+Created on:   2026-12-10 00:11:02 +0800 +08
+Labels:       <none>
+Annotations:  <none>
+Spec:
+  PodSelector:     <none> (Allowing the specific traffic to all pods in this namespace)
+  Allowing ingress traffic:
+    <none> (Selected pods are isolated for ingress connectivity)
+  Not affecting egress traffic
+  Policy Types: Ingress
+----- allow-frontend-from-ingress
+Name:         allow-frontend-from-ingress
+Namespace:    lecture-sign-platform
+Created on:   2026-12-10 00:11:02 +0800 +08
+Labels:       <none>
+Annotations:  <none>
+Spec:
+  PodSelector:     app.kubernetes.io/name=lecture-sign-platform-frontend
+  Allowing ingress traffic:
+    To Port: 80/TCP
+    From:
+      NamespaceSelector: kubernetes.io/metadata.name=ingress-nginx
+    From:
+      NamespaceSelector: kubernetes.io/metadata.name=kube-system
+  Not affecting egress traffic
+  Policy Types: Ingress
+----- allow-backend-from-frontend
+Name:         allow-backend-from-frontend
+Namespace:    lecture-sign-platform
+Created on:   2026-12-10 00:11:02 +0800 +08
+Labels:       <none>
+Annotations:  <none>
+Spec:
+  PodSelector:     app.kubernetes.io/name=lecture-sign-platform-backend
+  Allowing ingress traffic:
+    To Port: 8080/TCP
+    From:
+      PodSelector: app.kubernetes.io/name=lecture-sign-platform-frontend
+    From:
+      NamespaceSelector: kubernetes.io/metadata.name=ingress-nginx
+  Not affecting egress traffic
+  Policy Types: Ingress
+----- allow-mysql-from-backend
+Name:         allow-mysql-from-backend
+Namespace:    lecture-sign-platform
+Created on:   2026-12-10 00:11:02 +0800 +08
+Labels:       <none>
+Annotations:  <none>
+Spec:
+  PodSelector:     app.kubernetes.io/name=lecture-sign-platform-mysql
+  Allowing ingress traffic:
+    To Port: 3306/TCP
+    From:
+      PodSelector: app.kubernetes.io/name=lecture-sign-platform-backend
+    From:
+      PodSelector: app.kubernetes.io/name=lecture-sign-platform-archive
+  Not affecting egress traffic
+  Policy Types: Ingress
+
+===== CNI 插件（决定策略是否真的被执行） =====
+kindnet-jzbb7                                   1/1     Running   0          12m

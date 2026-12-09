@@ -1,0 +1,60 @@
+===== 发布演练：v1 → v2 =====
+采集时间：2026-12-10 00:26:17    
+
+注：v2 由 v1 直接 tag 而来（同一构建产物），本演练只验证**发布流程**，
+    不代表 v2 有新功能。真实 v2 应由 CI 构建新 jar 生成。
+
+--- 发布前 ReplicaSet
+NAME                                        DESIRED   CURRENT   READY   AGE
+lecture-sign-platform-backend-57894c4f6b    4         4         4       16m
+lecture-sign-platform-frontend-6fbc944475   2         2         2       16m
+
+--- kubectl set image deploy/lecture-sign-platform-backend api=lsp-api:v2
+deployment.apps/lecture-sign-platform-backend image updated
+
+--- kubectl rollout status（等待滚动完成）
+Waiting for deployment "lecture-sign-platform-backend" rollout to finish: 2 out of 4 new replicas have been updated...
+Waiting for deployment "lecture-sign-platform-backend" rollout to finish: 2 out of 4 new replicas have been updated...
+Waiting for deployment "lecture-sign-platform-backend" rollout to finish: 2 out of 4 new replicas have been updated...
+Waiting for deployment "lecture-sign-platform-backend" rollout to finish: 2 out of 4 new replicas have been updated...
+Waiting for deployment "lecture-sign-platform-backend" rollout to finish: 2 out of 4 new replicas have been updated...
+Waiting for deployment "lecture-sign-platform-backend" rollout to finish: 3 out of 4 new replicas have been updated...
+Waiting for deployment "lecture-sign-platform-backend" rollout to finish: 3 out of 4 new replicas have been updated...
+Waiting for deployment "lecture-sign-platform-backend" rollout to finish: 3 out of 4 new replicas have been updated...
+Waiting for deployment "lecture-sign-platform-backend" rollout to finish: 3 out of 4 new replicas have been updated...
+Waiting for deployment "lecture-sign-platform-backend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "lecture-sign-platform-backend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "lecture-sign-platform-backend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "lecture-sign-platform-backend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "lecture-sign-platform-backend" rollout to finish: 3 of 4 updated replicas are available...
+Waiting for deployment "lecture-sign-platform-backend" rollout to finish: 3 of 4 updated replicas are available...
+deployment "lecture-sign-platform-backend" successfully rolled out
+
+--- 发布后 ReplicaSet（应出现新 RS，旧 RS 副本归零但保留）
+NAME                                        DESIRED   CURRENT   READY   AGE
+lecture-sign-platform-backend-54c55cbd59    4         4         4       37s
+lecture-sign-platform-backend-57894c4f6b    0         0         0       17m
+lecture-sign-platform-frontend-6fbc944475   2         2         2       17m
+
+--- 当前 Pod 与镜像
+NAME                                             IMAGE        STATUS    READY
+lecture-sign-platform-backend-54c55cbd59-8sxfl   lsp-api:v2   Running   true
+lecture-sign-platform-backend-54c55cbd59-g9wqb   lsp-api:v2   Running   true
+lecture-sign-platform-backend-54c55cbd59-m5bns   lsp-api:v2   Running   true
+lecture-sign-platform-backend-54c55cbd59-t7cxn   lsp-api:v2   Running   true
+
+--- 滚动策略
+{"rollingUpdate":{"maxSurge":"25%","maxUnavailable":"25%"},"type":"RollingUpdate"}
+
+--- 追加：确认 Pod 已全部切到 v2
+lecture-sign-platform-backend-54c55cbd59-8sxfl  lsp-api:v2  ready=true
+lecture-sign-platform-backend-54c55cbd59-g9wqb  lsp-api:v2  ready=true
+lecture-sign-platform-backend-54c55cbd59-m5bns  lsp-api:v2  ready=true
+lecture-sign-platform-backend-54c55cbd59-t7cxn  lsp-api:v2  ready=true
+
+--- rollout history
+deployment.apps/lecture-sign-platform-backend 
+REVISION  CHANGE-CAUSE
+1         <none>
+2         <none>
+

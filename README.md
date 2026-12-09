@@ -97,7 +97,7 @@ lecture-sign-platform/
 |---|---|---|
 | `docker compose up` | 根目录 `.env` | Compose 会自动读它做变量替换，**Spring Boot 本身不读 `.env`** |
 | IDEA 里直接跑 Spring Boot | `application-local.yml` | 已配 `optional` 导入，放了就生效，该文件在 `.gitignore` 里 |
-| K8s 部署 | ConfigMap + Secret | 真实密码放 Secret，见 `k8s/02-secret.example.yaml` |
+| K8s 部署 | ConfigMap + Secret | 真实密码放 Secret，见 `k8s/templates/02-secret.example.yaml` |
 
 本地开发只需两步：复制 `.env`（给 compose 用）、复制 `application-local.yml`（给 IDEA 用）并填真实密码。
 

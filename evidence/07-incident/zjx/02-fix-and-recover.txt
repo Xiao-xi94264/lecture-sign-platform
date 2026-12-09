@@ -1,0 +1,20 @@
+
+===== 最小修复：把 selector 改回清单值 =====
+修复时间：2026-12-10 00:30:13    
+
+--- 7. 重新 apply 13-services.yaml（恢复 selector）
+service/lecture-sign-platform-mysql configured
+service/lecture-sign-platform-backend configured
+service/lecture-sign-platform-frontend unchanged
+
+--- 8. Endpoints 自动重新填充（无需重启任何 Pod）
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+NAME                             ENDPOINTS                                                        AGE
+lecture-sign-platform-backend    10.244.0.24:8080,10.244.0.25:8080,10.244.0.26:8080 + 1 more...   20m
+lecture-sign-platform-frontend   10.244.0.10:80,10.244.0.11:80                                    20m
+lecture-sign-platform-mysql      10.244.0.5:3306                                                  20m
+
+--- 9. 业务恢复验证
+GET /            → HTTP 200
+GET /api/health  → HTTP 200
+GET /api/health  → {"code":0,"msg":"成功","data":{"service":"lecture-sign-platform-backend","time":"2026-12-10 00:30:19","database":"UP"}}

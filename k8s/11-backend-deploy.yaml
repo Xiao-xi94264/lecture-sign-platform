@@ -11,7 +11,12 @@ metadata:
     app.kubernetes.io/name: lecture-sign-platform-backend
     app.kubernetes.io/part-of: lecture-sign-platform
 spec:
-  replicas: 1
+  # 【刻意不写 replicas】副本数由 HPA（21-backend-hpa.yaml，min 2 / max 4）独占。
+  # 写死 replicas 会与 HPA 抢同一个 spec.replicas 字段：
+  #   kubectl apply 把副本改回 1 → HPA 发现低于 minReplicas 再拉回 2，
+  #   表现是 get deploy 长期停在 "1/2"，还有一个 Pod 在反复终止。
+  # 这不是 HPA 坏了，是两个控制器在写同一个字段。
+  # 若是首次创建，不写 replicas 默认 1，HPA 会在下一次同步（≤30s）拉到 minReplicas=2。
   selector:
     matchLabels:
       app.kubernetes.io/name: lecture-sign-platform-backend

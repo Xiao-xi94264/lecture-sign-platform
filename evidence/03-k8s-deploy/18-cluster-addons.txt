@@ -1,0 +1,99 @@
+====================================================================
+集群附加组件与镜像导入（Docker Desktop 内置 K8s 的环境适配）
+====================================================================
+采集时间：2026-12-10 00:35:38    
+采集人　：zjx
+
+这一份记录的是**环境适配**，不是项目业务资源。
+放在 k8s/addons/ 与本文档，与 k8s/ 根目录的业务清单一并说明。
+
+--------------------------------------------------------------------
+一、集群形态
+--------------------------------------------------------------------
+Field               Value
+ID:                 f4e5966c
+State:              running
+Mode:               kind
+Node Count:         1
+Version:            1.36.1
+Started At:         2026-12-10 00:08:10.417 +0800 +08
+Progress Message:   Kubernetes is up and running
+Error:              None
+
+说明：Docker Desktop 4.100 的 K8s 是 mode=kind，单节点控制面跑在
+容器 desktop-control-plane 里（containerd 2.3.1），与宿主 Docker
+的镜像存储**不共享**——这是本环境最容易卡住的一步。
+
+--------------------------------------------------------------------
+二、镜像必须手工导入节点（关键步骤）
+--------------------------------------------------------------------
+现象：直接 apply 后 Pod 卡在 ImagePullBackOff，事件显示
+  Failed to pull image "lsp-api:v1": ... 500 Internal Server Error
+原因：镜像只在宿主 Docker 的存储里，kind 节点的 containerd 看不到。
+
+解决办法（逐条实际执行过）：
+  docker save lsp-api:v1 | docker exec -i --user root desktop-control-plane ctr -n k8s.io images import -
+  docker save lsp-web:v1 | docker exec -i --user root desktop-control-plane ctr -n k8s.io images import -
+
+导入结果（节点内镜像列表）：
+docker.io/library/lsp-api:v1
+docker.io/library/lsp-api:v2
+docker.io/library/lsp-api@sha256:134ea46f0a53535fe45dcedf00ddb911dcb81a9bb28386bc1ca2233f523dab23
+docker.io/library/lsp-web:v1
+docker.io/library/lsp-web@sha256:1845f89061dac74f357870b34307fd6f6bd5d4173dc21ccdb3ad421395ff67de
+k8s.m.daocloud.io/ingress-nginx/controller:v1.11.3
+k8s.m.daocloud.io/metrics-server/metrics-server:v0.7.2
+
+配合清单里的 imagePullPolicy: IfNotPresent —— 导入后不再尝试远端拉取。
+
+--------------------------------------------------------------------
+三、hostPath 目录属主（MySQL 起不来的经典原因）
+--------------------------------------------------------------------
+MySQL 官方镜像以 uid/gid 999 运行；kubelet 以 root 创建 hostPath 目录（0755），
+mysql 进程无法写 /var/lib/mysql，报 Permission denied 后 CrashLoopBackOff。
+fsGroup 对 hostPath 不生效（kubelet 不做属主变更），必须在节点侧改：
+
+  docker exec --user root desktop-control-plane \
+    sh -c "mkdir -p /data/lecture-sign-platform/mysql && chown -R 999:999 /data/lecture-sign-platform/mysql"
+
+实测结果：
+/data/lecture-sign-platform/mysql  uid=999 gid=999 mode=755
+
+--------------------------------------------------------------------
+四、metrics-server（HPA 的前提，集群不自带）
+--------------------------------------------------------------------
+NAME                              READY   STATUS    RESTARTS   AGE
+metrics-server-7b5d6748bd-cmhms   1/1     Running   0          23m
+
+NAME                     SERVICE                      AVAILABLE   AGE
+v1beta1.metrics.k8s.io   kube-system/metrics-server   True        23m
+
+关键参数 --kubelet-insecure-tls：kind 的 kubelet 用自签证书，
+不跳过校验时 metrics API 一直 500 / x509 错误，HPA 永远 <unknown>。
+
+--------------------------------------------------------------------
+五、ingress-nginx 控制器（Ingress 的前提，集群不自带）
+--------------------------------------------------------------------
+NAME                                        READY   STATUS    RESTARTS      AGE   IP            NODE                    NOMINATED NODE   READINESS GATES
+ingress-nginx-controller-78fc7dbf57-2vvfz   1/1     Running   3 (22m ago)   22m   10.244.0.15   desktop-control-plane   <none>           <none>
+
+NAME    CONTROLLER             PARAMETERS   AGE
+nginx   k8s.io/ingress-nginx   <none>       22m
+
+本项目对官方清单做的裁剪（见 k8s/addons/ingress-nginx.yaml 顶部）：
+  1. 去掉 validating-webhook 及其证书 Job —— 本项目的 Ingress 只有一个
+     host 两条 path，用不上 admission 校验，留着只是两个会失败的 Job。
+  2. 去掉 CRD 依赖 —— 不用 VirtualServer/Policy 等自定义资源。
+  3. Service 用 NodePort(30080/30443) 而不是 LoadBalancer：
+     kind 没有云厂商的 LB 实现，LoadBalancer 会永远 Pending(EXTERNAL-IP)。
+
+--------------------------------------------------------------------
+六、踩过的坑（真发生过）
+--------------------------------------------------------------------
+① --disable-custom-resources 在 v1.11.3 已移除，写了直接
+   unknown flag 退出 → CrashLoopBackOff。
+② ClusterRole 只给了 pods 的 list/watch，漏了 get，控制器启动时报
+   F1210 Unexpected error obtaining ingress-nginx pod:
+   cannot get resource "pods" in the namespace "ingress-nginx"。
+③ registry.k8s.io 国内不可直连：metrics-server 与 ingress 控制器镜像
+   改用 k8s.m.daocloud.io 镜像站拉取后再 ctr import。

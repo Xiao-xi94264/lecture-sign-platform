@@ -1,0 +1,32 @@
+采集时间：2026-12-10 00:21:24    
+
+===== PersistentVolume（静态 PV，Retain） =====
+NAME                             CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS   CLAIM                                                      STORAGECLASS                   VOLUMEATTRIBUTESCLASS   REASON   AGE
+lecture-sign-platform-mysql-pv   5Gi        RWO            Retain           Bound    lecture-sign-platform/data-lecture-sign-platform-mysql-0   lecture-sign-platform-manual   <unset>                          12m
+
+===== PersistentVolumeClaim（由 volumeClaimTemplates 生成） =====
+NAME                                 STATUS   VOLUME                           CAPACITY   ACCESS MODES   STORAGECLASS                   VOLUMEATTRIBUTESCLASS   AGE
+data-lecture-sign-platform-mysql-0   Bound    lecture-sign-platform-mysql-pv   5Gi        RWO            lecture-sign-platform-manual   <unset>                 11m
+
+===== PV ↔ PVC 绑定关系 =====
+lecture-sign-platform-mysql-pv  →  claim: lecture-sign-platform/data-lecture-sign-platform-mysql-0  status=Bound
+
+===== PVC 详情（卷名、容量、storageClass） =====
+Name:          data-lecture-sign-platform-mysql-0
+Namespace:     lecture-sign-platform
+StorageClass:  lecture-sign-platform-manual
+Status:        Bound
+Volume:        lecture-sign-platform-mysql-pv
+Labels:        app.kubernetes.io/name=lecture-sign-platform-mysql
+               app.kubernetes.io/part-of=lecture-sign-platform
+Annotations:   pv.kubernetes.io/bind-completed: yes
+               pv.kubernetes.io/bound-by-controller: yes
+Finalizers:    [kubernetes.io/pvc-protection]
+Capacity:      5Gi
+Access Modes:  RWO
+VolumeMode:    Filesystem
+Used By:       lecture-sign-platform-mysql-0
+Events:        <none>
+
+===== Node 上 hostPath 目录的实际属主 =====
+stat: cannot statx 'D:/App-Dowload/WorkBuddy/versions/5.12.3/resources/vendor/PortableGit/data/lecture-sign-platform/mysql': No such file or directory

@@ -1,0 +1,34 @@
+采集时间：2026-12-10 00:21:23    
+
+===== Service =====
+NAME                             TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE   SELECTOR
+lecture-sign-platform-backend    ClusterIP   10.96.160.29    <none>        8080/TCP   11m   app.kubernetes.io/name=lecture-sign-platform-backend
+lecture-sign-platform-frontend   ClusterIP   10.96.28.51     <none>        80/TCP     11m   app.kubernetes.io/name=lecture-sign-platform-frontend
+lecture-sign-platform-mysql      ClusterIP   10.96.181.238   <none>        3306/TCP   11m   app.kubernetes.io/name=lecture-sign-platform-mysql
+
+===== Endpoints（A4 硬验收点：必须非空） =====
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+NAME                             ENDPOINTS                       AGE
+lecture-sign-platform-backend    10.244.0.9:8080                 11m
+lecture-sign-platform-frontend   10.244.0.10:80,10.244.0.11:80   11m
+lecture-sign-platform-mysql      10.244.0.5:3306                 11m
+
+===== EndpointSlice（v1.33+ 的正式形态） =====
+NAME                                   ADDRESSTYPE   PORTS   ENDPOINTS                 AGE
+lecture-sign-platform-backend-pg84t    IPv4          8080    10.244.0.9                11m
+lecture-sign-platform-frontend-tw258   IPv4          80      10.244.0.10,10.244.0.11   11m
+lecture-sign-platform-mysql-t5hx8      IPv4          3306    10.244.0.5                11m
+
+===== Service 详情：mysql =====
+Selector:                 app.kubernetes.io/name=lecture-sign-platform-mysql
+Type:                     ClusterIP
+IP Family Policy:         SingleStack
+IP Families:              IPv4
+IP:                       10.96.181.238
+IPs:                      10.96.181.238
+Port:                     mysql  3306/TCP
+TargetPort:               mysql/TCP
+Endpoints:                10.244.0.5:3306
+Session Affinity:         None
+Internal Traffic Policy:  Cluster
+Events:                   <none>

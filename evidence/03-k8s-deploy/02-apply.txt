@@ -1,0 +1,32 @@
+采集时间：2026-12-10 00:21:18    
+说明：按序号显式 apply（幂等），不含 templates/ 与 addons/
+
+--- kubectl apply -f k8s/00-namespace.yaml
+namespace/lecture-sign-platform unchanged
+--- kubectl apply -f k8s/01-configmap.yaml
+configmap/lecture-sign-platform-config unchanged
+--- kubectl apply -f k8s/03-mysql-pv.yaml
+persistentvolume/lecture-sign-platform-mysql-pv unchanged
+--- kubectl apply -f k8s/10-mysql-statefulset.yaml
+statefulset.apps/lecture-sign-platform-mysql configured
+--- kubectl apply -f k8s/11-backend-deploy.yaml
+deployment.apps/lecture-sign-platform-backend configured
+--- kubectl apply -f k8s/12-frontend-deploy.yaml
+deployment.apps/lecture-sign-platform-frontend unchanged
+--- kubectl apply -f k8s/13-services.yaml
+service/lecture-sign-platform-mysql unchanged
+service/lecture-sign-platform-backend unchanged
+service/lecture-sign-platform-frontend unchanged
+--- kubectl apply -f k8s/20-ingress.yaml
+ingress.networking.k8s.io/lecture-sign-platform-ingress unchanged
+--- kubectl apply -f k8s/21-backend-hpa.yaml
+horizontalpodautoscaler.autoscaling/lecture-sign-platform-backend-hpa unchanged
+--- kubectl apply -f k8s/22-networkpolicy.yaml
+networkpolicy.networking.k8s.io/default-deny-all unchanged
+networkpolicy.networking.k8s.io/allow-frontend-from-ingress unchanged
+networkpolicy.networking.k8s.io/allow-backend-from-frontend unchanged
+networkpolicy.networking.k8s.io/allow-mysql-from-backend unchanged
+--- kubectl apply -f k8s/23-cronjob.yaml
+cronjob.batch/lecture-sign-platform-archive unchanged
+--- kubectl apply -f k8s/24-backend-pdb.yaml
+poddisruptionbudget.policy/lecture-sign-platform-backend-pdb configured

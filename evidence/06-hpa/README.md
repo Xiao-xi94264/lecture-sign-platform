@@ -1,38 +1,88 @@
-# evidence/06-hpa（owner: lqk）
+# evidence/06-hpa（owner: lqk，实测采集：zjx 2026-12-10）
 
-> HPA 自动扩缩证据。每条记录：**采集时间、命令输出、观察结论**。当前本机未安装 minikube / metrics-server（见 `../00-环境前置状态-lqk.md`），H-1~H-7 为清单占位，真实压测与副本对比待环境就位后采集。
+> HPA 自动扩缩证据。本轮已**在真实集群跑通**，不再有占位项。
+> 环境：Docker Desktop 内置 K8s（kind 单节点，v1.36.1）
+> 集群级前置：metrics-server（见 `../03-k8s-deploy/18-cluster-addons.txt`）
+
+## 实测结果一览
+
+| 编号 | 采集项 | 位置 | 实测结论 |
+|---|---|---|---|
+| H-1 | HPA 基线 | `01-hpa-lifecycle.txt`「一、扩容段」 | 基线 `cpu 1%/60%`，副本 2（= minReplicas） |
+| H-2 | HPA 详情 | 同上「四、HPA 事件链」 | 目标 CPU 60%，缩放窗口与速率策略可见 |
+| H-3 | 资源指标 | 同上「二、扩容后实测」 | `kubectl top pods` 四个 Pod 均有 CPU/内存读数 |
+| H-4 | 压测前副本 | 同上 | 2 副本，单 Pod CPU 5~7m |
+| H-5 | 压测 | 同上（BCrypt 登录请求，8 并发循环） | CPU 越过阈值：126% → 280% → 318%（分母 60%） |
+| H-6 | 扩容后副本 | 同上 | **2 → 3 → 4**，4 副本时 CPU 213%/60% |
+| H-7 | 撤压回落 | 同上「三、缩容段」 | **4 → 3 → 2**，受 300s 稳定窗口约束 |
+| 附加 | 封顶验证 | 同上 | `ScalingLimited: TooManyReplicas`，被 maxReplicas=4 挡住 |
+
+## 关键数字（复现时对照用）
+
+| 参数 | 值 |
+|---|---|
+| `minReplicas` / `maxReplicas` | 2 / 4 |
+| 目标 CPU 利用率 | 60% |
+| backend `requests.cpu` | 250m |
+| 单 Pod 触发阈值 | 250m × 60% = **150m** |
+| 期望副本算法 | `ceil(当前副本 × 实测% / 60%)`，再被 maxReplicas 截断 |
+| 缩容稳定窗口 | 默认 300 秒（`behavior.scaleDown.stabilizationWindowSeconds`） |
+| 实测扩容耗时 | 约 2 分钟（2→4，含速率限制造成的逐级扩） |
+| 实测缩容耗时 | 约 5 分钟（4→2，稳定窗口 + 两次间隔） |
+
+## 为什么用登录请求当负载
+
+`/api/auth/login` 每次都做一次 **BCrypt 哈希**（cost=10），单次约百毫秒纯 CPU 运算，
+是最"干净"的 CPU 源：
+
+- 不依赖数据库里的数据量——本集群只有 seed 的 10 条讲座，
+  聚合类接口打不出负载；
+- 不受网络带宽影响——请求体只有几十字节；
+- 有真实业务含义，不是伪造的忙等循环。
+
+代价是压测期间往 `login_log` 写入大量记录。本集群的触发器
+`trg_login_log_no_update` / `trg_login_log_no_delete` 只拦 UPDATE/DELETE，
+不影响 INSERT，所以不影响收敛。
 
 ## 前置条件（缺一会导致指标 `<unknown>`）
 
-1. `minikube addons enable metrics-server`，等待 1~2 分钟后 `kubectl top pods` 能出指标。
-2. 后端 Deployment 容器声明 `resources.requests.cpu`（由 lhg 的 `11-backend-deploy.yaml` 填写）；HPA 的 CPU 利用率 = 实际用量 / requests 配额，没有 requests 分母为空。
+1. **metrics-server 必须就绪**，kind 环境要加 `--kubelet-insecure-tls`；
+   否则 `kubectl get hpa` 的 TARGETS 恒为 `<unknown>`，事件报
+   `unable to fetch metrics from resource metrics API`。
+2. **被 HPA 管辖的每个 Pod 都必须声明 `requests.cpu`**——利用率的分母就是它。
+   本次踩过一次：临时测试 Pod 带了 backend 标签却没写 requests，
+   整个 HPA 立刻报 `missing request for cpu in container ...`，TARGETS 变 `<unknown>`。
+3. **Deployment 清单里不要写死 `replicas`**，否则与 HPA 抢同一个字段，
+   表现为 `get deploy` 长期停在 `1/2`。已从 `k8s/11-backend-deploy.yaml` 移除。
 
-## 待采集清单
+## 压测命令（本次实际用的）
 
-| 编号 | 采集项 | 命令 | 期望观察 | 截图 / 文件 |
-|---|---|---|---|---|
-| H-1 | HPA 基线 | `kubectl -n lecture-sign-platform get hpa lecture-sign-platform-backend-hpa` | 副本 2~4，CPU 指标非 `<unknown>` | `01-hpa-baseline.png`（待补） |
-| H-2 | HPA 详情 | `kubectl -n lecture-sign-platform describe hpa lecture-sign-platform-backend-hpa` | 目标 CPU 60%，扩缩策略与稳定窗口可见 | `02-hpa-describe.png`（待补） |
-| H-3 | 资源指标 | `kubectl -n lecture-sign-platform top pods` | 各 Pod CPU / 内存可读出 | `03-top-pods.png`（待补） |
-| H-4 | 压测前副本 | 压测前 `get deploy` / `get hpa` | 记录初始副本数 | `04-replicas-before.png`（待补） |
-| H-5 | 压测 | 压测脚本对后端接口持续施压 | CPU 利用率越过 60% 阈值 | `05-load-output.txt`（待补） |
-| H-6 | 扩容后副本 | 压测后再次 `get hpa` / `get pods` | 副本由 2 向 4 扩容，Pod 数增加 | `06-replicas-after.png`（待补） |
-| H-7 | 撤压回落 | 停止压测，观察稳定窗口后副本回落 | 缩容按 5 分钟稳定窗口逐步回落 | `07-replicas-scale-down.png`（待补） |
-
-## 压测脚本
-
-同目录 `load-test.sh` 已落盘（bash 语法已校验），默认对后端健康接口施压：并发 50、总请求 2000，优先 `hey`，缺失则回退 `ab`，输出写入 `05-load-output.txt`（对应 H-5）。
+仓库里的 `load-test.sh` 对 `/api/health` 施压（并发 50 / 总请求 2000），
+能验证"链路扛不扛得住"，但**打不出 CPU 负载**——`/api/health` 只做一次连接检查，
+耗时亚毫秒级。HPA 实测改用登录请求：
 
 ```bash
-# 默认参数：URL / 并发 / 总请求均可覆盖
-./load-test.sh                                  # 默认 /api/health，-c 50 -n 2000
-./load-test.sh http://lecture-sign-platform.course.local/api/health 50 2000
+kubectl -n ingress-nginx run hpa-load --image=lsp-web:v1 --restart=Never --command -- \
+  sh -c 'for i in 1 2 3 4 5 6 7 8; do
+           ( while true; do
+               wget -q -O /dev/null --header="Content-Type: application/json" \
+                 --post-data="{\"username\":\"admin\",\"password\":\"LSP@2026\"}" \
+                 http://lecture-sign-platform-backend.lecture-sign-platform:8080/api/auth/login
+             done ) &
+         done; wait'
 ```
 
-> 前置：VM 内需先装压测工具（`sudo apt-get install -y apache2-utils` 提供 ab，或安装 hey）；后端 Deployment 已部署、Ingress/hosts 解析就绪。压测前记录初始副本（H-4），压测后对比（H-6），撤压观察回落（H-7）。
+放在 `ingress-nginx` 命名空间的三个理由：
+1. 该命名空间在 `allow-backend-from-frontend` 的白名单里，能访问后端；
+2. 带 frontend 标签会被前端 Service 的 selector 选进 Endpoints，
+   Ingress 会把流量发给这个不提供 80 服务的 Pod，反而制造故障；
+3. 不污染业务命名空间的资源清单。
+
+停止负载：`kubectl -n ingress-nginx delete pod hpa-load`
 
 ## 判据
 
-- 扩容触发：CPU 利用率持续高于 60%；扩容策略 1 分钟窗口按当前副本 50% 往上加。
-- 缩容谨慎：连续 5 分钟低于阈值才缩，避免抖动反复扩缩。
-- 若 HPA 一直 `<unknown>`：先查 metrics-server 是否就绪、后端容器是否声明 `requests.cpu`。
+- 扩容触发：CPU 利用率持续高于 60%；受默认扩容速率约束（每 60s 最多翻倍或 +4 个），
+  所以表现为 2→3→4 逐级扩，**不是一步到位**。
+- 缩容谨慎：连续 5 分钟低于阈值才缩，避免指标抖动导致副本横跳。
+- TARGETS 恒为 `<unknown>` 时：先查 metrics-server，再查容器有没有 `requests.cpu`。

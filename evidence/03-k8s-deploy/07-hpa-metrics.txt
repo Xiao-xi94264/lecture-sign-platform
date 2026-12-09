@@ -1,0 +1,59 @@
+采集时间：2026-12-10 00:21:27    
+
+===== HPA =====
+NAME                                REFERENCE                                  TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+lecture-sign-platform-backend-hpa   Deployment/lecture-sign-platform-backend   cpu: 2%/60%   2         4         2          10m
+
+===== HPA 详情（含事件） =====
+Name:                                                  lecture-sign-platform-backend-hpa
+Namespace:                                             lecture-sign-platform
+Labels:                                                app.kubernetes.io/name=lecture-sign-platform
+                                                       app.kubernetes.io/part-of=lecture-sign-platform
+Annotations:                                           <none>
+CreationTimestamp:                                     Thu, 10 Dec 2026 00:11:02 +0800
+Reference:                                             Deployment/lecture-sign-platform-backend
+Metrics:                                               ( current / target )
+  resource cpu on pods  (as a percentage of request):  2% (7m) / 60%
+Min replicas:                                          2
+Max replicas:                                          4
+Behavior:
+  Scale Up:
+    Stabilization Window: 60 seconds
+    Select Policy: Max
+    Policies:
+      - Type: Percent  Value: 50  Period: 60 seconds
+  Scale Down:
+    Stabilization Window: 300 seconds
+    Select Policy: Max
+    Policies:
+      - Type: Percent  Value: 10  Period: 60 seconds
+Deployment pods:       2 current / 2 desired
+Conditions:
+  Type            Status  Reason            Message
+  ----            ------  ------            -------
+  AbleToScale     True    ReadyForNewScale  recommended size matches current size
+  ScalingActive   True    ValidMetricFound  the HPA was able to successfully calculate a replica count from cpu resource utilization (percentage of request)
+  ScalingLimited  True    TooFewReplicas    the desired replica count is less than the minimum replica count
+Events:
+  Type     Reason                        Age                    From                       Message
+  ----     ------                        ----                   ----                       -------
+  Normal   SuccessfulRescale             10m                    horizontal-pod-autoscaler  New size: 2; reason: Current number of replicas below Spec.MinReplicas
+  Warning  FailedGetResourceMetric       9m10s (x4 over 9m55s)  horizontal-pod-autoscaler  failed to get cpu utilization: unable to get metrics for resource cpu: unable to fetch metrics from resource metrics API: the server could not find the requested resource (get pods.metrics.k8s.io)
+  Warning  FailedComputeMetricsReplicas  9m10s (x4 over 9m55s)  horizontal-pod-autoscaler  invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: unable to get metrics for resource cpu: unable to fetch metrics from resource metrics API: the server could not find the requested resource (get pods.metrics.k8s.io)
+  Warning  FailedGetResourceMetric       8m40s (x2 over 8m55s)  horizontal-pod-autoscaler  failed to get cpu utilization: unable to get metrics for resource cpu: unable to fetch metrics from resource metrics API: the server is currently unable to handle the request (get pods.metrics.k8s.io)
+  Warning  FailedComputeMetricsReplicas  8m40s (x2 over 8m55s)  horizontal-pod-autoscaler  invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: unable to get metrics for resource cpu: unable to fetch metrics from resource metrics API: the server is currently unable to handle the request (get pods.metrics.k8s.io)
+  Warning  FailedGetResourceMetric       4m24s (x3 over 4m54s)  horizontal-pod-autoscaler  failed to get cpu utilization: missing request for cpu in container np-allow-test of Pod np-allow-test
+  Warning  FailedComputeMetricsReplicas  4m24s (x3 over 4m54s)  horizontal-pod-autoscaler  invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: missing request for cpu in container np-allow-test of Pod np-allow-test
+
+===== 当前 Pod 资源实测（metrics-server 提供） =====
+NAME                                              CPU(cores)   MEMORY(bytes)   
+lecture-sign-platform-backend-57894c4f6b-wbkxg    4m           177Mi           
+lecture-sign-platform-frontend-6fbc944475-bvpm9   1m           12Mi            
+lecture-sign-platform-frontend-6fbc944475-skx5x   1m           12Mi            
+lecture-sign-platform-mysql-0                     25m          406Mi           
+
+===== metrics-server =====
+NAME                              READY   STATUS    RESTARTS   AGE
+metrics-server-7b5d6748bd-cmhms   1/1     Running   0          9m5s
+NAME                     SERVICE                      AVAILABLE   AGE
+v1beta1.metrics.k8s.io   kube-system/metrics-server   True        9m6s

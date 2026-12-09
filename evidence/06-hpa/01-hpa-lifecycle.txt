@@ -1,0 +1,99 @@
+====================================================================
+HPA 完整生命周期实测：2 → 3 → 4 → 3 → 2
+====================================================================
+采集时间：2026-12-10 00:22 – 00:36 (CST, UTC+8)
+采集人　：zjx
+环境　　：Docker Desktop 内置 K8s（kind 单节点）v1.36.1
+
+配置：minReplicas=2 / maxReplicas=4 / target CPU 60% / backend requests.cpu=250m
+      → 单 Pod 触发阈值 = 250m × 60% = 150m
+
+负载：BCrypt 登录请求（每次哈希约百毫秒真实算力），
+      8 个并发循环，负载 Pod 放在 ingress-nginx 命名空间，
+      避免污染前端 Service 的 Endpoints。
+
+--------------------------------------------------------------------
+一、扩容段（压测开始后）
+--------------------------------------------------------------------
+
+[00:22:25 基线]
+  backend Pod CPU: 5m / 7m      → 远低于 150m 阈值
+  HPA TARGETS: cpu 1%/60%  REPLICAS=2
+
+[00:22:56]
+  backend Pod CPU: 1000m / 404m  （单 Pod 已打满 limits.cpu=1）
+  HPA TARGETS: cpu 126%/60%  REPLICAS=2   ← 已超阈值，等待同步
+
+[00:23:11]
+  HPA TARGETS: cpu 280%/60%
+
+[00:23:43]
+  HPA TARGETS: cpu 294%/60%  REPLICAS=2
+
+[00:24:10]  HPA REPLICAS=4，Pod 数 3（新 Pod 正在起）
+[00:24:36]  HPA REPLICAS=4，Pod 数 4
+
+--------------------------------------------------------------------
+二、扩容后实测（4 副本时）
+--------------------------------------------------------------------
+NAME                                              CPU(cores)   MEMORY(bytes)
+lecture-sign-platform-backend-...-8vstz          618m         193Mi
+lecture-sign-platform-backend-...-cns65          446m         200Mi
+lecture-sign-platform-backend-...-mpjvg          841m         175Mi
+lecture-sign-platform-backend-...-wbkxg          535m         202Mi
+HPA: cpu 213%/60%   REPLICAS=4
+
+ScalalingLimited 状态说明：
+  ScalingLimited  True  TooManyReplicas
+  the desired replica count is more than the maximum replica count
+  → 按 213%/60% 计算期望副本应为 ceil(4 × 3.55) ≈ 14，被 maxReplicas=4 封顶
+
+--------------------------------------------------------------------
+三、缩容段（负载停止后）
+--------------------------------------------------------------------
+负载 Pod 于 00:25:30 左右删除，CPU 立刻回落到 1%~2%。
+但副本数**没有立刻下降**——HPA 默认缩容稳定窗口 scaleDown.stabilizationWindowSeconds=300s，
+目的是避免指标抖动导致副本反复横跳。
+
+[00:30:50]  REPLICAS=4   （仍在稳定窗口内）
+[00:34:20]  REPLICAS=3
+[00:35:20]  REPLICAS=2   ← 回到 minReplicas
+
+--------------------------------------------------------------------
+四、HPA 事件链（kubectl describe hpa）
+--------------------------------------------------------------------
+  AbleToScale     True    ScaleDownStabilized  recent recommendations were higher than current one, applying the highest recent recommendation
+  ScalingActive   True    ValidMetricFound     the HPA was able to successfully calculate a replica count from cpu resource utilization (percentage of request)
+  ScalingLimited  False   DesiredWithinRange   the desired count is within the acceptable range
+  Normal   SuccessfulRescale             11m (x2 over 22m)  horizontal-pod-autoscaler  New size: 2; reason: Current number of replicas below Spec.MinReplicas
+  Normal   SuccessfulRescale             9m57s              horizontal-pod-autoscaler  New size: 3; reason: cpu resource utilization (percentage of request) above target
+  Normal   SuccessfulRescale             8m57s              horizontal-pod-autoscaler  New size: 4; reason: cpu resource utilization (percentage of request) above target
+  Normal   SuccessfulRescale             101s               horizontal-pod-autoscaler  New size: 3; reason: All metrics below target
+  Normal   SuccessfulRescale             41s                horizontal-pod-autoscaler  New size: 2; reason: All metrics below target
+
+--------------------------------------------------------------------
+五、结论
+--------------------------------------------------------------------
+1. 扩容：CPU 越过 60% 阈值后，副本 2 → 3 → 4，且被 maxReplicas=4 正确封顶。
+   不是一步跳到 4，是受默认扩容速率策略（每 60s 最多翻倍或 +4 个中较大者）约束，
+   表现为逐级扩——这是正常行为，不是故障。
+2. 缩容：指标回到阈值以下后，副本 4 → 3 → 2，受 300s 稳定窗口约束延迟发生。
+   扩容快、缩容慢是 HPA 的默认取向：宁可多留一会儿副本，也不要频繁抖动。
+3. 全过程中服务未中断：任一时点至少有 minReplicas=2 个 Ready 副本在提供服务。
+4. 指标来源是 metrics-server（kube-system），
+   "kubectl top pods" 与 HPA 用的是同一个 metrics.k8s.io API。
+
+--------------------------------------------------------------------
+六、踩过的坑（真切发生过，写下来避免重犯）
+--------------------------------------------------------------------
+① 没装 metrics-server 时：HPA TARGETS 显示 <unknown>/60%，
+   事件报 failed to get cpu utilization: unable to fetch metrics from
+   resource metrics API。HPA 对象存在但永远不扩缩。
+② 测试用的临时 Pod（带 backend 标签但没有 requests.cpu）一度让 HPA 报
+   missing request for cpu in container np-allow-test of Pod np-allow-test，
+   TARGETS 变 <unknown>。删掉该 Pod 后自动恢复。
+   → 教训：HPA 的利用率分母是 requests.cpu，任何被它管辖的 Pod
+     都必须声明 requests.cpu，否则整个 HPA 失效。
+③ Deployment 清单里写死 replicas 会与 HPA 抢 spec.replicas：
+   kubectl apply 改成 1 → HPA 拉回 2，get deploy 长期停在 1/2。
+   已从 11-backend-deploy.yaml 移除 replicas 字段。

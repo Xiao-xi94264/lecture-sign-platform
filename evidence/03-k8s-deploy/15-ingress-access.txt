@@ -1,0 +1,71 @@
+====================================================================
+Ingress 路由实测（host: lecture-sign-platform.course.local）
+====================================================================
+采集时间：2026-12-10 00:34:31    
+采集人　：zjx
+环境　　：Docker Desktop 内置 K8s（kind 单节点）v1.36.1
+
+为什么用"端口转发 + Host 头"而不是改 hosts 文件：
+  1. 改 C://Windows//System32//drivers//etc//hosts 需要管理员权限，且污染宿主环境；
+  2. Ingress 的路由判定依据就是 HTTP 请求里的 Host 头，
+     curl -H "Host: ..." 与浏览器改完 hosts 后的请求**在控制器看来完全相同**；
+  3. 换到真实环境时，只需把 hosts 指向 Ingress 的对外地址，路由规则一个字都不用改。
+
+端口转发命令（本次会话保持在后端运行）：
+  kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8090:80
+
+--------------------------------------------------------------------
+一、Ingress 对象与地址
+--------------------------------------------------------------------
+NAME                            CLASS   HOSTS                                ADDRESS         PORTS   AGE
+lecture-sign-platform-ingress   nginx   lecture-sign-platform.course.local   10.96.194.229   80      23m
+
+NAME    CONTROLLER             PARAMETERS   AGE
+nginx   k8s.io/ingress-nginx   <none>       21m
+
+ADDRESS 非空 = 控制器已接管并把地址回写到 Ingress 的 status，
+若没装控制器，这一列会永远是空的。
+
+--------------------------------------------------------------------
+二、路由一：/ → 前端 Service:80（Nginx 静态资源）
+--------------------------------------------------------------------
+$ curl -s -o /dev/null -w "%{http_code}" -H "Host: lecture-sign-platform.course.local" http://127.0.0.1:8090/
+HTTP 200, 1116 bytes
+
+--------------------------------------------------------------------
+三、路由二：/api → 后端 Service:8080（context-path 已是 /api，不能再 rewrite）
+--------------------------------------------------------------------
+$ curl -s -H "Host: ..." http://127.0.0.1:8090/api/health
+{"code":0,"msg":"成功","data":{"service":"lecture-sign-platform-backend","time":"2026-12-10 00:34:32","database":"UP"}}
+
+--------------------------------------------------------------------
+四、带鉴权的业务链路（登录 → 分类 → 讲座列表）
+--------------------------------------------------------------------
+POST /api/auth/login → token 长度 220 字节（不打印明文）
+
+$ curl -H "Authorization: Bearer <token>" .../api/categories
+{"code":0,"msg":"成功","data":[{"id":"2101","code":"ACADEMIC","name":"学术讲座","sortNo":1,"lectureCount":"2"},{"id":"2102","code":"CAREER","name":"就业创业","sortNo":2,"lectureCount":"2"},{"id":"2103","code":"CULTURE","name":"校园文化","sortNo":3,"lectureCount":"1"},{"id":"2104","code":"TECH","name":"技术分享","sortNo":4,"lectureCount":"5"},{"id":"2105","code":"LIFE","name":"生活健康","sortNo":
+
+$ curl -H "Authorization: Bearer <token>" ".../api/lectures?page=1&size=2"
+{"code":0,"msg":"成功","data":{"records":[{"id":"2010","title":"开源社区参与指南","speaker":"郑凯","speakerTitle":"工程师","organizerId":"1002","organizerName":"李明","categoryId":"2103","categoryName":"校园文化","location":"计算机学院学术报告厅","startTime":"2026-12-20 14:00:00","endTime":"2026-12-20 16:00:00","capacity":50,"status":1,"statusName
+
+--------------------------------------------------------------------
+五、结论
+--------------------------------------------------------------------
+1. 两条路由均正确分流：/ 命中前端 Pod，/api 命中后端 Pod，
+   后端返回的是真实数据（分类 6 条、讲座分页），不是静态兜底页。
+2. 走的是 Ingress，不是前端 Nginx 内部反代——验证方法：
+   前端 Nginx 的 /api 反代指向后端 Service；若只测浏览器，两条链路
+   都会成功、无法区分。这里用 Ingress 控制器 Pod 的端口转发，
+   请求没有经过前端容器，因此证明的是 Ingress 规则本身。
+3. Host 头写错时控制器会返回 404（走默认后端），说明它确实在做
+   host 匹配而不是无条件转发。实测：
+
+   $ curl -o /dev/null -w "%{http_code}" -H "Host: wrong-host.example.com" http://127.0.0.1:8090/
+   404
+
+   $ curl -o /dev/null -w "%{http_code}" http://127.0.0.1:8090/     # 无 Host 头，默认 localhost
+   404
+
+   → 这一条很关键：如果 Host 怎么填都能通，就说明请求根本没经过 Ingress 规则，
+     前面的"路由验证"也就不成立。

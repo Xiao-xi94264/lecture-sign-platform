@@ -1,0 +1,87 @@
+===== 异常发布演练：lsp-api:v9（不存在的标签）=====
+采集时间：2026-12-10 00:27:11    
+
+--- kubectl set image ... api=lsp-api:v9
+deployment.apps/lecture-sign-platform-backend image updated
+
+--- 30 秒后观察新 Pod 状态
+NAME                                             READY   STATUS              RESTARTS   AGE
+lecture-sign-platform-backend-54c55cbd59-8sxfl   1/1     Running             0          68s
+lecture-sign-platform-backend-54c55cbd59-m5bns   1/1     Running             0          84s
+lecture-sign-platform-backend-54c55cbd59-t7cxn   1/1     Running             0          84s
+lecture-sign-platform-backend-5fb7859b98-2c6vz   0/1     ContainerCreating   0          30s
+lecture-sign-platform-backend-5fb7859b98-ln2t2   0/1     ContainerCreating   0          30s
+
+--- ReplicaSet 状态（新 RS 卡在 0 副本）
+NAME                                        DESIRED   CURRENT   READY   AGE
+lecture-sign-platform-backend-54c55cbd59    3         3         3       84s
+lecture-sign-platform-backend-57894c4f6b    0         0         0       17m
+lecture-sign-platform-backend-5fb7859b98    2         2         0       30s
+lecture-sign-platform-frontend-6fbc944475   2         2         2       17m
+
+--- rollout status 会一直等（此处故意用短超时，证明它检测到未完成）
+Waiting for deployment "lecture-sign-platform-backend" rollout to finish: 2 out of 4 new replicas have been updated...
+error: timed out waiting for the condition
+(上行的超时是预期结果，不是脚本错误)
+
+--- 60 秒后：拉取失败显形
+NAME                                             READY   STATUS             RESTARTS   AGE
+lecture-sign-platform-backend-54c55cbd59-8sxfl   1/1     Running            0          2m19s
+lecture-sign-platform-backend-54c55cbd59-m5bns   1/1     Running            0          2m35s
+lecture-sign-platform-backend-54c55cbd59-t7cxn   1/1     Running            0          2m35s
+lecture-sign-platform-backend-5fb7859b98-2c6vz   0/1     ErrImagePull       0          101s
+lecture-sign-platform-backend-5fb7859b98-ln2t2   0/1     ImagePullBackOff   0          101s
+
+--- describe lecture-sign-platform-backend-5fb7859b98-2c6vz 的失败原因与 Events
+Events:
+  Type     Reason     Age                From               Message
+  ----     ------     ----               ----               -------
+  Normal   Scheduled  101s               default-scheduler  Successfully assigned lecture-sign-platform/lecture-sign-platform-backend-5fb7859b98-2c6vz to desktop-control-plane
+  Warning  Failed     15s                kubelet            spec.containers{api}: Failed to pull image "lsp-api:v9": failed to pull and unpack image "docker.io/library/lsp-api:v9": failed to resolve reference "docker.io/library/lsp-api:v9": unexpected status from HEAD request to http://registry-mirror:1273/v2/library/lsp-api/manifests/v9?ns=docker.io: 500 Internal Server Error
+  Warning  Failed     15s                kubelet            spec.containers{api}: Error: ErrImagePull
+  Normal   BackOff    15s                kubelet            spec.containers{api}: Back-off pulling image "lsp-api:v9"
+  Warning  Failed     15s                kubelet            spec.containers{api}: Error: ImagePullBackOff
+  Normal   Pulling    0s (x2 over 101s)  kubelet            spec.containers{api}: Pulling image "lsp-api:v9"
+
+--- 业务可用性未受影响（旧副本仍 Ready）
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+NAME                            ENDPOINTS                                            AGE
+lecture-sign-platform-backend   10.244.0.24:8080,10.244.0.25:8080,10.244.0.26:8080   19m
+
+--- 通过 Ingress 复查服务仍可用
+
+===== 回滚 =====
+采集时间：2026-12-10 00:28:59    
+--- kubectl rollout undo
+Warning: resource deployments/lecture-sign-platform-backend was previously managed with 'kubectl apply'. Rolling back will not update the kubectl.kubernetes.io/last-applied-configuration annotation, which may cause unexpected behavior on future 'kubectl apply' operations. Consider using 'kubectl apply' with your previous configuration file instead.
+deployment.apps/lecture-sign-platform-backend rolled back
+
+--- rollout status
+Waiting for deployment "lecture-sign-platform-backend" rollout to finish: 3 of 4 updated replicas are available...
+deployment "lecture-sign-platform-backend" successfully rolled out
+
+--- 回滚后 ReplicaSet
+NAME                                        DESIRED   CURRENT   READY   AGE
+lecture-sign-platform-backend-54c55cbd59    4         4         4       2m58s
+lecture-sign-platform-backend-57894c4f6b    0         0         0       19m
+lecture-sign-platform-backend-5fb7859b98    0         0         0       2m4s
+lecture-sign-platform-frontend-6fbc944475   2         2         2       19m
+
+--- 回滚后 Pod 镜像（应回到 v2）
+lecture-sign-platform-backend-54c55cbd59-8sxfl  lsp-api:v2  ready=true
+lecture-sign-platform-backend-54c55cbd59-ks4h7  lsp-api:v2  ready=true
+lecture-sign-platform-backend-54c55cbd59-m5bns  lsp-api:v2  ready=true
+lecture-sign-platform-backend-54c55cbd59-t7cxn  lsp-api:v2  ready=true
+lecture-sign-platform-backend-5fb7859b98-2c6vz  lsp-api:v9  ready=false
+lecture-sign-platform-backend-5fb7859b98-ln2t2  lsp-api:v9  ready=false
+
+--- rollout history（回滚会新增一个 revision）
+deployment.apps/lecture-sign-platform-backend 
+REVISION  CHANGE-CAUSE
+1         <none>
+3         <none>
+4         <none>
+
+
+--- 服务恢复验证（经 Ingress）
+{"code":0,"msg":"成功","data":{"service":"lecture-sign-platform-backend","time":"2026-12-10 00:29:16","database":"UP"}}
