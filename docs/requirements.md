@@ -381,6 +381,8 @@ WAITLISTED ──转正──▶ REGISTERED ──签到──▶ CHECKED_IN ─
 
 ### 9.2 接口清单（共 33 个）
 
+> **导出快照**：`docs/api-doc/openapi.json`（2026-12-09 15:59 导出，25 个路径 / 33 个操作），与本清单逐项一致；首页截图见 `docs/api-doc/screenshots/01-knife4j-home.png`。接口定义以代码注解为准，本节如有出入以代码为准并回改本节。
+
 **账号与权限（zjx，8 个）**
 
 | 方法 | 路径 | 权限 | 说明 |
