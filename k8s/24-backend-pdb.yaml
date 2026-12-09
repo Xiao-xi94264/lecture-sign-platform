@@ -1,0 +1,33 @@
+# PodDisruptionBudget —— 保证后端滚动更新/节点维护时始终有可用副本
+#
+# 【为什么需要它，而不是"多几个副本就够"】
+#   Deployment 的 replicas=2 只是"期望状态"，并不保证"任何时刻至少有 1 个能用"：
+#     - kubectl drain 节点时，调度器可以一次性驱逐两个副本；
+#     - 集群升级 / 节点回收时，voluntary disruption 不看 replicas。
+#   PDB 是唯一能让"自愿驱逐"退让的资源：它告诉 K8s
+#   "删 Pod 之前先看这个约束，不满足就等着"。
+#
+# 【minAvailable=1 而不是 maxUnavailable=1】
+#   minAvailable 表达"保底几个"，随副本数扩展仍然直观（replicas 涨到 4，保底仍是 1 个能服务）；
+#   maxUnavailable 表达"最多可少几个"，两个参数二选一，同时写会互相覆盖。
+#   本项目答辩演示要保证"任何时刻前端都打得开"，用 minAvailable 语义更贴。
+#
+# 【为什么只给后端配，不给前端和 MySQL】
+#   - 前端是静态 Nginx，副本挂了重建很快，短暂 502 可以接受；
+#   - MySQL 是单副本 StatefulSet，minAvailable=1 会让节点 drain 永久卡住
+#     （唯一副本不能被驱逐），反而妨碍维护。单副本数据库的正确做法是
+#     "接受停机窗口 + 维护前先备份"，不是靠 PDB 硬保。
+#   给不合适的组件加 PDB 比不加更危险，所以这里只加一处并写明理由。
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: lecture-sign-platform-backend-pdb
+  namespace: lecture-sign-platform
+  labels:
+    app.kubernetes.io/name: lecture-sign-platform-backend
+    app.kubernetes.io/part-of: lecture-sign-platform
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: lecture-sign-platform-backend

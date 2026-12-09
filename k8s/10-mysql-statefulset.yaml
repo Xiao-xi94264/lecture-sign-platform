@@ -1,0 +1,140 @@
+# MySQL —— StatefulSet（替代原 10-mysql-deploy.yaml 的 Deployment）
+#
+# 【为什么从 Deployment 改成 StatefulSet】答辩必问，四个理由：
+#   1. **稳定的网络标识**：Pod 名固定为 <sts>-0，DNS 为
+#      lecture-sign-platform-mysql-0.lecture-sign-platform-mysql.<ns>.svc.cluster.local。
+#      Deployment 的 Pod 名是随机后缀，重建就变，主从/外部工具无法用固定地址连它。
+#   2. **稳定的存储绑定**：volumeClaimTemplates 生成的 PVC 叫
+#      data-lecture-sign-platform-mysql-0，与 Pod 序号一一对应。
+#      Pod 重建后仍挂回同一个 PVC；Deployment 里 PVC 是"随便哪个 Pod 抢到就用"。
+#   3. **有序启停**：StatefulSet 保证 0 号 Pod Ready 之后才起 1 号。
+#      主从拓扑（本项目的 05-replication 实验）依赖这个顺序，否则从库会比主库先起。
+#   4. **语义正确**：数据库是有状态服务，Deployment 设计目标是"无状态、可随意替换"。
+#      用 Deployment 跑 MySQL 不是不能跑，是模型不对——这是有状态/无状态的分界。
+#
+# 【迁移代价，如实说明】
+#   原来的静态 PVC（04-mysql-pvc.yaml）已被 volumeClaimTemplates 取代，该文件已删除。
+#   已存在的旧数据卷不会自动被新 PVC 接管：切换时需
+#   kubectl delete deploy lecture-sign-platform-mysql
+#   kubectl apply -f 10-mysql-statefulset.yaml
+#   再把旧卷数据拷进新卷（或重建库 + 重新导入 schema/seed）。
+#   本项目容器内只有 seed 数据，选择直接重建，不迁数据。
+#
+# 【静态 PV 的配合】
+#   03-mysql-pv.yaml 已去掉 claimRef 预绑定，改为按 storageClassName + capacity 自动匹配。
+#   因为 volumeClaimTemplates 生成的 PVC 名字是 data-...-0，事先无法预绑定。
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: lecture-sign-platform-mysql
+  namespace: lecture-sign-platform
+  labels:
+    app.kubernetes.io/name: lecture-sign-platform-mysql
+    app.kubernetes.io/part-of: lecture-sign-platform
+spec:
+  # MySQL 单实例：一个 Pod。主从演示另开一套 StatefulSet，不在同一个 sts 里做多副本
+  # （同一 sts 的多副本会被当成"平等副本"，而主从是"有角色差异"的）
+  replicas: 1
+  # 有状态服务用 OnDelete 更可控，但本项目演示要"改配置能自动滚"，
+  # 单副本 + Recreate 语义下 RollingUpdate 实际就是"先删后起"，不会两个 Pod 抢卷
+  updateStrategy:
+    type: RollingUpdate
+  # 必须有 serviceName：StatefulSet 靠它生成 stable network identity
+  serviceName: lecture-sign-platform-mysql
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: lecture-sign-platform-mysql
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: lecture-sign-platform-mysql
+        app.kubernetes.io/part-of: lecture-sign-platform
+    spec:
+      # 启动/停止加速 + 数据安全：给足 60s 让 InnoDB 正常 shutdown
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: mysql
+          image: mysql:8.0.40
+          imagePullPolicy: IfNotPresent
+          args:
+            - --character-set-server=utf8mb4
+            - --collation-server=utf8mb4_0900_ai_ci
+            - --default-time-zone=+08:00
+            # 库名混合大小写，Linux 容器内必须区分大小写
+            - --lower_case_table_names=0
+            # ---- 数据库课要求的能力，官方镜像默认全关 ----
+            - --log-bin=/var/lib/mysql/binlog
+            - --server-id=1
+            - --binlog-format=ROW
+            - --gtid-mode=ON
+            - --enforce-gtid-consistency=ON
+            # binlog 开启后 CREATE TRIGGER 需要 SUPER，不开此参数报 ERROR 1419
+            - --log-bin-trust-function-creators=1
+          env:
+            - name: MYSQL_DATABASE
+              value: LectureSignPlatform
+            - name: MYSQL_USER
+              value: lsp
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: lecture-sign-platform-secret
+                  key: DB_PASSWORD
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: lecture-sign-platform-secret
+                  key: DB_ROOT_PASSWORD
+            - name: TZ
+              value: Asia/Shanghai
+          ports:
+            - name: mysql
+              containerPort: 3306
+          # 探针用 mysqladmin ping 而不是端口探测：端口开不代表能服务
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\" --silent"]
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\" --silent"]
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+            # 初始化 SQL 走 ConfigMap（可选）：
+            #   kubectl -n lecture-sign-platform create configmap lecture-sign-platform-db-init \
+            #     --from-file=database/schema.sql --from-file=database/seed.sql
+            # 未创建 ConfigMap 时保持注释，否则 Pod 卡在 ContainerCreating
+            # - name: init-sql
+            #   mountPath: /docker-entrypoint-initdb.d
+      # 注：这里**不用** volumes.persistentVolumeClaim，
+      # 存储由下面的 volumeClaimTemplates 自动生成 PVC 并绑定
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          app.kubernetes.io/name: lecture-sign-platform-mysql
+          app.kubernetes.io/part-of: lecture-sign-platform
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        volumeMode: Filesystem
+        # 与 03-mysql-pv.yaml 的 storageClassName 一致，否则永远 Pending
+        storageClassName: lecture-sign-platform-manual
+        resources:
+          requests:
+            storage: 5Gi

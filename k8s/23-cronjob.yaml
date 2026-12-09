@@ -1,0 +1,98 @@
+# CronJob —— 归档已结束超过 7 天的讲座
+#
+# 【为什么选这个任务，而不是"扫描未签到"】
+#   应用层已经有 registration/job/RegistrationNoShowJob，cron = 0 */10 * * * ?
+#   每 10 分钟扫一次未签到并把 REGISTERED 改成 NO_SHOW。
+#   如果 CronJob 再做同一件事，两套定时器会打架：谁先跑谁生效，
+#   而且 NO_SHOW 判定的时间窗口会有两个口径，日志里根本分不清是谁改的。
+#   **触发器/CronJob 只做应用层不做的事**，这条原则和 database/triggers 顶部写的一致。
+#
+#   归档是应用层完全没做的：讲座结束后状态停在 FINISHED(4)，
+#   再没人推进到 ARCHIVED(5)。语义上"结束 7 天后自动归档"，
+#   让列表页的默认筛选（只看已发布/进行中）自然收窄，也符合"归档不改内容只改可见性"。
+#
+# 【为什么用 mysql 镜像 + SQL，而不是调后端接口】
+#   1. 归档是纯数据维护，不需要业务规则（不校验报名、不发通知），走 SQL 最直接；
+#   2. 走接口就要带 JWT，CronJob 里维护 token 是额外的密钥管理负担；
+#   3. 这个 CronJob 的价值恰恰是"绕过应用层也能维护数据"，
+#      与"触发器兜底"是同一类思路，答辩可以连起来讲。
+#
+# 【为什么 concurrencyPolicy=Forbid】
+#   数据量小时单次执行几秒就结束；但一旦某次因为锁等待变慢，
+#   Allow 会让下一次同时启动，两个 UPDATE 撞同一批行 → 死锁。
+#   Forbid 保证"上一次没跑完就不开下一次"。
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: lecture-sign-platform-archive
+  namespace: lecture-sign-platform
+  labels:
+    app.kubernetes.io/name: lecture-sign-platform-archive
+    app.kubernetes.io/part-of: lecture-sign-platform
+spec:
+  # 每天 02:30 执行一次。选凌晨是为了避开白天演示与压测
+  schedule: "30 2 * * *"
+  # 时区必须显式指定：K8s 默认按控制面 UTC 解释 cron，
+  # 不写时区的话"凌晨 2:30"实际是北京时间 10:30 —— 白天跑批，很容易在答辩现场撞上
+  timeZone: "Asia/Shanghai"
+  concurrencyPolicy: Forbid
+  # 错过执行时间后最多补跑 1 小时内的一次；再久就不追了，避免堆积
+  startingDeadlineSeconds: 3600
+  # 保留最近 3 次成功 / 1 次失败的 Job，便于 kubectl logs 查证
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      # 失败不重试：SQL 级错误重试一百次也一样，只会刷日志
+      backoffLimit: 0
+      # 单次执行最多 5 分钟，超时强制结束，避免僵尸 Job 占着锁
+      activeDeadlineSeconds: 300
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: lecture-sign-platform-archive
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: archive
+              image: mysql:8.0.40
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: DB_HOST
+                  value: lecture-sign-platform-mysql
+                - name: DB_PORT
+                  value: "3306"
+                - name: DB_NAME
+                  value: LectureSignPlatform
+                - name: DB_USER
+                  value: lsp
+                - name: DB_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: lecture-sign-platform-secret
+                      key: DB_PASSWORD
+                - name: TZ
+                  value: Asia/Shanghai
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -e
+                  echo "[$(date '+%F %T')] 开始归档：FINISHED 且结束超过 7 天"
+                  mysql -h"$DB_HOST" -P"$DB_PORT" -u"$DB_USER" -p"$DB_PASSWORD" "$DB_NAME" <<'SQL'
+                  -- 只动 status，不删数据：ARCHIVED 只是可见性收窄，历史报名/签到/评价全部保留
+                  UPDATE lecture
+                     SET status = 5
+                   WHERE status = 4
+                     AND deleted = 0
+                     AND end_time < NOW() - INTERVAL 7 DAY;
+                  SELECT ROW_COUNT() AS archived_rows;
+                  SQL
+                  echo "[$(date '+%F %T')] 归档完成"
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 200m
+                  memory: 128Mi

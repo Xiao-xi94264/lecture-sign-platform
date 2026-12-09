@@ -1,18 +1,25 @@
 # MySQL 持久卷（PV）—— zjx 负责的 K8s 存储产物
 #
-# 依赖顺序：00-namespace.yaml → 03-mysql-pv.yaml → 04-mysql-pvc.yaml → 10-mysql-deploy.yaml
+# 【2026-12-09 变更：MySQL 已改为 StatefulSet，PVC 不再单独手写】
+#   原 04-mysql-pvc.yaml 已被删除，PVC 由 10-mysql-statefulset.yaml 的
+#   volumeClaimTemplates 自动生成，名字是 data-lecture-sign-platform-mysql-0。
+#   原因见 10-mysql-statefulset.yaml 顶部注释（有状态服务的稳定存储绑定）。
+#   因此本文件的 claimRef 预绑定也必须去掉——预绑定只能指向固定名字的 PVC，
+#   而 StatefulSet 生成的 PVC 名字带 Pod 序号，事先无法预知。
+#
+# 依赖顺序：00-namespace.yaml → 03-mysql-pv.yaml → 10-mysql-statefulset.yaml
 #
 # 为什么用「静态 PV」而不是只写一个 PVC 交给默认 StorageClass 动态供给：
-#   1. 分工与评分表都要求 PV、PVC 两份清单都在，只有 PVC 则 PV 这一项无法演示；
+#   1. 分工与评分表都要求 PV、PVC 两份清单都在（PVC 现在由 volumeClaimTemplates 声明，
+#      kubectl get pvc 里能看到实际对象，仍可演示）；
 #   2. 静态 PV 的回收策略可显式设为 Retain，答辩要演的「删 Pod 重建后数据仍在」
-#      依赖卷不被回收，动态供给默认跟随 StorageClass 的 Delete，容易被误删；
-#   3. claimRef 预先绑定，避免同命名空间内其他 PVC 抢占这个卷。
+#      依赖卷不被回收，动态供给默认跟随 StorageClass 的 Delete，容易被误删。
 #
 # storageClassName 用自定义名 lecture-sign-platform-manual，且刻意**不写 standard**：
 #   写成 standard 会让动态供给器介入，与静态 PV 抢同一个 claim，出现
 #   「PVC 已 Bound 到动态卷、静态 PV 仍 Available」的假绑定。
-#   若改用动态供给（单节点 minikube 最省事），删掉本文件、把 PVC 的
-#   storageClassName 改为 standard 并去掉 volumeName 即可。
+#   若改用动态供给（单节点 minikube 最省事），删掉本文件、把 StatefulSet 里
+#   volumeClaimTemplates 的 storageClassName 改为 standard 即可。
 #
 # 【已知前提，不满足会 CrashLoopBackOff】
 #   MySQL 官方镜像以 uid/gid 999 运行，hostPath 目录由 kubelet 以 root 创建（0755），
@@ -41,12 +48,8 @@ spec:
   # Retain：删 PVC 后卷与数据保留，需人工清理，防止误操作丢数据
   persistentVolumeReclaimPolicy: Retain
   storageClassName: lecture-sign-platform-manual
-  # 预绑定：只有同名同命名空间的 PVC 能消费此卷，杜绝被其他 claim 抢占
-  claimRef:
-    apiVersion: v1
-    kind: PersistentVolumeClaim
-    namespace: lecture-sign-platform
-    name: lecture-sign-platform-mysql-pvc
+  # 不写 claimRef：由 StatefulSet 生成的 PVC（data-...-0）按
+  # storageClassName + capacity 自动匹配；写了 claimRef 反而永远绑不上
   hostPath:
     # 落在 minikube 节点文件系统上：Pod 重建、Deployment 滚动都不影响数据；
     # 但集群被 minikube delete 时该目录随之消失，属单节点演示环境的固有边界

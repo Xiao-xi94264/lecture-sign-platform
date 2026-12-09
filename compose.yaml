@@ -32,11 +32,29 @@ services:
       # 首次初始化自动导入建表与种子数据（目录内有文件时才生效）
       - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      # 触发器必须在建表之后装（03 序号保证顺序）。
+      # 文件里含 DELIMITER，mysql 客户端能识别；换成 JDBC 执行会报语法错误。
+      - ./database/triggers/01_audit_and_capacity.sql:/docker-entrypoint-initdb.d/03-triggers.sql:ro
+      # 百万造数**不**挂进 initdb：它要跑 2 分钟且会撑大 binlog，
+      # 每次初始化都做会让"演示环境 30 秒起来"变成"等 2 分钟"。
+      # 需要时手动执行：docker compose exec -T mysql mysql -uroot -p*** LectureSignPlatform < database/data-gen/bulk-100w.sql
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_0900_ai_ci
       # 容器内统一东八区，避免时间差 8 小时
       - --default-time-zone=+08:00
+      # ---- 以下四项是「数据库课」要求的能力，官方镜像默认全部关闭 ----
+      # binlog：时间点恢复（evidence/04）与主从复制的数据源
+      - --log-bin=/var/lib/mysql/binlog
+      - --server-id=1
+      - --binlog-format=ROW
+      # GTID：主从 AUTO_POSITION 自动定位的前提
+      - --gtid-mode=ON
+      - --enforce-gtid-consistency=ON
+      # 关键：binlog 一开，CREATE TRIGGER 就需要 SUPER。
+      # 不开这个参数，03-triggers.sql 会在容器初始化时报
+      # ERROR 1419 You do not have the SUPER privilege and binary logging is enabled
+      - --log-bin-trust-function-creators=1
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 10s
