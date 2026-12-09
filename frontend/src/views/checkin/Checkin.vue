@@ -38,8 +38,8 @@
       <p class="text-muted tip">后续接入报名列表后，这里改为勾选报名记录批量核销。</p>
     </el-card>
 
-    <!-- 签到记录 -->
-    <el-card shadow="never" class="section">
+    <!-- 签到记录：含他人报名单与核销人，仅主办方/管理员可见（后端同口径校验） -->
+    <el-card v-if="canManage" shadow="never" class="section">
       <template #header>
         <div class="card-header">
           <span class="card-title">签到记录</span>
@@ -117,6 +117,8 @@ const loadError = ref(false)
 const query = reactive({ page: 1, pageSize: 10, lectureId: null })
 
 async function loadList() {
+  // 学生不展示全站签到记录，接口也会按角色拒绝，这里不发无效请求
+  if (!canManage.value) return
   loading.value = true
   loadError.value = false
   try {

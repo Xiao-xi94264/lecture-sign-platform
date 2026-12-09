@@ -89,11 +89,13 @@ public class FeedbackService {
         if (!me.id().equals(brief.userId())) {
             throw new BizException(ResultCode.FORBIDDEN);
         }
-        if (!brief.attended()) {
-            throw new BizException(ResultCode.FEEDBACK_NOT_ALLOWED);
-        }
+        // 重复判断必须在状态判断之前：已评价的报名单状态是 EVALUATED，
+        // 若先判 attended() 会落到「听完讲座后才能评价」，与事实不符，属错误信息不准确。
         if (countByRegistration(brief.id()) > 0) {
             throw new BizException(ResultCode.FEEDBACK_DUPLICATE);
+        }
+        if (!brief.attended()) {
+            throw new BizException(ResultCode.FEEDBACK_NOT_ALLOWED);
         }
 
         Feedback feedback = new Feedback();

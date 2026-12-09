@@ -64,9 +64,14 @@ public class CheckinRecordService {
 
     /**
      * 签到记录分页，可按讲座过滤，按签到时间倒序。
+     *
+     * <p><b>仅主办方 / 管理员可查</b>：返回行含他人 {@code registrationId} 与 {@code operatorId}，
+     * 对任意登录用户开放等于把别人的出勤明细交出去，属越权读取。学生若要查本人签到，
+     * 应走"我的报名"详情，而不是这个全站列表接口。</p>
      */
     public PageVO<CheckinRecordVO> page(CheckinQueryDTO query) {
         UserContext.getRequired();
+        requireOrganizerOrAdmin();
 
         LambdaQueryWrapper<CheckinRecord> wrapper = Wrappers.<CheckinRecord>lambdaQuery()
                 .eq(query.getLectureId() != null, CheckinRecord::getLectureId, query.getLectureId())
@@ -186,6 +191,10 @@ public class CheckinRecordService {
             throw new BizException(ResultCode.REGISTRATION_NOT_FOUND);
         }
         if (!brief.checkedIn()) {
+            // 区分「已听过」与「没签到」：前者是重复操作，后者是流程未走到，提示语不能混用
+            if (brief.attended() || "EVALUATED".equals(brief.status())) {
+                throw new BizException(ResultCode.REGISTRATION_ILLEGAL_TRANSITION, "该报名单已标记过听讲，无需重复操作");
+            }
             throw new BizException(ResultCode.REGISTRATION_ILLEGAL_TRANSITION, "尚未签到，不能标记已听讲");
         }
         transitionPort.markAttended(registrationId, me.id(), operatorType(me), null);
