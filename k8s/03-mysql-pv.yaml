@@ -24,9 +24,20 @@
 # 【已知前提，不满足会 CrashLoopBackOff】
 #   MySQL 官方镜像以 uid/gid 999 运行，hostPath 目录由 kubelet 以 root 创建（0755），
 #   mysql 进程无法写入 /var/lib/mysql，日志报 "Permission denied"。
-#   首次部署前在节点上执行一次：
+#   首次部署前在节点上执行一次，两种环境写法不同：
+#
+#   minikube：
 #     minikube ssh -- sudo mkdir -p /data/lecture-sign-platform/mysql
 #     minikube ssh -- sudo chown -R 999:999 /data/lecture-sign-platform/mysql
+#
+#   Docker Desktop 内置 K8s（节点是容器 desktop-control-plane）：
+#     docker exec --user root desktop-control-plane \
+#       sh -c "mkdir -p /data/lecture-sign-platform/mysql && chown -R 999:999 /data/lecture-sign-platform/mysql"
+#     注意 Git Bash 下要加 MSYS_NO_PATHCONV=1，否则 /data/... 会被改写成 Windows 路径。
+#
+#   实测确认：stat -c '%u:%g' → 999:999，见
+#   evidence/03-k8s-deploy/18-cluster-addons.txt 第三节。
+#
 #   注意 fsGroup 对 hostPath 不生效（kubelet 不对 hostPath 做属主变更），
 #   所以不能靠 securityContext.fsGroup 解决，必须在节点侧改属主。
 apiVersion: v1

@@ -251,3 +251,53 @@ kubectl exec -n lecture-sign-platform deploy/lecture-sign-platform-mysql -- \
 ### B.4 本次工单的结论归属
 
 本次「连库失败」是 mysql 的 Service selector 与 Pod 标签拼写不一致导致 Endpoints 为空，**与后端那个 502 是同一个根因的第二个表现**，不要拆成两个工单处理。数据实例、库表、种子数据本身没有问题；最小修复是 patch 回正确的 selector，不需要重启 Pod、不需要重建数据卷。
+---
+
+## 附录 C：实测复现记录（2026-12-10，Docker Desktop 内置 K8s）
+
+> 本附录是 zjx 在真实集群上按本工单原样复现的记录，用于回答两个答辩必问：
+> 「你们真的演练过吗」「为什么文中写 502、实测是 503」。
+
+### C.1 复现步骤与时间线
+
+| 时刻 | 动作 / 观测 |
+|---|---|
+| 00:29:53 | `kubectl patch svc` 把 mysql、backend 两个 Service 的 selector 改成 `mysql-typo` / `backend-typo` |
+| 00:29:58 | `kubectl get endpoints` → mysql、backend 变 `<none>`，frontend 仍有两个地址 |
+| 00:29:58 | `GET /` → **200**；`GET /api/health` → **503** |
+| 00:29:58 | `kubectl get pods` → 全部 `Running`，`RESTARTS=0`（证明不是应用崩溃） |
+| 00:30:13 | `kubectl apply -f k8s/13-services.yaml` 恢复 selector |
+| 00:30:19 | `GET /api/health` → **200**，`{"code":0,...,"database":"UP"}` |
+
+**注入到恢复 26 秒**。原始输出见 `evidence/07-incident/zjx/01-inject-and-symptom.txt`
+与 `02-fix-and-recover.txt`。
+
+### C.2 关于 502 与 503 的修正
+
+工单正文（一、业务现象）写"控制台出现 502 Bad Gateway"，本次实测直接 curl Ingress
+拿到的是 **503**。两者都对，取决于**从哪一层看**：
+
+| 观测点 | 空 Endpoints 时的响应 | 原因 |
+|---|---|---|
+| Ingress 的 `/api` 规则（curl 直连控制器） | **503** Service Temporarily Unavailable | 控制器在转发前就发现没有可用上游，请求根本没发出去 |
+| 浏览器（请求的是 `/`，由前端 Nginx 反代 `/api`） | **502** Bad Gateway | 请求已到前端 Nginx，它作为"上游"去连后端失败，属代理层错误 |
+
+所以：
+- **浏览器现象是 502**（工单原文没错，长期挂在前端页面上看就是这个）
+- **绕过前端直接打 Ingress 是 503**
+
+另一个区分维度：Endpoints 为空 → 503；Endpoints 有地址但进程不响应 → 502。
+本工单是前者。
+
+### C.3 本次演练额外确认的两点
+
+1. **修复不需要重启 Pod。** Endpoints 由 EndpointSlice 控制器持续监听 Service 与
+   Pod 变化自动维护，selector 改回后约 5 秒内地址列表自动恢复。
+   故障时第一反应不该是 `delete pod` / `rollout restart`——那会破坏
+   "应用本来就没事"这个证据。
+2. **同一类错误在 NetworkPolicy 上又发生了一次（方向相反）。**
+   策略只放行"前端 Pod → 后端"，而 Ingress 的 `/api` 规则是**直连**后端的，
+   于是 `/` 正常、`/api/*` 全挂——现象与本工单几乎一样，但根因在网络策略而非
+   selector。两者的分辨方法：本工单 Endpoints 为空，而策略拦截时 Endpoints
+   **是满的**，说明"人找到了、路被拦了"。详细见
+   `evidence/03-k8s-deploy/16-networkpolicy-enforcement.txt`。

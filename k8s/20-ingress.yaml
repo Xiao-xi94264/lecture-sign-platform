@@ -2,7 +2,21 @@
 # Ingress 路由（owner: lqk）
 # ============================================================
 # 访问入口：http://lecture-sign-platform.course.local
-# 本机 hosts 需加一条：<minikube ip>  lecture-sign-platform.course.local
+#
+# 【前置：必须先有 Ingress 控制器，Ingress 本身不转发任何流量】
+#   minikube          ：minikube addons enable ingress
+#   Docker Desktop K8s：kubectl apply -f k8s/addons/ingress-nginx.yaml
+#                       （内置 K8s 不自带控制器）
+#   没装控制器时 kubectl get ingress 的 ADDRESS 列永远是空的，
+#   curl 任何地址都连不上——这不是 Ingress 写错了。
+#
+# 【本机 hosts】
+#   minikube：把 `minikube ip` 写进 hosts
+#   Docker Desktop：集群跑在容器里，宿主无法直接路由节点 IP。
+#     验证时用端口转发 + Host 头，效果与改 hosts 完全等价：
+#       kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8090:80
+#       curl -H "Host: lecture-sign-platform.course.local" http://127.0.0.1:8090/api/health
+#     详见 evidence/03-k8s-deploy/15-ingress-access.txt
 #
 # 路由分流：
 #   /api/**  → 后端 Service lecture-sign-platform-backend:8080（原样转发，
@@ -10,8 +24,12 @@
 #   /**      → 前端 Service lecture-sign-platform-frontend:80（Nginx 静态资源）
 # 前端 nginx.conf 内部也有 /api 反代到后端，两条链路互为兜底。
 #
-# 前置：minikube addons enable ingress
+# ⚠️ 注意：正因为有两条链路，NetworkPolicy 必须**同时**放行两侧，
+#    否则会出现"首页 200、接口 5xx"的迷惑现象。
+#    见 22-networkpolicy.yaml 的 allow-backend-from-frontend。
+#
 # 校验：kubectl -n lecture-sign-platform get ingress lecture-sign-platform-ingress
+#       ADDRESS 非空 且 两个 path 的 backend Service 都存在
 # ============================================================
 apiVersion: networking.k8s.io/v1
 kind: Ingress
