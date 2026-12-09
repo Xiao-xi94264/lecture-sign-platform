@@ -48,6 +48,7 @@
 | v0.1 | 2026-12-01 | zjx | 骨架阶段初稿：角色、主流程、接口清单 |
 | v0.5 | 2026-12-05 | zjx | 补报名异常分支、名额语义、错误码分段 |
 | v1.0-rc1 | 2026-12-07 | zjx | 按已合并代码校正：讲座状态 6 态、报名 8 态、33 个接口、错误码与实现对齐、补验收用例与遗留问题 |
+| v1.1 | 2026-12-09 | zjx | M2/M3 收尾：4.4～4.6 状态按实测改为已通过；到场率口径修正；第 8 章页面清单、路由表、组件清单按实际代码重写（路由改为 `/lectures`、`/lectures/:id`，组件 6→7，补 `FeedbackPanel`）；追踪矩阵同步 |
 
 ---
 
@@ -128,7 +129,7 @@
 
 ## 4 功能需求
 
-状态标记：✅ 已实现并实测通过｜⏳ 已提交在功能分支、待合并｜⬜ 未开始
+状态标记：✅ 已实现并实测通过｜🟡 部分完成或有未验证项｜⏳ 已提交在功能分支、待合并｜⬜ 未开始
 
 ### 4.1 账号与认证（owner: zjx）
 
@@ -178,35 +179,40 @@
 
 | 编号 | 需求 | 关键规则 | 状态 |
 |---|---|---|---|
-| FR-C01 | 签到 | 校验签到码、时间窗、是否已报名；成功后报名单转 `CHECKED_IN` | ⏳ |
-| FR-C02 | 批量核销 | 主办方对一场讲座批量标记已签到；重复的跳过并回报条数 | ⏳ |
-| FR-C03 | 签到记录查询 | 按讲座分页；含操作人与时间 | ⏳ |
-| FR-C04 | 标记已听讲 | 由签到推进到 `ATTENDED`，可批量 | ⏳ |
+| FR-C01 | 签到 | 校验签到码、时间窗、是否已报名；成功后报名单转 `CHECKED_IN` | ✅ |
+| FR-C02 | 批量核销 | 主办方对一场讲座批量标记已签到；重复的跳过并回报条数 | ✅ |
+| FR-C03 | 签到记录查询 | 按讲座分页；含操作人与时间；**仅主办方/管理员可查**，学生 `40004` | ✅ |
+| FR-C04 | 标记已听讲 | 由签到推进到 `ATTENDED`，可批量 | ✅ |
 
-> FR-C03 签到记录查询、FR-F02 评价列表、FR-S01～S03 统计聚合的 Controller / Service 已在 `feat/lqk-checkin` 分支落地并通过编译；FR-C01/C02/C04、FR-F01/F03 写链路待报名域对外暴露状态推进端口后接通。
+> 写链路已打通：`RegistrationReadPort` / `RegistrationTransitionPort` 的实现类落在 `registration/support/`，
+> 2026-12-09 全链路实测「报名 → 自助签到 → 标记听讲 → 提交评价」四步均 `code=0`，`status=EVALUATED`，
+> `status_log` 四条完整。证据见 `evidence/m2-e2e-checkin.md`。
 
 ### 4.5 评价（owner: lqk）
 
 | 编号 | 需求 | 关键规则 | 状态 |
 |---|---|---|---|
-| FR-F01 | 提交评价 | 仅 `ATTENDED` 之后可评；一场一人一条；评分 1～5 | ⏳ |
-| FR-F02 | 评价列表 | 按讲座分页，匿名展示规则由 lqk 定义 | ⏳ |
-| FR-F03 | 评价推进状态 | 成功后报名单转 `EVALUATED` | ⏳ |
+| FR-F01 | 提交评价 | 仅 `ATTENDED` 之后可评；一场一人一条；评分 1～5 | ✅ |
+| FR-F02 | 评价列表 | 按讲座分页，匿名展示规则由 lqk 定义 | ✅ |
+| FR-F03 | 评价推进状态 | 成功后报名单转 `EVALUATED` | ✅ |
 
 ### 4.6 统计（owner: lqk）
 
 | 编号 | 需求 | 关键规则 | 状态 |
 |---|---|---|---|
-| FR-S01 | 到场率 | 签到数 ÷ 报名数，支持按讲座与时间区间聚合；分母口径见 BR-09 | ⏳ |
-| FR-S02 | 单场统计 | 某讲座的报名数、签到数、评价均分 | ⏳ |
-| FR-S03 | 总览统计 | 卡片数据：讲座数、报名数、到场率、均分 | ⏳ |
+| FR-S01 | 到场率 | 签到数 ÷ 报名数，支持按讲座与时间区间聚合；分母口径见 BR-09 | ✅ |
+| FR-S02 | 单场统计 | 某讲座的报名数、签到数、评价均分 | ✅ |
+| FR-S03 | 总览统计 | 卡片数据：讲座数、报名数、到场率、均分 | ✅ |
+
+> 到场率曾出现 116.67%（分子数 `checkin_record` 全部签到、分母只数有效报名状态，已归档报名单的签到进了分子却不在分母）。
+> 已改为签到计数 `JOIN registration` 并按有效报名状态过滤，分子恒为分母子集，数学上不可能超过 100%。实测 70.00%，逐场均 ≤100%。
 
 ### 4.7 运维与平台（owner: zjx / 全员）
 
 | 编号 | 需求 | 关键规则 | 状态 |
 |---|---|---|---|
 | FR-O01 | 健康检查 | `GET /api/health` 返回服务名、时间、数据库 `UP/DOWN`；供 K8s 探针使用，**走白名单不鉴权** | ✅ |
-| FR-O02 | 容器化与部署 | 后端 Maven→JRE 17 多阶段、前端 Node→Nginx 多阶段；K8s 三 Deployment + Service + Ingress + HPA | ⏳ |
+| FR-O02 | 容器化与部署 | 后端 Maven→JRE 17 多阶段、前端 Node→Nginx 多阶段；K8s 三 Deployment + Service + Ingress + HPA | 🟡 容器化已完成（compose 三服务 healthy、双镜像已建）；K8s 清单 11 份齐备，**Bound 状态未经真实集群验证** |
 | FR-O03 | 发布与回滚 | 镜像 v1→v2、异常标签触发 `ImagePullBackOff`、`rollout undo` | ⬜ |
 | FR-O04 | F2 故障演练 | Service selector 与 Pod 标签不一致导致 Endpoints 为空，按七段式记录 `INC-LSP-001` | ⬜ |
 
@@ -309,52 +315,60 @@ WAITLISTED ──转正──▶ REGISTERED ──签到──▶ CHECKED_IN ─
 
 ## 8 页面、路由与菜单
 
-### 8.1 页面清单（12 个）
+### 8.1 页面清单（12 个视图文件 = 11 个路由页面 + 1 个弹窗组件）
 
 | 页面 | 文件 | 可见角色 | 状态 |
 |---|---|---|---|
 | 登录 | `views/Login.vue` | 公开 | ✅ |
 | 工作台 | `views/Home.vue` | 1/2/3 | ✅ |
-| 讲座列表 | `views/lecture/LectureList.vue` | 1/2/3 | ⬜ 待建（M3） |
-| 讲座详情 | `views/lecture/LectureDetail.vue` | 1/2/3 | ⬜ 待建（M3） |
-| 讲座表单（新增/编辑） | `views/lecture/LectureForm.vue` | 2/3 | ⬜ 待建（M3） |
+| 讲座列表 | `views/lecture/LectureList.vue` | 1/2/3 | ✅ |
+| 讲座详情 | `views/lecture/LectureDetail.vue` | 1/2/3 | ✅ |
+| 讲座表单 | `views/lecture/LectureForm.vue` | 2/3 | ✅ 弹窗组件，非独立路由 |
 | 我的报名 | `views/registration/MyRegistration.vue` | 1/2/3 | ✅ |
 | 报名详情 | `views/registration/RegistrationDetail.vue` | 1/2/3 | ✅ |
 | 候补与名额管理 | `views/registration/WaitlistManage.vue` | 2/3 | ✅ |
-| 签到核销 | `views/checkin/Checkin.vue` | 1/2/3 | ⏳ 分支 |
-| 统计 | `views/stats/Stats.vue` | 2/3 | ⏳ 分支 |
-| 个人中心 | `views/profile/Profile.vue` | 1/2/3 | ⏳ 分支 |
+| 签到核销 | `views/checkin/Checkin.vue` | 1/2/3 | ✅ |
+| 统计 | `views/stats/Stats.vue` | 2/3 | ✅ |
+| 个人中心 | `views/profile/Profile.vue` | 1/2/3 | ✅ 含修改密码 |
 | 404 | `views/NotFound.vue` | 公开 | ✅ |
+
+> 讲座表单不是独立页面：它由讲座列表（新建/编辑）与讲座详情（编辑）以 `v-model` 方式调起，
+> 因此不占路由。评价同样不建独立页面，以 `components/FeedbackPanel.vue` 挂在讲座详情页。
 
 ### 8.2 路由表
 
-业务路由按域拆到 `router/modules/*.js`，由 `router/index.js` 用 `import.meta.glob` 自动汇总；**新增页面只改自己域的模块文件**，不动共享文件。`meta` 字段约定：`title` 菜单名、`group` 菜单分组、`roles` 可见角色码（`[1,2,3]`）、`hidden` 不进菜单但可访问。
+业务路由按域拆到 `router/modules/*.js`，由 `router/index.js` 用 `import.meta.glob` 自动汇总；**新增页面只改自己域的模块文件**，不动共享文件。`meta` 字段约定：`title` 菜单名、`group` 菜单分组、`roles` 可见角色码（`[1,2,3]`）、`hidden` 不进菜单但可访问、`public` 免登录。
 
 | 路径 | name | meta | 归属 |
 |---|---|---|---|
-| `/login` | Login | `public: true` | zjx |
+| `/login` | Login | 登录 / `public: true` | zjx |
 | `/home` | Home | 工作台 / 概览 / `[1,2,3]` | zjx |
-| `/lecture/list` | LectureList | 讲座列表 / 讲座 / `[1,2,3]` | zjx |
-| `/lecture/detail/:id` | LectureDetail | `hidden` | zjx |
-| `/lecture/create`、`/lecture/edit/:id` | LectureForm | 新建讲座 / `[2,3]` | zjx |
-| `/registrations` | MyRegistration | 我的报名 / `[1,2,3]` | lhg |
-| `/registrations/:id` | RegistrationDetail | `hidden` | lhg |
-| `/waitlist` | WaitlistManage | 候补管理 / `[2,3]` | lhg |
-| `/checkin` | Checkin | 签到核销 / `[1,2,3]` | lqk |
-| `/stats` | Stats | 统计 / `[2,3]` | lqk |
-| `/profile` | Profile | 个人中心 / `[1,2,3]` | lqk |
-| `/:pathMatch(.*)*` | NotFound | `public: true` | zjx |
+| `/lectures` | LectureList | 讲座列表 / 讲座 / `[1,2,3]` | zjx |
+| `/lectures/:id` | LectureDetail | 讲座详情 / 讲座 / `hidden` | zjx |
+| `/registrations` | MyRegistration | 我的报名 / 报名 / `[1,2,3]` | lhg |
+| `/registrations/:id` | RegistrationDetail | 报名详情 / `hidden` | lhg |
+| `/waitlist` | WaitlistManage | 候补与名额 / 报名 / `[2,3]` | lhg |
+| `/checkin` | Checkin | 签到核销 / 签到 / `[1,2,3]` | lqk |
+| `/stats` | Stats | 数据统计 / 统计 / `[2,3]` | lqk |
+| `/profile` | Profile | 个人中心 / 账号 / `hidden` | lqk |
+| `/:pathMatch(.*)*` | NotFound | 页面不存在 / `public: true` | zjx |
 
-### 8.3 复用组件（6 个）
+> 路径统一用复数形式 `/lectures`、`/registrations`，与后端接口风格一致。
+> 这不是美观问题：报名页已有 `router.push('/lectures/' + lectureId)` 的跳转，
+> 前端路由若改成 `/lecture/detail/:id`，两处必然对不上，留下死链。
+
+### 8.3 复用组件（7 个）
 
 | 组件 | owner | 契约 |
 |---|---|---|
-| `SearchBar.vue` | zjx | props 字段配置；emit `search` / `reset` |
-| `StatusTag.vue` | zjx | 按业务状态映射颜色，支持讲座状态与报名状态两套字典 |
-| `PaginationTable.vue` | lhg | 分页表格，**具名插槽**渲染列 |
-| `FormDialog.vue` | lhg | 新增/编辑复用，props 控制模式，emit `submit` |
-| `StatCard.vue` | lqk | 统计卡片（数值 + 环比） |
+| `SearchBar.vue` | zjx | props 字段配置；emit `search` / `reset`；`extra` 插槽放右侧动作 |
+| `StatusTag.vue` | zjx | 按业务状态映射颜色，`kind` 切换讲座状态（数字码）与报名状态（枚举名）两套字典 |
+| `PaginationTable.vue` | lhg | 分页表格，**具名插槽**渲染列；错误态整体替换为 `el-result` + 重试 |
+| `FormDialog.vue` | lhg | 新增/编辑复用，`mode` 控制标题，提交中禁止关闭 |
+| `StatCard.vue` | lqk | 统计卡片（数值 + 环比），无 emit |
 | `EmptyState.vue` | lqk | 空数据 / 加载中 / 错误三态占位 |
+| `FeedbackPanel.vue` | lqk | 讲座评价面板，自包含列表与提交表单，挂在讲座详情页 |
+
 
 ### 8.4 交互约定
 
@@ -466,16 +480,17 @@ WAITLISTED ──转正──▶ REGISTERED ──签到──▶ CHECKED_IN ─
 
 | 需求 | 接口 | 页面 | owner | 状态 |
 |---|---|---|---|---|
-| FR-A01～A07 | `/auth/*` | 登录、个人中心 | zjx | ✅ / ⏳（个人中心） |
+| FR-A01～A07 | `/auth/*` | 登录、个人中心（含改密） | zjx | ✅ |
 | FR-A08 | `/auth/logout` | 顶栏退出 | zjx | ✅ |
 | FR-A09、A10 | `/users*`、拦截器 | 无页面（Knife4j 演示） | zjx | ✅ |
-| FR-L01～L08 | `/lectures*` | 讲座列表 / 详情 / 表单 | zjx | 后端 ✅ / 前端 ⬜ |
+| FR-L01～L08 | `/lectures*` | 讲座列表 / 详情 / 表单弹窗 | zjx | ✅ |
 | FR-R01～R09 | `/registrations*`、`/lectures/{id}/registrations` | 我的报名 / 报名详情 / 候补管理 | lhg | ✅ |
-| FR-C01～C04 | `/checkins*`、`/registrations/{id}/attended` | 签到核销 | lqk | ⏳ |
-| FR-F01～F03 | `/feedbacks*` | 报名详情内评价入口 | lqk | ⏳ |
-| FR-S01～S03 | `/stats/*` | 统计 | lqk | ⏳ |
+| FR-C01～C04 | `/checkins*`、`/registrations/{id}/attended` | 签到核销 | lqk | ✅ |
+| FR-F01～F03 | `/feedbacks*` | 讲座详情内评价面板 | lqk | ✅ |
+| FR-S01～S03 | `/stats/*` | 数据统计 | lqk | ✅ |
 | FR-O01 | `/health` | 无 | zjx | ✅ |
-| FR-O02～O04 | — | — | 全员 | ⏳ / ⬜ |
+| FR-O02 | compose + `k8s/*.yaml` | 无 | 全员 | 🟡 容器化 ✅ / K8s 未集群验证 |
+| FR-O03～O04 | — | — | 全员 | ⬜ |
 
 ---
 
@@ -521,10 +536,13 @@ WAITLISTED ──转正──▶ REGISTERED ──签到──▶ CHECKED_IN ─
 |---|---|---|---|
 | R-01 | `20xxx` 错误码在 `ResultCode` 与 `RegistrationErrorCodes` 两处定义（当前取值一致） | 改一处忘另一处会导致文档与返回码不符 | 已对齐取值并加注释；M5 统一收敛到 `ResultCode`，报名域常量改为引用 |
 | R-02 | ~~`feat/lqk-checkin` 的 `CurrentUserResolver` 保留请求头兜底~~ | 持学生 token 加 `X-User-Role: ADMIN` 即可越权 | **已解决**：4fa884e 删除该解析器，签到/评价/统计统一走 `common.UserContext`，不读请求头身份 |
-| R-03 | `feat/lqk-checkin` 写链路未闭环 | 签到、评价主流程后半段待报名域状态推进端口 | 只读列表与统计聚合已提交分支；写链路待 lhg 暴露 `REGISTERED→CHECKED_IN→ATTENDED→EVALUATED` 方法后接通，再走 PR 合并 |
-| R-04 | 种子数据 2002 标注"名额已满"，但只种了 3 条候补、没有 `REGISTERED` 记录 | 演示"名额已满"时页面仍显示剩余名额，叙事不自洽 | 二选一：补 `REGISTERED` 记录，或把 2002 的 `capacity` 调整为与候补数匹配 |
-| R-05 | 本机 MySQL 为 9.7.1，基线容器为 8.0.40 | 本机验证通过的新语法搬进容器可能失败 | DDL 只用 8.0 已有特性；容器化后再跑一遍冒烟 |
+| R-03 | ~~`feat/lqk-checkin` 写链路未闭环~~ | 签到、评价主流程后半段曾因端口无实现类返回 40002 | **已解决**：`registration/support/` 下补 `RegistrationReadPortAdapter`、`RegistrationTransitionPortAdapter`，2026-12-09 全链路实测通过（`status=EVALUATED`，`status_log` 四条完整） |
+| R-04 | ~~种子数据 2002 标注"名额已满"，但只种了 3 条候补、没有 `REGISTERED` 记录~~ | 演示"名额已满"时页面仍显示剩余名额，叙事不自洽 | **已解决**：2002 改为容量 2 + 2 正式 + 1 候补，状态同步为进行中；同时补齐 3007/3010 断链状态日志（15→28 条） |
+| R-05 | 本机 MySQL 为 9.7.1，基线容器为 8.0.40 | 本机验证通过的新语法搬进容器可能失败 | DDL 只用 8.0 已有特性；容器化后再跑一遍冒烟（已完成：容器内建库 + 种子导入 + 中文 HEX 校验通过） |
 | R-06 | 登录接口无失败次数限制 | 暴力破解成本低 | 课程范围内接受，报告中列入"已知限制" |
+| R-07 | 批量核销的"部分成功"语义不成立 | `transit` 标 `Propagation.MANDATORY`，某条在写库阶段抛异常会把外层事务标记 rollback-only，循环内 `catch` 阻止不了整体回滚 | 当前靠写前充分前置校验规避，并发下仍可能整批回滚；彻底修法是把每条核销拆到 `REQUIRES_NEW`，列为 M5 候选改动 |
+| R-08 | K8s PV/PVC 的 Bound 状态未在真实集群验证 | 清单三项严格对齐（`storageClassName`、`volumeName`、`claimRef`），但本机 `minikube` 不在 PATH、`kubectl` 无 current-context | M4 验收前需在可用集群执行 `kubectl apply` 并确认 `STATUS=Bound` |
+| R-09 | 跨模块用户只读端口未就绪 | `CheckinRecordVO.userName`、`RegistrationVO.userName` 恒为 `null`，列表"学生"列为空 | VO 与 Service 注释均已注明；如需显示需新增 `UserLookupPort` 实现，属可选增强 |
 
 ---
 
