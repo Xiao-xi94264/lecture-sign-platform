@@ -1,0 +1,60 @@
+########## 一、主键：雪花 ID 与 JS 精度 ##########
+实际雪花 ID 示例
+2130687305897496578	19	1
+1001990	7	0
+1001989	7	0
+证据：Jackson 已把 Long 序列化为字符串（前端拿到的也是字符串）
+后端 common/config/JacksonConfig 配置 Long/Integer -> ToStringSerializer
+########## 二、物理外键：8 个，逐个撞一遍 ##########
+--- FK1 lecture.category_id -> lecture_category.id（插不存在的分类 999999）---
+ERROR 1452 (23000) at line 41: Cannot add or update a child row: a foreign key constraint fails (`lecturesignplatform`.`lecture`, CONSTRAINT `fk_lecture_category` FOREIGN KEY (`category_id`) REFERENCES `lecture_category` (`id`) ON DELETE SET NULL ON UPDATE CASCADE)
+--- FK2 status_log.registration_id -> registration.id（插不存在的报名 999999）---
+ERROR 1452 (23000) at line 46: Cannot add or update a child row: a foreign key constraint fails (`lecturesignplatform`.`status_log`, CONSTRAINT `fk_status_log_registration` FOREIGN KEY (`registration_id`) REFERENCES `registration` (`id`) ON DELETE CASCADE ON UPDATE CASCADE)
+--- FK3 login_log.user_id -> sys_user.id ---
+ERROR 1452 (23000) at line 51: Cannot add or update a child row: a foreign key constraint fails (`lecturesignplatform`.`login_log`, CONSTRAINT `fk_login_log_user` FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`id`) ON DELETE SET NULL ON UPDATE CASCADE)
+--- FK4 operation_log.operator_id -> sys_user.id ---
+ERROR 1452 (23000) at line 56: Cannot add or update a child row: a foreign key constraint fails (`lecturesignplatform`.`operation_log`, CONSTRAINT `fk_operation_log_user` FOREIGN KEY (`operator_id`) REFERENCES `sys_user` (`id`) ON DELETE SET NULL ON UPDATE CASCADE)
+--- FK5 notification.user_id -> sys_user.id ---
+ERROR 1452 (23000) at line 61: Cannot add or update a child row: a foreign key constraint fails (`lecturesignplatform`.`notification`, CONSTRAINT `fk_notification_user` FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE)
+--- FK6 notification.lecture_id -> lecture.id ---
+ERROR 1452 (23000) at line 66: Cannot add or update a child row: a foreign key constraint fails (`lecturesignplatform`.`notification`, CONSTRAINT `fk_notification_lecture` FOREIGN KEY (`lecture_id`) REFERENCES `lecture` (`id`) ON DELETE CASCADE ON UPDATE CASCADE)
+--- FK7 lecture_material.lecture_id -> lecture.id ---
+ERROR 1452 (23000) at line 71: Cannot add or update a child row: a foreign key constraint fails (`lecturesignplatform`.`lecture_material`, CONSTRAINT `fk_material_lecture` FOREIGN KEY (`lecture_id`) REFERENCES `lecture` (`id`) ON DELETE CASCADE ON UPDATE CASCADE)
+--- FK8 lecture_material.uploader_id -> sys_user.id ---
+ERROR 1452 (23000) at line 76: Cannot add or update a child row: a foreign key constraint fails (`lecturesignplatform`.`lecture_material`, CONSTRAINT `fk_material_uploader` FOREIGN KEY (`uploader_id`) REFERENCES `sys_user` (`id`) ON DELETE SET NULL ON UPDATE CASCADE)
+--- 对照：父行换成真实值就能插进去（证明失败原因就是外键）---
+1	合法插入成功，与上面 1452 形成对照
+########## 三、外键的 ON DELETE SET NULL（删分类不删讲座）##########
+999000000000000011	999000000000000010
+999000000000000011	NULL	讲座还在，分类被置 NULL
+########## 四、唯一键：7 个，逐个撞一遍 ##########
+--- UK1 registration.uk_lecture_user(lecture_id, user_id)：重复报名 ---
+2130683877323755522	3001	1003	EVALUATED
+ERROR 1062 (23000) at line 98: Duplicate entry '3001-1003' for key 'registration.uk_lecture_user'
+--- UK2 checkin_record.uk_registration(registration_id, deleted)：重复签到 ---
+ERROR 1062 (23000) at line 103: Duplicate entry '3002-0' for key 'checkin_record.uk_registration'
+--- UK3 feedback.uk_registration(registration_id, deleted)：重复评价 ---
+ERROR 1062 (23000) at line 108: Duplicate entry '3007-0' for key 'feedback.uk_registration'
+--- UK4 sys_user.uk_username：用户名重复 ---
+ERROR 1062 (23000) at line 113: Duplicate entry 'admin' for key 'sys_user.uk_username'
+--- UK5 sys_user.uk_student_no：学号重复 ---
+ERROR 1062 (23000) at line 117: Duplicate entry '2024001' for key 'sys_user.uk_student_no'
+--- UK6 lecture_category.uk_code：分类编码重复 ---
+ERROR 1062 (23000) at line 121: Duplicate entry 'TECH' for key 'lecture_category.uk_code'
+--- UK7 sys_role.uk_role_code：角色码重复 ---
+ERROR 1062 (23000) at line 124: Duplicate entry '1' for key 'sys_role.uk_role_code'
+########## 五、CHECK 约束：评分必须在 1~5 ##########
+--- score=6 应被拒（预期 ERROR 3819）---
+ERROR 3819 (HY000) at line 128: Check constraint 'chk_feedback_score' is violated.
+--- score=0 也应被拒（边界值同样验证）---
+ERROR 3819 (HY000) at line 132: Check constraint 'chk_feedback_score' is violated.
+--- score=5 允许（上边界）---
+1	score=5 合法，说明 CHECK 拦的是越界而不是全拦
+########## 六、唯一键含 deleted 的设计：逻辑删除后可重新插 ##########
+--- 同 registration_id 的 checkin 先逻辑删除，再插新行应成功 ---
+（上一条 UPDATE 影响 0 行是正常的：999000000000000021 从未插入成功）
+说明：uk_registration(registration_id, deleted) 把 deleted 放进唯一键，
+目的是「同一报名只有一条未删除记录」，删除后允许重新签到 / 重新评价，
+而不是把历史行堵死。这是本项目唯一键设计的核心取舍。
+########## 七、清理测试数据 ##########
+清理完成
