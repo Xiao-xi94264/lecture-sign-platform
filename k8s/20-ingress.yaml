@@ -1,0 +1,43 @@
+# ============================================================
+# Ingress 路由（owner: lqk）
+# ============================================================
+# 访问入口：http://lecture-sign-platform.course.local
+# 本机 hosts 需加一条：<minikube ip>  lecture-sign-platform.course.local
+#
+# 路由分流：
+#   /api/**  → 后端 Service lecture-sign-platform-backend:8080（原样转发，
+#              后端 context-path 已是 /api，不要配 rewrite-target 剥掉前缀）
+#   /**      → 前端 Service lecture-sign-platform-frontend:80（Nginx 静态资源）
+# 前端 nginx.conf 内部也有 /api 反代到后端，两条链路互为兜底。
+#
+# 前置：minikube addons enable ingress
+# 校验：kubectl -n lecture-sign-platform get ingress lecture-sign-platform-ingress
+# ============================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: lecture-sign-platform-ingress
+  namespace: lecture-sign-platform
+  labels:
+    app.kubernetes.io/name: lecture-sign-platform
+    app.kubernetes.io/part-of: lecture-sign-platform
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: lecture-sign-platform.course.local
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: lecture-sign-platform-backend
+                port:
+                  number: 8080
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: lecture-sign-platform-frontend
+                port:
+                  number: 80

@@ -2,6 +2,7 @@
 
 > 对应评分项：**B1 需求与数据库设计（8 分）**。
 > 本文档描述库表结构、索引设计与其支撑的查询，所有内容与 `database/modules/` 下的 DDL 一一对应，不写"计划中的设计"当既成事实。
+> 主笔：lqk；01 分片由 zjx、02 分片由 lhg 补充，表结构以 `database/modules/` 下分片 SQL 为准。
 
 ## 0. 当前状态
 
@@ -9,11 +10,11 @@
 |---|---|---|
 | `01_zjx_user_lecture.sql` | `sys_role`、`sys_user`、`lecture` | ✅ 已定稿并入库 |
 | `02_lhg_registration.sql` | `registration`、`status_log` | ✅ 已定稿并入库 |
-| `03_lqk_checkin_feedback.sql` | `checkin_record`、`feedback` | ⬜ 待补（lqk，M2 完成） |
+| `03_lqk_checkin_feedback.sql` | `checkin_record`、`feedback` | ✅ 已定稿（lqk） |
 
-已建 5 张表、共 14 个二级索引（其中 4 个唯一键）。第 6、7 两张表的设计约束见第 7 节，等 `03` 分片补齐后合并本文档。
+已建 7 张表。第 3~7 节按表给出字段定义、索引与设计决策。
 
-**数据量**：`sys_role` 为角色字典，按业务实际只有 3 条（学生 / 主办方 / 管理员），不硬凑假角色以免污染 `Role` 枚举与前端 `meta.roles`；老师要求的"每表 ≥10 条"由 `sys_user`（10 条）、`lecture`（10 条）、`registration`（13 条）承担。
+**数据量**：`sys_role` 为角色字典，按业务实际只有 3 条（学生 / 主办方 / 管理员），不硬凑假角色以免污染 `Role` 枚举与前端 `meta.roles`；老师要求的"每表 ≥10 条"由 `sys_user`（10 条）、`lecture`（10 条）、`registration`（12 条）承担。
 
 ## 1. 全库统一约定
 
@@ -38,8 +39,8 @@ erDiagram
     SYS_USER ||--o{ REGISTRATION : "user_id 报名"
     LECTURE ||--o{ REGISTRATION : "lecture_id"
     REGISTRATION ||--o{ STATUS_LOG : "registration_id 流转日志"
-    REGISTRATION ||--o| CHECKIN_RECORD : "一期最多一次签到（待建）"
-    REGISTRATION ||--o| FEEDBACK : "一期最多一次评价（待建）"
+    REGISTRATION ||--|| CHECKIN_RECORD : "一期最多一次签到"
+    REGISTRATION ||--o| FEEDBACK : "一期最多一次评价"
 
     SYS_ROLE {
         BIGINT id PK
@@ -81,10 +82,19 @@ erDiagram
     CHECKIN_RECORD {
         BIGINT id PK
         BIGINT registration_id FK
+        BIGINT lecture_id FK "冗余按场统计"
+        VARCHAR checkin_code
+        DATETIME checkin_time
+        TINYINT checkin_method
+        BIGINT operator_id
     }
     FEEDBACK {
         BIGINT id PK
         BIGINT registration_id FK
+        BIGINT lecture_id FK "冗余按场统计"
+        TINYINT score "1~5"
+        VARCHAR content
+        TINYINT anonymous
     }
 ```
 
@@ -96,7 +106,8 @@ sys_user 1 ──< lecture         organizer_id：一个主办方创建多场讲
 sys_user 1 ──< registration    user_id：一个学生有多条报名
 lecture  1 ──< registration    lecture_id：一场讲座有多条报名
 registration 1 ──< status_log  registration_id：一张报名单有多条流转记录
-registration 1 ──1 checkin_record / feedback（待建，依赖 registration.id）
+registration 1 ──1 checkin_record（一对一）
+registration 1 ──0|1 feedback（一对零或一，未听讲/未评价为空）
 ```
 
 **注意 `status_log` 与 `registration` 是一对多而不是一对一**：一张报名单会经历 `WAITLISTED → REGISTERED → CHECKED_IN → ATTENDED → EVALUATED → ARCHIVED` 多次流转，每次都要留痕，这是 B4 评分项"每次流转都有记录"的落点。
@@ -139,9 +150,9 @@ registration 1 ──1 checkin_record / feedback（待建，依赖 registration.
 
 **三个容易踩的点，写在这里避免以后有人"顺手优化"掉：**
 
-1. **两个唯一键都**不包含 `deleted`。** 逻辑删除后用户名与学号不可复用——否则一个已注销的 `stu2024001` 被别人注册走，历史报名单上的姓名与学号会指向错误的人，这种数据错乱在统计与归档时无法修复。
+1. **两个唯一键都不包含 `deleted`。** 逻辑删除后用户名与学号不可复用——否则一个已注销的 `stu2024001` 被别人注册走，历史报名单上的姓名与学号会指向错误的人，这种数据错乱在统计与归档时无法修复。
 2. **`student_no` 是"可空唯一"**。MySQL 的唯一索引允许多行 `NULL`，所以主办方与管理员可以不填学号而不互相冲突。
-3. **注册查重必须绕开 `deleted = 0` 过滤**，用 `UserMapper` 里的手写 `count`（`SELECT COUNT(*) ... WHERE username = ?`，不带 `deleted` 条件）。若直接用 MyBatis-Plus 的 `selectCount`，逻辑删除的记录会被过滤掉、判定为"不存在"，随后 `INSERT` 撞唯一键抛 `DuplicateKeyException`，接口返回 500 而不是"用户名已存在"。这个问题实测出现过，所以两条手写 `count` 留在 Mapper 里并加了注释。
+3. **注册查重必须绕开 `deleted = 0` 过滤**，用 `UserMapper` 里的手写 `count`（`SELECT COUNT(*) ... WHERE username = ?`，不带 `deleted` 条件）。若直接用 MyBatis-Plus 的 `selectCount`，逻辑删除的记录会被过滤掉、判定为"不存在"，随后 `INSERT` 撞唯一键抛 `DuplicateKeyException`，接口返回 500 而不是"用户名已存在"。
 
 ## 5. `lecture` —— 讲座
 
@@ -226,20 +237,78 @@ registration 1 ──1 checkin_record / feedback（待建，依赖 registration.
 
 **这张表没有 `update_time` 是刻意的**——它只追加、从不修改。把"日志不可变"写进表结构，比写在文档里更有效。同理，`registration.status` 的每一次变更都必须由 `RegistrationStateMachine.transit()` 统一下手并写入本表，`auth` / `lecture` / `checkin` 三个域禁止直接 `UPDATE registration`，否则时间线会出现断点。
 
-## 7. 待补：`checkin_record` / `feedback`（lqk，M2）
+## 7. `checkin_record` / `feedback` —— 签到核销与评价（lqk 域）
 
-这两张表由 `03` 分片负责，当前仍是 TODO。汇总时**只记录约束，不代写字段**，避免与作者的实际设计冲突。已明确的约束：
+### 7.1 `checkin_record` 签到核销记录
 
-1. 两张表都**依赖 `registration.id`**，不直接依赖 `user_id + lecture_id`。否则报名规则一变（例如允许一人多报、或改为一讲座一单），两张表都要跟着改。
-2. `feedback` 的评分字段限制在 1~5，通过 `CHECK` 约束或 Service 校验，统计页的"平均分"直接依赖这个范围。
-3. 统计接口只读三张表（`registration` + `checkin_record` + `feedback`），不写。
-4. 与 `registration` 的关系应为**一对一**（一张报名单最多一次签到、一次评价），用唯一键 `UNIQUE(registration_id)` 表达，而不是靠 Service 层判重。
+记录学生在现场完成签到核销的凭证。一条有效报名记录对应一条签到记录，是到场率统计的签到侧数据源。
 
-补齐后需要在本文件更新：第 0 节状态表、第 2 节 ER 图（把 `（待建）` 标注去掉）、新增 7.1/7.2 两节字段表。
+**字段定义**
+
+| 字段名 | 类型 | 可空 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | BIGINT | 否 | — | 主键，雪花算法生成 |
+| `registration_id` | BIGINT | 否 | — | 报名记录 ID，关联 `registration.id`，**核心关联键** |
+| `lecture_id` | BIGINT | 否 | — | 讲座 ID（冗余，按讲座统计 / 列表展示用） |
+| `checkin_code` | VARCHAR(32) | 是 | NULL | 本次核销使用的签到码（审计留存；自助签到可为空） |
+| `checkin_time` | DATETIME | 否 | — | 签到时间 |
+| `checkin_method` | TINYINT | 否 | `1` | 签到方式：`1` 自助签到 / `2` 主讲人手动核销 / `3` 批量核销 |
+| `operator_id` | BIGINT | 是 | NULL | 核销操作人 ID（主讲人 / 管理员）；学生自助签到时为空 |
+| `create_time` | DATETIME | 否 | `CURRENT_TIMESTAMP` | 创建时间，MP 自动填充 |
+| `update_time` | DATETIME | 否 | `CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP` | 更新时间，MP 自动填充 |
+| `deleted` | TINYINT | 否 | `0` | 逻辑删除：0 正常 / 1 已删除 |
+
+**索引与约束**
+
+| 名 | 类型 | 字段 | 作用 |
+|---|---|---|---|
+| `PRIMARY` | 主键 | `(id)` | 主键 |
+| `uk_registration` | 唯一索引 | `(registration_id, deleted)` | 同一报名记录只能签到一次；组合 `deleted` 以兼容逻辑删除 |
+| `idx_lecture` | 普通索引 | `(lecture_id)` | 按讲座维度查询、聚合签到数 |
+| `idx_checkin_time` | 普通索引 | `(checkin_time)` | 按时间范围统计到场率、签到时段分布 |
+
+**设计要点**
+
+- 关联键选 `registration_id` 而不是 `user_id + lecture_id`：报名规则若调整，只需维护报名单一处，签到记录不必跟着改。
+- `lecture_id` 为冗余列：统计页按讲座聚合签到数时直接走 `idx_lecture`，省去回联 `registration`。
+- `checkin_method` 区分三种核销渠道，`operator_id` 仅在手动 / 批量核销时记录操作人，便于审计追责。
+
+### 7.2 `feedback` 讲座评价
+
+记录已听讲学生对某场讲座的评分与评语。一条有效报名记录对应一条评价，是讲座平均分、评分分布统计的数据源。
+
+**字段定义**
+
+| 字段名 | 类型 | 可空 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | BIGINT | 否 | — | 主键，雪花算法生成 |
+| `registration_id` | BIGINT | 否 | — | 报名记录 ID，关联 `registration.id`，**核心关联键** |
+| `lecture_id` | BIGINT | 否 | — | 讲座 ID（冗余，按讲座算均分 / 列表用） |
+| `score` | TINYINT | 否 | — | 评分，取值 `1` ~ `5`，受 CHECK 约束限制 |
+| `content` | VARCHAR(500) | 是 | NULL | 评语，可空（允许只打分不写评语） |
+| `anonymous` | TINYINT | 否 | `0` | 是否匿名：`0` 否 / `1` 是；匿名时列表不展示评价人 |
+| `create_time` | DATETIME | 否 | `CURRENT_TIMESTAMP` | 创建时间，MP 自动填充 |
+| `update_time` | DATETIME | 否 | `CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP` | 更新时间，MP 自动填充 |
+| `deleted` | TINYINT | 否 | `0` | 逻辑删除：0 正常 / 1 已删除 |
+
+**索引与约束**
+
+| 名 | 类型 | 字段 | 作用 |
+|---|---|---|---|
+| `PRIMARY` | 主键 | `(id)` | 主键 |
+| `uk_registration` | 唯一索引 | `(registration_id, deleted)` | 一条报名记录只能提交一条评价；组合 `deleted` 兼容逻辑删除 |
+| `idx_lecture` | 普通索引 | `(lecture_id)` | 按讲座聚合平均分、评分分布、评价列表 |
+| `chk_feedback_score` | CHECK 约束 | `score BETWEEN 1 AND 5` | 数据库层兜底评分范围，统计平均分依赖此区间 |
+
+**设计要点**
+
+- 评分范围在数据库层用 CHECK 约束兜底，Service 层再做一次校验；超出 `1~5` 的值在入库阶段即被拦截。
+- `anonymous` 仅影响前端列表是否展示评价人，不影响评分聚合；后端返回评价列表时需按匿名标记决定是否带出评价人信息。
+- `content` 长度上限 500，允许为空，对应"只打分不写评语"的场景。
 
 ## 8. 索引与"为什么不是越多越好"
 
-全库 14 个二级索引，每一条都能对应到具体接口（见各表"支撑的查询"列）。没有为了"看起来专业"而加的冗余索引：
+全库二级索引，每一条都能对应到具体接口（见各表"支撑的查询"列）。没有为了"看起来专业"而加的冗余索引：
 
 - 没有给 `lecture.title` 加全文索引：列表页的 `keyword` 是 `LIKE '%x%'`，前缀模糊匹配用不上 B+Tree 索引，这是**已知的取舍**——数据量在千级以内，全表扫描可接受；若将来要优化，正确方向是引入全文索引或外部搜索引擎，而不是给 `title` 加一个用不上的普通索引。
 - 没有给 `registration.status` 单独建索引：它永远和 `user_id` 或 `lecture_id` 一起出现在 `WHERE` 里，单独索引会被复合索引覆盖。
@@ -251,5 +320,4 @@ registration 1 ──1 checkin_record / feedback（待建，依赖 registration.
 |---|---|---|
 | 2026-12-01 | 三份分片拆分编写，01/02 完成 | 建立 5 表 |
 | 2026-12-07 | `LectureStatus` 改为 6 态（删 `CANCELLED`，按流转顺序重排 0~5） | `lecture.status` 的 code 语义随之调整，seed 已同步 |
-| 2026-12-07 | 汇总本文档 | — |
-| 待补 | `03` 分片 2 表 | 见第 7 节 |
+| 2026-12-07 | 汇总本文档；`03` 分片 `checkin_record` / `feedback` 定稿并入 | 7 表全部落地 |

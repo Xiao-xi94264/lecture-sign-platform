@@ -1,0 +1,35 @@
+=== 统计接口后端角色二次校验实测证据（lqk） ===
+采集时间：2026-12-08 11:50:23
+采集方式：本机直起后端（java -cp 直跑，Tomcat 8080，context-path /api），MySQL 本机实例 3306；非容器 / 集群环境。
+背景：统计页前端路由 meta.roles = [2 主办方, 3 管理员]。按规范后端必须再做一次角色校验，前端守卫不能替代。
+      StatsService.overview / lectureStats / attendanceRate 入口统一调用 requireOrganizerOrAdmin()，
+      学生（role 1）直接调统计接口抛 ResultCode.FORBIDDEN(40004 无权限)。
+
+前置探活：
+  GET /api/health
+  响应：code=0，data.database=UP，data.service=lecture-sign-platform-backend
+
+--- 用例 1：学生越权（role 1，期望 code=40004）---
+  登录：POST /api/auth/login  username=stu2024001  password=LSP@2026  → code=0，签发学生 JWT
+  请求：GET /api/stats/overview  Authorization: Bearer <studentToken>
+  实测响应：{"code":40004,"msg":"没有操作权限","data":null}
+  结论：学生访问全站统计被后端拒绝，符合预期。
+
+--- 用例 2：主办方正常访问（role 2，期望 code=0）---
+  登录：POST /api/auth/login  username=teacher01  password=LSP@2026  → code=0
+  请求：GET /api/stats/overview  Authorization: Bearer <teacherToken>
+  实测响应：{"code":0,"data":{"totalLectures":"10","totalRegistrations":"6","totalCheckins":"7",
+            "totalFeedbacks":"2","attendanceRate":116.67,"avgScore":4.5}}
+  结论：主办方可正常读取总览聚合，校验未误伤。
+
+--- 用例 3：管理员正常访问（role 3，期望 code=0）---
+  登录：POST /api/auth/login  username=admin  password=LSP@2026  → code=0
+  请求：GET /api/stats/attendance-rate  Authorization: Bearer <adminToken>
+  实测响应：code=0，data 条数=4（2001 / 2003 / 2005 / 2006 到场率）
+  结论：管理员可正常读取到场率列表，校验未误伤。
+
+口径备注：
+  - 错误码 40004 复用通用 FORBIDDEN；未登录仍由 JWT 拦截器抛 40003，不在本文件范围。
+  - 控制台中文 msg 乱码为 PowerShell 控制台编码所致，落盘以响应 code 与 JSON 字段为准。
+  - 到场率 116.67% 源于种子自洽瑕疵（3010 已归档仍有签到、3001/3011/3012 状态未推进），
+    种子修正归属 lhg，统计代码口径本身无误。

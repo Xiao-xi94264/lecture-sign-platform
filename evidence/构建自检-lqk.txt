@@ -1,0 +1,49 @@
+构建自检记录（lqk 份）  采集时间：2026-12-08
+说明：本记录仅证明源码可在本机独立编译/构建通过，不替代容器镜像、Compose 编排与集群部署证据。
+
+[环境版本]
+java    : openjdk 17.0.21.1
+node    : v22.23.2
+npm     : 10.9.8
+
+[后端编译]
+命令：backend/mvnw.cmd -q clean compile -DskipTests
+退出码：0
+产物：target/classes 下 99 个 .class
+
+[前端构建]
+命令：frontend/npm run build
+退出码：0
+产物：dist 共 40 个文件，约 2521.6 KB
+
+[备注]
+- 后端镜像 lsp-api:v1 依赖 zjx 落地的 backend/Dockerfile，当前尚未构建。
+- 前端镜像 lsp-web:v1 的多阶段构建在 Docker 环境就绪后执行，本记录不含镜像层信息。
+
+[2026-12-08 复核]
+- 后端 mvnw clean compile：退出码 0。
+- 前端 npm run build：退出码 0，Checkin / Stats / Profile 等页面产物均生成。
+- 本轮改动仅：需求文档签到/统计权限口径对齐、签到码 30001 比对 TODO 注释与报名/讲座端口缺口登记；未改业务表与接口签名。
+
+[2026-12-08 第七轮复核]
+- 只读复核：报名只读/推进端口适配 Bean 仍由报名域（lhg）提供，后端无 implements 类，写链路接通卡点不变；03 DDL 与 checkin_record/feedback 实体字段、唯一键、CHECK 约束一致；compose/ingress/hpa 清单与基线口径一致；StatsMapper 有效报名状态集合、报名/签到/评价时间列与到场率/均分口径正确；JWT 拦截器白名单、全局异常处理与三域角色二次校验链路完备。
+- 契约核对：9 个 lqk 接口路径、DTO 字段与 docs/api-test 三份 .http、frontend/src/api 封装逐一对应一致。
+- 本轮改动：前端统计页总览卡片补日期范围透传（getOverview 接收 params，抽 rangeParams 与到场率接口复用同一日期参数）；05 证据 README 运行记录条目编号引用顺延修正。
+- 前端 npm run build：退出码 0（Vite 14.89s），Stats 等页面产物生成；本轮未改后端 Java，后端 mvnw clean compile 复核退出码 0。
+[2026-12-08 第八轮复核]
+- 通读后端 checkin/feedback/stats 三域 Service/实体/VO/DTO/错误码、前端页面/组件/路由/拦截器、文档口径与版本锁定表；报名只读/推进端口适配 Bean 仍由报名域（lhg）提供，写链路接通卡点不变。
+- 契约与口径：9 个 lqk 接口路径、DTO/VO 字段、错误码段位（30xxx/31xxx/32xxx）与 requirements、业务流文档、三份 .http、前端 api 封装逐一对应；BR-09 有效报名状态集合与 StatsMapper 到场率/均分口径一致。
+- 本轮改动：FeedbackPanel.vue 提交 catch 去除拦截器已统一弹出的重复 ElMessage.error（lqk 自有页面 catch 均为空 catch）；business-flow-record-lqk.md、business-flow-record.md、stats.http 补总览 startDate/endDate 参数标注。
+- 安全扫描：仓库内 password/secret/token 命中项均为字段名、注释、change_me/${VAR} 占位或 Secret example，无真实密码/令牌硬编码；jwt.secret 走 ${JWT_SECRET:} 环境变量占位。
+- 前端 npm run build：退出码 0（Vite 23.03s），Checkin/Stats/Profile 等页面产物生成；本轮未改后端 Java。
+[2026-12-08 第九轮：后端打包自检 + VM 集群底座复查]
+- 后端打包：backend/mvnw.cmd clean package -DskipTests，退出码 0；产物 target/lecture-sign-platform-backend.jar（40,911,776 字节 ≈ 39.0 MB，Spring Boot fat jar）。
+- 前端构建：npm run build 退出码 0，Checkin / Stats / Profile / NotFound 等页面产物生成。
+- VM（lqk，192.168.184.154）仓库重新同步至主机 HEAD 7134fee；集群底座复查：节点 minikube Ready v1.37.0，metrics-server 1/1 Running，ingress-nginx-controller 1/1 Running，flannel 1/1 Running。
+- k8s/ 全量 client dry-run 复跑：11 个资源（namespace / configmap / secret / 3 deployment / 3 service / ingress / hpa）语法全通过。
+- 阻塞确认：集群当前无任何 PVC/PV；10-mysql-deploy 引用 PVC lecture-sign-platform-mysql-pvc，但 03-mysql-pv.yaml / 04-mysql-pvc.yaml 归 zjx 尚未交付，真实 apply 前 MySQL 卷无法绑定；后端镜像 lsp-api:v1/v2 依赖 zjx 的 backend/Dockerfile 尚未交付。以上两项不归 lqk 直改，相关运行证据待前置解除后采集。
+[2026-12-08 第十六轮：提交后最终回归]
+- 后端 mvnw clean compile -DskipTests：退出码 0，三域编译通过。
+- 前端 npm run build（Vite 5.4.11）：退出码 0，15.62s，2105 模块转换，dist 39 个产物；Checkin / Stats / Profile / NotFound / EmptyState 等 lqk 页面 chunk 齐全。
+- 构建告警核查：无 Error、无其他 Warning；唯一一条 (!) 为 router/index.js 同时被 main.js 静态导入、被 request.js 以动态导入解循环依赖并存的分包提示，不拆独立 chunk，不影响运行与功能，属预期，不改动入口引入方式。
+- 本轮未改业务代码，仅补录文档与贡献表回填。

@@ -114,6 +114,13 @@
           <span class="sub">查看报名名单、候补队列、审核与名额转正</span>
         </div>
       </el-card>
+
+      <!-- 评价面板（lqk）：评价列表公开；提交表单仅本人报名单的学生视角展示 -->
+      <FeedbackPanel
+        :lecture-id="lecture.id"
+        :registration-id="myRegistration?.id"
+        :can-feedback="isStudent"
+      />
     </template>
 
     <LectureForm
@@ -131,6 +138,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import StatusTag from '@/components/StatusTag.vue'
 import LectureForm from './LectureForm.vue'
+import FeedbackPanel from '@/components/FeedbackPanel.vue'
 import { canOperate, transitionsOf, transitionTip } from './rules'
 import { changeLectureStatus, deleteLecture, getLectureDetail } from '@/api/lecture'
 import { cancelRegistration, getMyRegistrations, registerLecture } from '@/api/registration'

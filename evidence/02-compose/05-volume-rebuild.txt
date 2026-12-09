@@ -1,0 +1,83 @@
+====================================================================
+C-5  数据卷持久化验证（A2 硬验收点，owner: lqk）
+====================================================================
+采集时间：2026-12-08 15:35–15:45 (CST, UTC+8)
+执行环境：现成 VMware 虚拟机 lqk（Ubuntu 22.04.5 LTS）
+          Docker 29.8.0，mysql:8.0.40 容器镜像
+仓库版本：HEAD 2937079（feat/lqk-checkin）
+判据：删除的是 MySQL 容器，不是具名卷；具名卷
+      lecture-sign-platform-mysql-data 保留，重建后表与种子数据不丢。
+
+--------------------------------------------------------------------
+一、验证命令序列（对应 README 02-compose/C-5）
+--------------------------------------------------------------------
+# 1. 启动 MySQL（默认 profile 仅起 mysql），等待健康检查 healthy
+docker compose up -d mysql
+#    轮询 docker inspect --format '{{.State.Health.Status}}' lecture-sign-platform-mysql
+#    结果：约第 9 次轮询 health=healthy
+
+# 2. 重建前：记录表清单与各表行数
+docker compose exec -T mysql mysql -ulsp -pchange_me LectureSignPlatform \
+  -N -e "SELECT '<表名>', COUNT(*) FROM <表名>;"
+
+# 3. 停掉并删除 MySQL 容器（具名卷 mysql-data 不删）
+docker compose stop mysql
+docker compose rm -f mysql
+
+# 4. 确认卷仍在，并查看卷内数据目录
+docker volume ls | grep lecture-sign-platform
+#    local  lecture-sign-platform-mysql-data
+#    卷内可见 LectureSignPlatform/ 目录、#innodb_redo、binlog.* 等
+
+# 5. 重建 MySQL 并等待 healthy
+docker compose up -d mysql
+#    约第 3 次轮询 health=healthy
+
+# 6. 重建后：再次记录表清单与各表行数，与重建前比对
+
+--------------------------------------------------------------------
+二、重建前 / 重建后行数对比
+--------------------------------------------------------------------
+表名              重建前(行数)   重建后(行数)   结论
+----------------  -----------   -----------   ----------------
+sys_role                3             3          一致
+sys_user               10            10          一致
+lecture                10            10          一致
+registration           12            12          一致
+status_log             15            15          一致
+checkin_record          7             7          一致
+feedback                2             2          一致
+
+表清单（重建后）：checkin_record / feedback / lecture / registration /
+                  status_log / sys_role / sys_user，共 7 张，与重建前一致。
+
+--------------------------------------------------------------------
+三、种子记录抽验（重建后可读）
+--------------------------------------------------------------------
+用户：
+  id    username      role_code  real_name
+  1001  admin         3          系统管理员
+  1002  teacher01     2          李明
+  1003  stu2024001    1          王一
+  1004  stu2024002    1          李二
+  1005  stu2024003    1          张勇
+
+讲座：
+  id    title                          status
+  2001  微服务架构与云原生实践          4
+  2002  前端工程化与 Vue3 实战          1
+  2003  数据结构与算法竞赛经验分享       4
+  2004  大学生创新创业训练计划宣讲       4
+  2005  数据库原理与 MySQL 调优          5
+
+数据库版本：8.0.40（与 env-baseline 容器版本对齐）
+
+--------------------------------------------------------------------
+四、观察结论
+--------------------------------------------------------------------
+1. 删除 MySQL 容器后，具名卷 lecture-sign-platform-mysql-data 未被删除；
+   重建容器挂载同一具名卷，7 张表与全部种子数据完整保留，行数前后完全一致。
+2. 符合 A2「容器重建后数据不丢」验收点：持久化依赖具名数据卷，而非容器层
+   或匿名卷；容器可销毁重建，数据不随容器消失。
+3. 本验证只涉及 MySQL 单服务；backend / frontend 容器与镜像构建证据
+   受后端 Dockerfile（归 zjx）落地进度约束，状态见 ../00-环境前置状态-lqk.md。
