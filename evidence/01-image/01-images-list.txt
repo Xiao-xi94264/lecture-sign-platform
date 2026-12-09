@@ -1,0 +1,35 @@
+====================================================================
+I-1  镜像清单与体积（双镜像按合并后代码重建）
+====================================================================
+采集时间：2026-12-09 16:11
+仓库版本：efd2a57（feat/zjx-m2-closeout）
+来源命令：
+    docker images | grep lsp
+    docker image inspect lsp-api:v1 --format '{{.Config.User}} {{.Config.Entrypoint}}'
+    docker image inspect lsp-web:v1 --format '{{.Config.Entrypoint}}'
+
+--------------------------------------------------------------------
+一、镜像清单
+--------------------------------------------------------------------
+REPOSITORY                                           TAG                  IMAGE ID       CREATED             SIZE
+lsp-web                                              v1                   17d28cdd9ad3   About an hour ago   75.5MB
+lsp-api                                              v1                   127927ec0b0e   About an hour ago   542MB
+
+--------------------------------------------------------------------
+二、关键配置
+--------------------------------------------------------------------
+lsp-api:v1  User=lsp
+lsp-api:v1  Entrypoint=[sh -c exec java $JAVA_OPTS -jar /app/app.jar]
+lsp-api:v1  Healthcheck=[CMD-SHELL curl -fsS http://127.0.0.1:8080/api/health || exit 1]
+lsp-api:v1  BaseOS=ubuntu
+lsp-web:v1  Entrypoint=[/docker-entrypoint.sh]
+lsp-web:v1  Healthcheck=[CMD-SHELL wget -qO- http://127.0.0.1/healthz || exit 1]
+
+--------------------------------------------------------------------
+三、观察结论
+--------------------------------------------------------------------
+1. 后端镜像 542MB：多阶段构建，build 阶段 maven:3.9.9-eclipse-temurin-17 编译，
+   run 阶段 eclipse-temurin:17.0.13_11-jre-jammy，仅保留 JRE + jar。
+2. 前端镜像 75.5MB：node:22 构建 dist，nginx:alpine 托管，体积来自 nginx 基础层。
+3. 后端以非 root（uid/gid 1001）运行，入口为 sh -c 'exec java $JAVA_OPTS -jar /app/app.jar'，
+   用 exec 保证 java 成为 1 号进程，SIGTERM 能直达 JVM 触发优雅停机。

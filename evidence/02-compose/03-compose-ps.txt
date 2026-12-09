@@ -1,0 +1,33 @@
+====================================================================
+C-3  Compose 服务状态（三服务健康）
+====================================================================
+采集时间：2026-12-09 16:11    
+执行环境：Windows 11 + Docker Desktop（WSL2 后端）
+仓库版本：efd2a57（feat/zjx-m2-closeout）
+来源命令：
+    docker compose --profile full ps
+    docker ps --filter name=lecture-sign-platform
+
+--------------------------------------------------------------------
+一、compose ps 输出
+--------------------------------------------------------------------
+NAME                             IMAGE          COMMAND                   SERVICE    CREATED             STATUS                       PORTS
+lecture-sign-platform-backend    lsp-api:v1     "sh -c 'exec java $J…"   backend    About an hour ago   Up About an hour (healthy)   8080/tcp
+lecture-sign-platform-frontend   lsp-web:v1     "/docker-entrypoint.…"   frontend   About an hour ago   Up About an hour (healthy)   0.0.0.0:8081->80/tcp, [::]:8081->80/tcp
+lecture-sign-platform-mysql      mysql:8.0.40   "docker-entrypoint.s…"   mysql      About an hour ago   Up About an hour (healthy)   0.0.0.0:3307->3306/tcp, [::]:3307->3306/tcp
+
+--------------------------------------------------------------------
+二、docker ps 输出（含端口映射）
+--------------------------------------------------------------------
+NAMES                            STATUS                       PORTS
+lecture-sign-platform-frontend   Up About an hour (healthy)   0.0.0.0:8081->80/tcp, [::]:8081->80/tcp
+lecture-sign-platform-backend    Up About an hour (healthy)   8080/tcp
+lecture-sign-platform-mysql      Up About an hour (healthy)   0.0.0.0:3307->3306/tcp, [::]:3307->3306/tcp
+
+--------------------------------------------------------------------
+三、观察结论
+--------------------------------------------------------------------
+1. mysql / backend / frontend 三服务均 Up 且 (healthy)，无 Restarting 或 Exited。
+2. 端口映射：mysql 3307->3306（宿主 3306 被本机 MySQL 9.7.1 占用，故错开）；
+   frontend 8081->80；backend 仅容器内 8080，由 frontend 容器经 compose 网络反代。
+3. 健康检查由各镜像 HEALTHCHECK 驱动：backend 打 /api/health，mysql 走 mysqladmin ping。
