@@ -67,7 +67,13 @@ CREATE TABLE `status_log` (
   `create_time`     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_registration_time` (`registration_id`, `create_time`),
-  KEY `idx_create_time` (`create_time`)
+  KEY `idx_create_time` (`create_time`),
+  -- 域内物理外键（2026-12-09 定稿）：状态日志必须依附于一条真实报名单。
+  -- 与 01/04 分片口径一致 —— 域内物理、跨域逻辑。
+  -- registration 被物理删除时日志一并清除；逻辑删除不受影响（不触发外键动作）。
+  CONSTRAINT `fk_status_log_registration`
+    FOREIGN KEY (`registration_id`) REFERENCES `registration` (`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_0900_ai_ci

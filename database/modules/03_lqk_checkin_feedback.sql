@@ -19,9 +19,16 @@
 -- ============================================================
 
 -- ------------------------------------------------------------
+-- 反序删除（2026-12-09 修正：原来用 CREATE TABLE IF NOT EXISTS，重跑分片时
+-- 旧表不会被重建，改了字段也生效不了。现在与 01/02/04 统一为 DROP + CREATE）
+-- ------------------------------------------------------------
+DROP TABLE IF EXISTS `feedback`;
+DROP TABLE IF EXISTS `checkin_record`;
+
+-- ------------------------------------------------------------
 -- 签到核销记录：一条有效报名记录对应一条签到记录（uk_registration）
 -- ------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS checkin_record (
+CREATE TABLE `checkin_record` (
     id              BIGINT       NOT NULL COMMENT '主键（雪花算法生成）',
     registration_id BIGINT       NOT NULL COMMENT '报名记录 ID，关联 registration.id（核心关联键）',
     lecture_id      BIGINT       NOT NULL COMMENT '讲座 ID（冗余，按讲座统计/列表用）',
@@ -42,7 +49,7 @@ CREATE TABLE IF NOT EXISTS checkin_record (
 -- ------------------------------------------------------------
 -- 讲座评价：一条有效报名记录对应一条评价；评分限 1-5
 -- ------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS feedback (
+CREATE TABLE `feedback` (
     id              BIGINT       NOT NULL COMMENT '主键（雪花算法生成）',
     registration_id BIGINT       NOT NULL COMMENT '报名记录 ID，关联 registration.id（核心关联键）',
     lecture_id      BIGINT       NOT NULL COMMENT '讲座 ID（冗余，按讲座均分统计/列表用）',

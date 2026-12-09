@@ -15,7 +15,21 @@
 --   update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 --   deleted     TINYINT      NOT NULL DEFAULT 0 COMMENT '0 正常 1 已删除'
 --
--- 【跨表关系】一律逻辑关联，不建物理外键，与 02/03 分片口径一致。
+-- 【跨表关系：域内物理、跨域逻辑】2026-12-09 定稿，配合高级数据库课评分
+--   ● 域内（同一 owner、同一分片内）建**物理外键**：
+--       lecture.category_id → lecture_category.id
+--       login_log.user_id / operation_log.operator_id / notification.user_id
+--       / lecture_material.lecture_id → 各自父表（在 04 分片）
+--       status_log.registration_id → registration.id（在 02 分片）
+--   ● 跨域（不同 owner）**保持逻辑外键**，不建约束：
+--       registration.lecture_id / user_id、checkin_record.registration_id、
+--       feedback.registration_id
+--   理由：域内一致性由数据库兜底，跨域解耦由应用层保证，两人不会因为
+--   "父表还没建好" 而互相阻塞。答辩时按此口径解释外键取舍（题库第 31 题）。
+--
+--   ⚠️ 物理外键的代价：批量造数（100 万条）前必须
+--      SET FOREIGN_KEY_CHECKS = 0; 造完再 SET FOREIGN_KEY_CHECKS = 1;
+--      否则 50 万条 registration 的父表检查会把造数时间拉长数倍。
 -- ============================================================
 
 -- 【字符集声明，必须保留，不要删】
@@ -27,8 +41,9 @@
 -- 2026-12-07 与 12-09 两次实际踩过。
 SET NAMES utf8mb4;
 
--- 反序删除，保证本分片可重复执行（无物理外键，顺序只为习惯）
+-- 反序删除，保证本分片可重复执行（lecture 引用 lecture_category，必须先删）
 DROP TABLE IF EXISTS `lecture`;
+DROP TABLE IF EXISTS `lecture_category`;
 DROP TABLE IF EXISTS `sys_user`;
 DROP TABLE IF EXISTS `sys_role`;
 
@@ -78,6 +93,27 @@ CREATE TABLE `sys_user` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='平台用户（学生/主办方/管理员）';
 
 -- ------------------------------------------------------------
+-- 讲座分类字典（第 11 张表，2026-12-09 新增）
+-- 业务理由：lecture 原来没有分类字段，前端列表无法按「学术 / 就业 / 文化」
+-- 筛选，只能靠标题模糊匹配。建字典表后 lecture.category_id 可建索引，
+-- 分类筛选走 idx_category，不必全表扫描 + LIKE。
+-- 数据量：固定 6 条，由 seed 灌入，不参与 100 万造数。
+-- 与 lecture 同属 01 域，故建**物理外键**（域内一致性由数据库兜底）。
+-- ------------------------------------------------------------
+CREATE TABLE `lecture_category` (
+  `id`          BIGINT       NOT NULL               COMMENT '主键（雪花；seed 用手写 2101~2106）',
+  `code`        VARCHAR(32)  NOT NULL               COMMENT '分类编码：ACADEMIC 学术 / CAREER 就业 / CULTURE 文化 / TECH 技术 / LIFE 生活 / OTHER 其他',
+  `name`        VARCHAR(50)  NOT NULL               COMMENT '分类名称（前端下拉展示）',
+  `sort_no`     INT          NOT NULL DEFAULT 0     COMMENT '排序号，越小越靠前',
+  `deleted`     TINYINT      NOT NULL DEFAULT 0     COMMENT '逻辑删除：0 正常 1 已删除',
+  `create_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_code` (`code`),
+  KEY `idx_sort_no` (`sort_no`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='讲座分类字典';
+
+-- ------------------------------------------------------------
 -- 讲座：发布流程起点
 -- 1. status 存 int code，对齐 LectureStatus 6 态：
 --    DRAFT(0) PUBLISHED(1) CLOSED(2) ONGOING(3) FINISHED(4) ARCHIVED(5)
@@ -95,6 +131,7 @@ CREATE TABLE `lecture` (
   `speaker`       VARCHAR(50)  NOT NULL               COMMENT '主讲人姓名',
   `speaker_title` VARCHAR(50)  DEFAULT NULL           COMMENT '主讲人头衔',
   `organizer_id`  BIGINT       NOT NULL               COMMENT '主办方/创建人，逻辑关联 sys_user.id',
+  `category_id`   BIGINT       DEFAULT NULL           COMMENT '分类ID，物理外键 → lecture_category.id（2026-12-09 新增）',
   `location`      VARCHAR(100) NOT NULL               COMMENT '举办地点',
   `start_time`    DATETIME     NOT NULL               COMMENT '开始时间（报名开放判定依赖它）',
   `end_time`      DATETIME     NOT NULL               COMMENT '结束时间',
@@ -110,5 +147,13 @@ CREATE TABLE `lecture` (
   KEY `idx_status_start` (`status`, `start_time`),
   KEY `idx_start_time` (`start_time`),
   KEY `idx_organizer` (`organizer_id`),
-  KEY `idx_sign_code` (`sign_code`)
+  KEY `idx_sign_code` (`sign_code`),
+  -- 分类筛选：WHERE category_id = ? AND status = ? ORDER BY start_time DESC
+  -- 单列索引即可，配合 idx_status_start 由优化器选择；造数后按 EXPLAIN 再定是否合并成联合索引
+  KEY `idx_category` (`category_id`),
+  -- 域内物理外键：分类被逻辑删除时不触发（deleted 只是标记），
+  -- 仅当真的 DELETE 分类行时把 lecture.category_id 置 NULL，避免讲座失去主体
+  CONSTRAINT `fk_lecture_category`
+    FOREIGN KEY (`category_id`) REFERENCES `lecture_category` (`id`)
+    ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='讲座（发布/状态流转）';

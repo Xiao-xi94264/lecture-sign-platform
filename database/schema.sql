@@ -4,17 +4,26 @@
 --
 -- 【这个文件是拼出来的，不要手改】
 --
--- modules/ 下三份分片各自独立编写，避免三人同时改同一个文件冲突：
---   modules/01_zjx_user_lecture.sql        账号权限 + 讲座
+-- modules/ 下四份分片各自独立编写，避免三人同时改同一个文件冲突：
+--   modules/01_zjx_user_lecture.sql        账号权限 + 讲座分类 + 讲座
 --   modules/02_lhg_registration.sql        报名 + 状态日志
 --   modules/03_lqk_checkin_feedback.sql    签到 + 评价
+--   modules/04_zjx_audit_notify.sql        登录日志 + 操作日志 + 通知 + 资料
 --
 -- 总装命令（在项目根目录执行，Linux/Git Bash）：
 --   cat database/modules/01_zjx_user_lecture.sql \
 --       database/modules/02_lhg_registration.sql \
---       database/modules/03_lqk_checkin_feedback.sql > database/schema.sql
+--       database/modules/03_lqk_checkin_feedback.sql \
+--       database/modules/04_zjx_audit_notify.sql > database/schema.sql
 --
--- 顺序不能换：03 依赖 02 的 registration，02 依赖 01 的 lecture 和 sys_user。
+-- 顺序不能换：02 依赖 01 的 lecture / sys_user，03 依赖 02 的 registration，
+-- 04 依赖 01 的 sys_user / lecture。04 必须最后，因为它引用的 lecture 在 01 里
+-- 是 DROP + CREATE 重建的。
+--
+-- 共 12 张表：sys_role / sys_user / lecture_category / lecture（01）
+--             registration / status_log（02）
+--             checkin_record / feedback（03）
+--             login_log / operation_log / notification / lecture_material（04）
 --
 -- 【导入方式】
 --   先建库（库名混合大小写，注意写法一致）：
@@ -25,7 +34,6 @@
 --     mysql -h127.0.0.1 -P3306 -ulsp -p LectureSignPlatform < database/seed.sql
 -- ============================================================
 
--- ↓↓↓ 以下内容由 modules/ 三份分片拼接生成，M1 阶段填充 ↓↓↓
 -- ============================================================
 -- 01 账号权限 + 讲座发布（owner: zjx）
 -- 表：sys_role、sys_user、lecture
@@ -43,7 +51,21 @@
 --   update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 --   deleted     TINYINT      NOT NULL DEFAULT 0 COMMENT '0 正常 1 已删除'
 --
--- 【跨表关系】一律逻辑关联，不建物理外键，与 02/03 分片口径一致。
+-- 【跨表关系：域内物理、跨域逻辑】2026-12-09 定稿，配合高级数据库课评分
+--   ● 域内（同一 owner、同一分片内）建**物理外键**：
+--       lecture.category_id → lecture_category.id
+--       login_log.user_id / operation_log.operator_id / notification.user_id
+--       / lecture_material.lecture_id → 各自父表（在 04 分片）
+--       status_log.registration_id → registration.id（在 02 分片）
+--   ● 跨域（不同 owner）**保持逻辑外键**，不建约束：
+--       registration.lecture_id / user_id、checkin_record.registration_id、
+--       feedback.registration_id
+--   理由：域内一致性由数据库兜底，跨域解耦由应用层保证，两人不会因为
+--   "父表还没建好" 而互相阻塞。答辩时按此口径解释外键取舍（题库第 31 题）。
+--
+--   ⚠️ 物理外键的代价：批量造数（100 万条）前必须
+--      SET FOREIGN_KEY_CHECKS = 0; 造完再 SET FOREIGN_KEY_CHECKS = 1;
+--      否则 50 万条 registration 的父表检查会把造数时间拉长数倍。
 -- ============================================================
 
 -- 【字符集声明，必须保留，不要删】
@@ -55,8 +77,9 @@
 -- 2026-12-07 与 12-09 两次实际踩过。
 SET NAMES utf8mb4;
 
--- 反序删除，保证本分片可重复执行（无物理外键，顺序只为习惯）
+-- 反序删除，保证本分片可重复执行（lecture 引用 lecture_category，必须先删）
 DROP TABLE IF EXISTS `lecture`;
+DROP TABLE IF EXISTS `lecture_category`;
 DROP TABLE IF EXISTS `sys_user`;
 DROP TABLE IF EXISTS `sys_role`;
 
@@ -106,6 +129,27 @@ CREATE TABLE `sys_user` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='平台用户（学生/主办方/管理员）';
 
 -- ------------------------------------------------------------
+-- 讲座分类字典（第 11 张表，2026-12-09 新增）
+-- 业务理由：lecture 原来没有分类字段，前端列表无法按「学术 / 就业 / 文化」
+-- 筛选，只能靠标题模糊匹配。建字典表后 lecture.category_id 可建索引，
+-- 分类筛选走 idx_category，不必全表扫描 + LIKE。
+-- 数据量：固定 6 条，由 seed 灌入，不参与 100 万造数。
+-- 与 lecture 同属 01 域，故建**物理外键**（域内一致性由数据库兜底）。
+-- ------------------------------------------------------------
+CREATE TABLE `lecture_category` (
+  `id`          BIGINT       NOT NULL               COMMENT '主键（雪花；seed 用手写 2101~2106）',
+  `code`        VARCHAR(32)  NOT NULL               COMMENT '分类编码：ACADEMIC 学术 / CAREER 就业 / CULTURE 文化 / TECH 技术 / LIFE 生活 / OTHER 其他',
+  `name`        VARCHAR(50)  NOT NULL               COMMENT '分类名称（前端下拉展示）',
+  `sort_no`     INT          NOT NULL DEFAULT 0     COMMENT '排序号，越小越靠前',
+  `deleted`     TINYINT      NOT NULL DEFAULT 0     COMMENT '逻辑删除：0 正常 1 已删除',
+  `create_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_code` (`code`),
+  KEY `idx_sort_no` (`sort_no`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='讲座分类字典';
+
+-- ------------------------------------------------------------
 -- 讲座：发布流程起点
 -- 1. status 存 int code，对齐 LectureStatus 6 态：
 --    DRAFT(0) PUBLISHED(1) CLOSED(2) ONGOING(3) FINISHED(4) ARCHIVED(5)
@@ -123,6 +167,7 @@ CREATE TABLE `lecture` (
   `speaker`       VARCHAR(50)  NOT NULL               COMMENT '主讲人姓名',
   `speaker_title` VARCHAR(50)  DEFAULT NULL           COMMENT '主讲人头衔',
   `organizer_id`  BIGINT       NOT NULL               COMMENT '主办方/创建人，逻辑关联 sys_user.id',
+  `category_id`   BIGINT       DEFAULT NULL           COMMENT '分类ID，物理外键 → lecture_category.id（2026-12-09 新增）',
   `location`      VARCHAR(100) NOT NULL               COMMENT '举办地点',
   `start_time`    DATETIME     NOT NULL               COMMENT '开始时间（报名开放判定依赖它）',
   `end_time`      DATETIME     NOT NULL               COMMENT '结束时间',
@@ -138,9 +183,16 @@ CREATE TABLE `lecture` (
   KEY `idx_status_start` (`status`, `start_time`),
   KEY `idx_start_time` (`start_time`),
   KEY `idx_organizer` (`organizer_id`),
-  KEY `idx_sign_code` (`sign_code`)
+  KEY `idx_sign_code` (`sign_code`),
+  -- 分类筛选：WHERE category_id = ? AND status = ? ORDER BY start_time DESC
+  -- 单列索引即可，配合 idx_status_start 由优化器选择；造数后按 EXPLAIN 再定是否合并成联合索引
+  KEY `idx_category` (`category_id`),
+  -- 域内物理外键：分类被逻辑删除时不触发（deleted 只是标记），
+  -- 仅当真的 DELETE 分类行时把 lecture.category_id 置 NULL，避免讲座失去主体
+  CONSTRAINT `fk_lecture_category`
+    FOREIGN KEY (`category_id`) REFERENCES `lecture_category` (`id`)
+    ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='讲座（发布/状态流转）';
-
 -- =============================================================
 -- 02_lhg_registration.sql
 -- owner: lhg    域: registration（报名 / 名额并发限流 / 候补 / 状态日志）
@@ -210,12 +262,17 @@ CREATE TABLE `status_log` (
   `create_time`     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_registration_time` (`registration_id`, `create_time`),
-  KEY `idx_create_time` (`create_time`)
+  KEY `idx_create_time` (`create_time`),
+  -- 域内物理外键（2026-12-09 定稿）：状态日志必须依附于一条真实报名单。
+  -- 与 01/04 分片口径一致 —— 域内物理、跨域逻辑。
+  -- registration 被物理删除时日志一并清除；逻辑删除不受影响（不触发外键动作）。
+  CONSTRAINT `fk_status_log_registration`
+    FOREIGN KEY (`registration_id`) REFERENCES `registration` (`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_0900_ai_ci
-  COMMENT = '报名状态流转日志（状态机统一写入）';
--- ============================================================
+  COMMENT = '报名状态流转日志（状态机统一写入）';-- ============================================================
 -- 03 签到核销 + 评价（owner: lqk）
 -- 表：checkin_record、feedback
 -- ============================================================
@@ -236,9 +293,16 @@ CREATE TABLE `status_log` (
 -- ============================================================
 
 -- ------------------------------------------------------------
+-- 反序删除（2026-12-09 修正：原来用 CREATE TABLE IF NOT EXISTS，重跑分片时
+-- 旧表不会被重建，改了字段也生效不了。现在与 01/02/04 统一为 DROP + CREATE）
+-- ------------------------------------------------------------
+DROP TABLE IF EXISTS `feedback`;
+DROP TABLE IF EXISTS `checkin_record`;
+
+-- ------------------------------------------------------------
 -- 签到核销记录：一条有效报名记录对应一条签到记录（uk_registration）
 -- ------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS checkin_record (
+CREATE TABLE `checkin_record` (
     id              BIGINT       NOT NULL COMMENT '主键（雪花算法生成）',
     registration_id BIGINT       NOT NULL COMMENT '报名记录 ID，关联 registration.id（核心关联键）',
     lecture_id      BIGINT       NOT NULL COMMENT '讲座 ID（冗余，按讲座统计/列表用）',
@@ -259,7 +323,7 @@ CREATE TABLE IF NOT EXISTS checkin_record (
 -- ------------------------------------------------------------
 -- 讲座评价：一条有效报名记录对应一条评价；评分限 1-5
 -- ------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS feedback (
+CREATE TABLE `feedback` (
     id              BIGINT       NOT NULL COMMENT '主键（雪花算法生成）',
     registration_id BIGINT       NOT NULL COMMENT '报名记录 ID，关联 registration.id（核心关联键）',
     lecture_id      BIGINT       NOT NULL COMMENT '讲座 ID（冗余，按讲座均分统计/列表用）',
@@ -274,3 +338,162 @@ CREATE TABLE IF NOT EXISTS feedback (
     KEY idx_lecture (lecture_id),
     CONSTRAINT chk_feedback_score CHECK (score BETWEEN 1 AND 5)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='讲座评价';
+-- ============================================================
+-- 04 审计 / 通知 / 资料（owner: zjx，2026-12-09 新增）
+-- 表：login_log、operation_log、notification、lecture_material
+-- ============================================================
+--
+-- 【为什么单独成一份，而不塞进 01】
+-- 01 是"账号 + 讲座"两个核心域，已经 4 张表；这 4 张是**辅助表**（审计、通知、附件），
+-- 生命周期与核心表不同：核心表随业务改，这 4 张基本定型。分开便于 lhg / lqk
+-- 在自己的分片里加表时不会碰到本文件。
+--
+-- 【执行顺序】必须在 01 之后。本文件的三张表引用 01 的 sys_user / lecture。
+-- 总装顺序固定为：01 → 02 → 03 → 04。
+-- 原因：04 依赖 01，02 依赖 01，03 依赖 02；04 放最后是因为它引用 lecture，
+--       而 lecture 在 01 里重建（DROP + CREATE），必须先于 04 完成。
+--
+-- 【审计表的两条设计决定，答辩可直接讲】
+--   1. login_log / operation_log **不带 deleted、不带 update_time**。
+--      审计日志是只追加（append-only）的，能被"修改"和"逻辑删除"的审计日志
+--      在法律和测评上都不成立。这是有意的与业务表不同构。
+--   2. 用户名、操作人名**冗余存一份字符串**，不只存 user_id。
+--      因为用户被逻辑删除或被改真实姓名后，审计记录必须仍能回答"当时是谁做的"。
+--      这是反范式（违反 3NF）但审计场景必需，答辩可说明取舍。
+--
+-- 【跨表关系】本分片内 4 张表全部建**物理外键**（同在 01 域侧，属辅助表）。
+--   login_log.user_id        → sys_user.id   ON DELETE SET NULL
+--   operation_log.operator_id→ sys_user.id   ON DELETE SET NULL
+--   notification.user_id     → sys_user.id   ON DELETE CASCADE
+--   notification.lecture_id  → lecture.id    ON DELETE CASCADE
+--   lecture_material.lecture_id → lecture.id ON DELETE CASCADE
+--   注意：notification.registration_id 指向 02 域的 registration，**不建外键**（跨域）。
+-- ============================================================
+
+-- 反序删除，保证本分片可重复执行
+DROP TABLE IF EXISTS `notification`;
+DROP TABLE IF EXISTS `lecture_material`;
+DROP TABLE IF EXISTS `operation_log`;
+DROP TABLE IF EXISTS `login_log`;
+
+-- ------------------------------------------------------------
+-- 登录日志（第 8 张表）：40 万行，是「100 万数据」的主力表
+-- 主要查询：
+--   a) 管理员查某用户最近登录：WHERE user_id = ? ORDER BY login_time DESC LIMIT 20
+--   b) 安全排查按时间段：WHERE login_time BETWEEN ? AND ?
+--   c) 暴力破解检测：WHERE username = ? AND success = 0 AND login_time > ?
+-- 三个查询各配一个索引，正好用作「最左前缀 / 覆盖索引」优化素材。
+-- ------------------------------------------------------------
+CREATE TABLE `login_log` (
+  `id`          BIGINT       NOT NULL               COMMENT '主键（雪花）',
+  `user_id`     BIGINT       DEFAULT NULL           COMMENT '登录用户ID；账号不存在时失败记录为 NULL',
+  `username`    VARCHAR(50)  NOT NULL               COMMENT '登录名冗余：用户改名/删除后仍可追溯',
+  `login_ip`    VARCHAR(45)  NOT NULL               COMMENT '客户端 IP（45 位兼容 IPv6）',
+  `user_agent`  VARCHAR(255) DEFAULT NULL           COMMENT 'User-Agent（超长截断到 255）',
+  `login_type`  TINYINT      NOT NULL DEFAULT 1     COMMENT '1 账号密码 2 Token 续期 3 主动登出',
+  `success`     TINYINT      NOT NULL DEFAULT 1     COMMENT '1 成功 0 失败',
+  `fail_reason` VARCHAR(100) DEFAULT NULL           COMMENT '失败原因：密码错误 / 账号禁用 / 账号不存在',
+  `login_time`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '登录业务时间，区间查询基准',
+  `create_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '入库时间',
+  PRIMARY KEY (`id`),
+  -- 查询 a：我的登录记录 / 管理员查指定用户
+  KEY `idx_user_time` (`user_id`, `login_time`),
+  -- 查询 b：时间段统计（按天登录量，用于折线图）
+  KEY `idx_login_time` (`login_time`),
+  -- 查询 c：按登录名 + 失败标记查异常（含 username，避免回表）
+  KEY `idx_username_success_time` (`username`, `success`, `login_time`),
+  CONSTRAINT `fk_login_log_user`
+    FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`id`)
+    ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='登录审计日志（只追加）';
+
+-- ------------------------------------------------------------
+-- 操作日志（第 10 张表）：1 万行
+-- 与 status_log 的分工：
+--   status_log  只记「报名单状态」的流转，业务强相关，由状态机写
+--   operation_log 记「人做了什么管理动作」，如启停账号、强制取消、关闭讲座
+-- 两者互补，答辩时可解释"为什么有两套日志"。
+-- ------------------------------------------------------------
+CREATE TABLE `operation_log` (
+  `id`            BIGINT       NOT NULL             COMMENT '主键（雪花）',
+  `operator_id`   BIGINT       DEFAULT NULL         COMMENT '操作人ID；定时任务/系统动作写 NULL',
+  `operator_name` VARCHAR(50)  NOT NULL             COMMENT '操作人姓名冗余（同上，审计必需）',
+  `module`        VARCHAR(32)  NOT NULL             COMMENT '模块：USER / LECTURE / REGISTRATION / CHECKIN / FEEDBACK',
+  `action`        VARCHAR(64)  NOT NULL             COMMENT '动作：DISABLE_USER / FORCE_CANCEL / CLOSE_LECTURE / ARCHIVE_LECTURE',
+  `target_type`   VARCHAR(32)  DEFAULT NULL         COMMENT '目标对象类型，与 module 可同可不同',
+  `target_id`     BIGINT       DEFAULT NULL         COMMENT '目标对象ID',
+  `detail`        VARCHAR(500) DEFAULT NULL         COMMENT '变更详情：建议存 {"before":...,"after":...} 的 JSON 摘要',
+  `ip`            VARCHAR(45)  DEFAULT NULL         COMMENT '操作来源 IP',
+  `create_time`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_operator_time` (`operator_id`, `create_time`),
+  KEY `idx_module_action_time` (`module`, `action`, `create_time`),
+  KEY `idx_target` (`target_type`, `target_id`),
+  KEY `idx_create_time` (`create_time`),
+  CONSTRAINT `fk_operation_log_user`
+    FOREIGN KEY (`operator_id`) REFERENCES `sys_user` (`id`)
+    ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='管理端操作审计日志（只追加）';
+
+-- ------------------------------------------------------------
+-- 站内通知（第 9 张表）：2 万行
+-- 补的是业务闭环缺口：候补转正后原「候补中」用户不知道，只能自己刷新看。
+-- 类型对应真实触发点：
+--   1 候补转正  ← RegistrationStateMachine 从 WAITLISTED 转 REGISTERED
+--   2 讲座变更  ← 主办方改时间/地点
+--   3 系统公告  ← 管理员群发
+--   4 评价提醒  ← 讲座结束后定时任务（CronJob 触发）
+-- ------------------------------------------------------------
+CREATE TABLE `notification` (
+  `id`              BIGINT       NOT NULL           COMMENT '主键（雪花）',
+  `user_id`         BIGINT       NOT NULL           COMMENT '接收人ID，物理外键 → sys_user.id',
+  `title`           VARCHAR(100) NOT NULL           COMMENT '通知标题（列表页展示）',
+  `content`         VARCHAR(500) DEFAULT NULL       COMMENT '通知正文',
+  `type`            TINYINT      NOT NULL DEFAULT 1 COMMENT '1 候补转正 2 讲座变更 3 系统公告 4 评价提醒',
+  `lecture_id`      BIGINT       DEFAULT NULL       COMMENT '关联讲座ID，物理外键 → lecture.id',
+  `registration_id` BIGINT       DEFAULT NULL       COMMENT '关联报名单ID，逻辑外键 → 02 域 registration（跨域不建约束）',
+  `read_flag`       TINYINT      NOT NULL DEFAULT 0 COMMENT '0 未读 1 已读',
+  `read_time`       DATETIME     DEFAULT NULL       COMMENT '首次标记已读的时间',
+  `deleted`         TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 正常 1 已删除',
+  `create_time`     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time`     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  -- 未读数角标：WHERE user_id=? AND read_flag=0，走最左两列即可，无需回表
+  KEY `idx_user_read_time` (`user_id`, `read_flag`, `create_time`),
+  KEY `idx_lecture` (`lecture_id`),
+  CONSTRAINT `fk_notification_user`
+    FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_notification_lecture`
+    FOREIGN KEY (`lecture_id`) REFERENCES `lecture` (`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='站内通知';
+
+-- ------------------------------------------------------------
+-- 讲座资料（第 12 张表）：5 千行
+-- visible_after_checkin 是个有业务含义的开关：
+--   1 = 只有签到过的学生才能下载 PPT/看录播，防止"只领资料不听讲"
+-- 前端详情页据此决定「下载」按钮是否置灰，后端在下载接口再做一次校验。
+-- ------------------------------------------------------------
+CREATE TABLE `lecture_material` (
+  `id`                    BIGINT       NOT NULL           COMMENT '主键（雪花）',
+  `lecture_id`            BIGINT       NOT NULL           COMMENT '讲座ID，物理外键 → lecture.id',
+  `name`                  VARCHAR(100) NOT NULL           COMMENT '资料名称，如「第 3 讲-PPT」',
+  `type`                  TINYINT      NOT NULL DEFAULT 1 COMMENT '1 PPT 2 录播 3 文档 4 外链',
+  `url`                   VARCHAR(500) NOT NULL           COMMENT '下载/播放地址',
+  `size_bytes`            BIGINT       DEFAULT NULL       COMMENT '文件字节数；外链为 NULL',
+  `uploader_id`           BIGINT       DEFAULT NULL       COMMENT '上传人ID，物理外键 → sys_user.id',
+  `visible_after_checkin` TINYINT      NOT NULL DEFAULT 0 COMMENT '1 仅签到后可见 0 公开',
+  `deleted`               TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0 正常 1 已删除',
+  `create_time`           DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time`           DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_lecture` (`lecture_id`),
+  KEY `idx_uploader` (`uploader_id`),
+  CONSTRAINT `fk_material_lecture`
+    FOREIGN KEY (`lecture_id`) REFERENCES `lecture` (`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_material_uploader`
+    FOREIGN KEY (`uploader_id`) REFERENCES `sys_user` (`id`)
+    ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='讲座资料（PPT/录播/文档）';
