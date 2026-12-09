@@ -7,7 +7,7 @@
 
 | 编号 | 采集项 | 命令 | 观察结论 | 文件 |
 |---|---|---|---|---|
-| I-1 | 镜像清单与体积 | `docker images \| grep lsp` | `lsp-api:v1` 542MB、`lsp-web:v1` 75.5MB，均为合并后代码重建 | `01-images-list.txt`（**已采集**） |
+| I-1 | 镜像清单与体积 | `docker images \| grep lsp` | `lsp-api:v1` 542MB、`lsp-web:v1` 75.5MB，均为合并后代码重建 | `01-images-list.txt`、`02-images-zjx.txt`（**已采集**） |
 | I-2 | 后端镜像关键配置 | `docker image inspect lsp-api:v1` | `User=lsp`（uid/gid 1001，非 root）；入口 `sh -c exec java $JAVA_OPTS -jar /app/app.jar`；HEALTHCHECK `curl /api/health`；基础镜像 `eclipse-temurin:17.0.13_11-jre-jammy` | 同上 |
 | I-3 | 前端镜像关键配置 | `docker image inspect lsp-web:v1` | 入口 `/docker-entrypoint.sh`；HEALTHCHECK `wget /healthz`；nginx:alpine 托管 | 同上 |
 | I-4 | 构建耗时对比 | `docker build` 前后对比 | 首次构建 30 分钟未完成（拉基础镜像约 250KB/s）；写入阿里云 Maven 镜像源后降至 4m09s | 待补终端截图 `02-build-time.png` |
