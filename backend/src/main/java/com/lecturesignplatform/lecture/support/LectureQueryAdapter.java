@@ -132,6 +132,8 @@ public class LectureQueryAdapter implements LectureQueryPort {
                 lecture.getEndTime(),
                 lecture.getCapacity(),
                 // 脏码时给 null：报名侧 "PUBLISHED".equals(null) = false，保守关掉报名入口
-                status == null ? null : status.name());
+                status == null ? null : status.name(),
+                // 签到域核对核销凭证用；未发布为 null，由签到侧决定如何拒绝
+                lecture.getSignCode());
     }
 }

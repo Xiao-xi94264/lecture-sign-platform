@@ -2,6 +2,7 @@ package com.lecturesignplatform.checkin.port;
 
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -25,6 +26,17 @@ public interface RegistrationReadPort {
      * 学生自助签到用它把"当前登录人 + 讲座"映射成报名单。
      */
     RegistrationBrief findByLectureAndUser(Long lectureId, Long userId);
+
+    /**
+     * 按用户反查其名下全部报名单 ID，供签到列表按学生过滤。
+     *
+     * <p>签到表只存 {@code registration_id}，没有 {@code user_id}，按人筛必须先经报名域
+     * 把用户映射成报名单。默认返回空集合表示"该实现不支持按用户过滤"——调用方据此
+     * 直接返回空页，而不是退化成不过滤（那会把全站签到记录交出去，属越权）。</p>
+     */
+    default List<Long> findIdsByUser(Long userId) {
+        return List.of();
+    }
 
     /**
      * 批量取摘要，列表页一次性回填归属，避免 N+1；空集合返回空 Map，不返回 null。

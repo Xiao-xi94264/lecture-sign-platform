@@ -8,6 +8,7 @@ import com.lecturesignplatform.registration.mapper.RegistrationMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -81,6 +82,28 @@ public class RegistrationReadPortAdapter implements RegistrationReadPort {
             result.put(row.getId(), toBrief(row));
         }
         return result;
+    }
+
+    /**
+     * 按用户反查报名单 ID，供签到列表按学生过滤。
+     *
+     * <p>只 select 主键：调用方拿它拼 {@code IN} 条件，不需要其余字段；
+     * 一个学生名下的报名单量级很小（十几条），不必分页。</p>
+     */
+    @Override
+    public List<Long> findIdsByUser(Long userId) {
+        if (userId == null) {
+            return List.of();
+        }
+        List<Registration> rows = registrationMapper.selectList(
+                Wrappers.<Registration>lambdaQuery()
+                        .select(Registration::getId)
+                        .eq(Registration::getUserId, userId));
+        List<Long> ids = new ArrayList<>(rows.size());
+        for (Registration row : rows) {
+            ids.add(row.getId());
+        }
+        return ids;
     }
 
     /** Entity → 端口摘要。状态以枚举名出口，与数据库 VARCHAR 存储口径一致。 */
