@@ -35,7 +35,6 @@
           <el-button type="primary" :loading="batchSubmitting" @click="onBatchCheckin">批量签到</el-button>
         </el-form-item>
       </el-form>
-      <p class="text-muted tip">后续接入报名列表后，这里改为勾选报名记录批量核销。</p>
     </el-card>
 
     <!-- 签到记录 -->
@@ -227,11 +226,6 @@ async function onMarkAttended(row) {
 .card-title {
   font-size: 14px;
   font-weight: 500;
-}
-
-.tip {
-  margin: 8px 0 0;
-  font-size: 12px;
 }
 
 .pager {
