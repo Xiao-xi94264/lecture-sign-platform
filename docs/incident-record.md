@@ -5,7 +5,7 @@
 | 工单编号 | INC-LSP-001 |
 | 故障类型 | F2 服务路由故障（组号 12 → 12 mod 5 = 2） |
 | 系统 | LectureSignPlatform（讲座签到与反馈平台）v1.0 |
-| 环境 | minikube / namespace `lecture-sign-platform` |
+| 环境 | Docker Desktop 内置 Kubernetes（kind 单节点 `desktop-control-plane`，v1.36.1）/ namespace `lecture-sign-platform` |
 | 影响范围 | 前端可访问但接口全部失败；后端连不上数据库 |
 | 发现方式 | 部署验证时访问 `http://lecture-sign-platform.course.local` 返回 502 Bad Gateway |
 | 主笔 / 处置 | lhg（报名域 owner，本工单主写人 + 现场处置） |
@@ -168,6 +168,13 @@ curl -s -o /dev/null -w "%{http_code}\n" http://lecture-sign-platform.course.loc
 收到"接口 502"第一反应不是改后端。我的排查顺序：① `kubectl get pods` 看后端是否 Running；② `kubectl logs` 看有没有栈异常；③ 关键是**后端日志里没有对应请求记录**，说明请求没到容器，于是把方向让给网络层（Service/Endpoints）。另外确认 `application.yml` 里 `DB_HOST` 是 `lecture-sign-platform-mysql` 而不是 `localhost` —— 容器里 localhost 指向 Pod 自己，是另一个高频坑。
 
 ## 附录 C｜本机实测复现记录（2026-12-06，minikube v1.31.0）
+
+> ⚠ **本附录是 2026-12-06 的历史快照，当时用 minikube 复现**。后续 M4 的实际部署环境改为
+> Docker Desktop 内置 K8s（kind），2026-12-10 已在真实集群重做一遍完整演练，见
+> `evidence/07-incident/zjx/01-inject-and-symptom.txt` 与 `02-fix-and-recover.txt`（26 秒闭环）。
+> 两版结论一致，命令等价；区别只在集群入口（`minikube ip` vs NodePort 30080 / port-forward）。
+> 另：工单正文原写"502"，实测分层为「经前端 Nginx 502 / 直连 Ingress 503」，已在附录 C 末尾与
+> `evidence/README.md` 的诚实边界表中说明。
 
 不是纸上推演，下面四条命令是在本机 minikube 上真跑出来的，可直接对应 `evidence/07-incident/` 的截图编号。
 

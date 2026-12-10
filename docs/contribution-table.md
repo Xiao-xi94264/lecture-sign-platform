@@ -16,12 +16,14 @@
 **2026-12-10 实测输出（原样粘贴）：**
 
 ```
-    48  zzjjxx
+    52  zzjjxx
     28  LQK321
      6  不路blue
 ```
 
-另有 9 条 merge 提交与 1 条初始提交不计入个人。
+非 merge 提交合计 **86** 条；另有 9 条 merge 提交（`--no-ff`）不计入个人，86 + 9 = 95 条为 `--all` 下的提交总数。
+
+> 较上一版（48 / 28 / 6）的增量全部来自 zjx 的文档收尾：`45 题答辩题库与演示脚本`、`JavaWeb 与 MVVM 两份课程设计报告及 54 张截图清单`、`环境事实更正`、`M5 进度刷新`。代码文件在 M4 收口后未再改动，因此 lqk 与 lhg 的数字不变。
 
 **关于 lhg 的 6 条**：条数少但单条体量大——`787605e` 一次性提交整个报名域后端，`c9e8f46` 一次性提交三个报名相关前端页面与镜像构建。对比 lqk 的 28 条是「按文件分批提交」的习惯。**提交条数不等于工作量**，这也是本表同时列「负责业务域」与「关键类」的原因。lhg 早前自报 13 条与实测不符，已按实测值订正，若认为统计口径有误请附命令输出复核。
 
@@ -29,11 +31,11 @@
 
 | 成员 | 学号 | 负责业务域 | 数据表 | PR 数 | 有效提交数 |
 |---|---|---|---|---|---|
-| **zjx**（组长） | ⚠ 待填 | 用户与会话（auth）＋ 讲座与分类（lecture）＋ 全部基础设施（Docker / K8s / CI）＋ 文档总装与验收 | 8 张（`sys_role`、`sys_user`、`lecture_category`、`lecture`、`lecture_material`、`login_log`、`operation_log`、`notification`） | 0（见 3.2） | **48** |
+| **zjx**（组长） | ⚠ 待填 | 用户与会话（auth）＋ 讲座与分类（lecture）＋ 全部基础设施（Docker / K8s / CI）＋ 文档总装与验收 | 8 张（`sys_role`、`sys_user`、`lecture_category`、`lecture`、`lecture_material`、`login_log`、`operation_log`、`notification`） | 0（见 3.2） | **52** |
 | **lhg** | 2400770080 | 报名与名额限流（并发核心）＋ 前端镜像与 K8s 编排 | 2 张（`registration`、`status_log`） | 0 | **6** |
 | **lqk** | 2400770056 | 签到核销 ＋ 评价 ＋ 统计（流程终点） | 2 张（`checkin_record`、`feedback`） | 0 | **28** |
 
-合计 12 张表、37 个接口、82 条非 merge 提交。
+合计 12 张表、37 个接口、86 条非 merge 提交。
 
 ## 2. 分项明细
 
@@ -48,7 +50,7 @@
 | 前端组件 / 基建 | `SearchBar.vue`、`StatusTag.vue`、`api/request.js`（统一拦截器）、`api/auth.js`、`api/lecture.js`、`api/category.js`、`router/index.js` 及守卫、`main.js`、`vite.config.js`（开发代理 + 打包优化） |
 | 容器 | `backend/Dockerfile`（Maven 构建阶段 → JRE 运行阶段，多阶段瘦身至 542MB）、`backend/.dockerignore`、`compose.yaml` 的 binlog/GTID 参数与触发器 initdb 挂载 |
 | K8s | `00-namespace`、`01-configmap`、`03-mysql-pv`、`10-mysql-statefulset`（替换原 Deployment，`volumeClaimTemplates`）、`22-networkpolicy`、`23-cronjob`、`24-backend-pdb`、`templates/02-secret.example`、`addons/metrics-server`、`addons/ingress-nginx` |
-| 文档 | `requirements.md`、`database-design.md`（升级至 12 表）、`adr/0002-外键域内物理跨域逻辑.md`、`adr/0003-统计域只读聚合.md`、`evidence/` 全部采集脚本与 30+ 份实测记录、`incident-record.md` 附录 C、`api-doc/` 重新生成、`docs/team/` 四份协作文档 |
+| 文档 | `requirements.md`、`database-design.md`（升级至 12 表）、`adr/0002-外键域内物理跨域逻辑.md`、`adr/0003-统计域只读聚合.md`、`evidence/` 全部采集脚本与 30+ 份实测记录、`incident-record.md` 附录 C、`api-doc/` 重新生成、`answer-prep.md`（45 题）、`demo-script.md`（5 分钟）、`课程设计报告-JavaWeb.docx`、`课程设计报告/截图清单`（54 张）、`docs/team/` 四份协作文档 |
 
 ### 2.2 lhg
 

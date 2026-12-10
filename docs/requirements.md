@@ -3,8 +3,8 @@
 > 项目：`lecture-sign-platform`（不允许连字符处写作 `LectureSignPlatform`）
 > 选题：T29 讲座签到与反馈平台｜课程分组：第 12 组
 > 适用课程：《JavaWeb 后端开发技术》《MVVM 前端框架开发技术》《Docker 云容器与管理技术》
-> 版本：v1.0-rc1｜主笔：zjx（组长）｜参与：lhg（报名与名额）、lqk（签到 / 评价 / 统计）
-> 编制日期：2026-12-07｜对应代码基线：`main` + `feat/zjx-user-lecture`
+> 版本：v1.3｜主笔：zjx（组长）｜参与：lhg（报名与名额）、lqk（签到 / 评价 / 统计）
+> 编制日期：2026-12-07｜最近校订：2026-12-10｜对应代码基线：`main` @ `0eae9f6`
 
 ---
 
@@ -50,6 +50,7 @@
 | v1.0-rc1 | 2026-12-07 | zjx | 按已合并代码校正：讲座状态 6 态、报名 8 态、33 个接口、错误码与实现对齐、补验收用例与遗留问题 |
 | v1.1 | 2026-12-09 | zjx | M2/M3 收尾：4.4～4.6 状态按实测改为已通过；到场率口径修正；第 8 章页面清单、路由表、组件清单按实际代码重写（路由改为 `/lectures`、`/lectures/:id`，组件 6→7，补 `FeedbackPanel`）；追踪矩阵同步 |
 | v1.2 | 2026-12-10 | zjx | 接口清单 33 → **37**：新增讲座分类 4 个（含 `categoryId=0` 哨兵值说明）；`11xxx` 补 11005/11006/11007；**更正 `GET /checkins` 的权限口径**（原写「登录，学生本人」，实际仅主办方/管理员可查，对学生开放属越权读取）；`openapi.json` 重新导出为 27 路径 / 37 操作 |
+| v1.3 | 2026-12-10 | zjx | 按代码与环境实测重校：R-08 标为已解决（PV/PVC 已在真实集群 Bound）；文件头版本号从 `v1.0-rc1` 追平为 v1.3；基线改记为 `0eae9f6` |
 
 ---
 
@@ -554,7 +555,7 @@ WAITLISTED ──转正──▶ REGISTERED ──签到──▶ CHECKED_IN ─
 | R-05 | 本机 MySQL 为 9.7.1，基线容器为 8.0.40 | 本机验证通过的新语法搬进容器可能失败 | DDL 只用 8.0 已有特性；容器化后再跑一遍冒烟（已完成：容器内建库 + 种子导入 + 中文 HEX 校验通过） |
 | R-06 | 登录接口无失败次数限制 | 暴力破解成本低 | 课程范围内接受，报告中列入"已知限制" |
 | R-07 | 批量核销的"部分成功"语义不成立 | `transit` 标 `Propagation.MANDATORY`，某条在写库阶段抛异常会把外层事务标记 rollback-only，循环内 `catch` 阻止不了整体回滚 | 当前靠写前充分前置校验规避，并发下仍可能整批回滚；彻底修法是把每条核销拆到 `REQUIRES_NEW`，列为 M5 候选改动 |
-| R-08 | K8s PV/PVC 的 Bound 状态未在真实集群验证 | 清单三项严格对齐（`storageClassName`、`volumeName`、`claimRef`），但本机 `minikube` 不在 PATH、`kubectl` 无 current-context | M4 验收前需在可用集群执行 `kubectl apply` 并确认 `STATUS=Bound` |
+| R-08 | ~~K8s PV/PVC 的 Bound 状态未在真实集群验证~~ | 当时清单三项严格对齐，但本机无可用集群上下文 | **已解决**：2026-12-10 在 Docker Desktop 内置 K8s（kind 单节点 v1.36.1）实测，PV/PVC 均 `Bound`（Retain 策略），删 Pod 重建后数据逐项一致，见 `evidence/03-k8s-deploy/05-storage.txt` 与 `19-sts-pod-recreate.txt` |
 | R-09 | 跨模块用户只读端口未就绪 | `CheckinRecordVO.userName`、`RegistrationVO.userName` 恒为 `null`，列表"学生"列为空 | VO 与 Service 注释均已注明；如需显示需新增 `UserLookupPort` 实现，属可选增强 |
 
 ---

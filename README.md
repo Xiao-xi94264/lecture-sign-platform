@@ -58,7 +58,7 @@
 
 **基础设施**
 
-`eclipse-temurin:17-jre-jammy`、`node:22.22.2-alpine`、`nginx:1.27.3-alpine`、`mysql:8.0.40`、Docker Compose v2.29、minikube v1.34.0、kubectl v1.30.2。
+`eclipse-temurin:17-jre-jammy`、`node:22.22.2-alpine`、`nginx:1.27.3-alpine`、`mysql:8.0.40`、Docker Compose v2.29、**Docker Desktop 内置 Kubernetes（kind 单节点，v1.36.1，containerd 2.3.1）**、kubectl v1.30+、metrics-server v0.7.2、ingress-nginx v1.11.3。
 以上版本统一口径与常见坑详见 [`docs/team/env-baseline.md`](docs/team/env-baseline.md)。
 
 ---
@@ -248,38 +248,50 @@ docker compose logs -f backend               # 排查启动问题
 
 ### 7.3 Kubernetes
 
-```bash
-minikube start --cpus=2 --memory=4096
-minikube addons enable ingress
-minikube addons enable metrics-server
+本项目在 **Docker Desktop 内置 Kubernetes**（`mode=kind`，单节点 `desktop-control-plane`，v1.36.1）上实测，不是 minikube。
 
-kubectl apply --dry-run=client -f k8s/       # 先 dry-run
+```bash
+# 1. 启用集群：Settings → Kubernetes → Enable Kubernetes → Apply & Restart
+#    （无图形界面时改 %APPDATA%\Docker\settings-store.json 的 kubernetesEnabled）
+kubectl get nodes                             # 期望 desktop-control-plane Ready
+
+# 2. 插件以项目内清单安装，Docker Desktop 没有 addons 命令
+kubectl apply -f k8s/addons/metrics-server.yaml      # 含 --kubelet-insecure-tls
+kubectl apply -f k8s/addons/ingress-nginx.yaml       # Service 用 NodePort 30080/30443
+
+# 3. 应用业务清单
+kubectl apply --dry-run=client -f k8s/        # 先 dry-run
 kubectl apply -f k8s/
 
 kubectl -n lecture-sign-platform get pods,svc,ingress,pvc,hpa
-kubectl -n lecture-sign-platform get endpoints      # 必须非空，空了就是 F2 故障
+kubectl -n lecture-sign-platform get endpoints   # 必须非空，空了就是 F2 故障
 ```
 
-镜像需先导入集群：
+镜像需先导入集群——**Kind 节点与宿主 Docker 的镜像存储不共享**，宿主有的镜像集群内看不到：
 
 ```bash
-minikube image load lsp-api:v1
-minikube image load lsp-web:v1
+for img in lsp-api:v1 lsp-web:v1; do
+  docker save "$img" | docker exec -i --user root desktop-control-plane ctr -n k8s.io images import -
+done
 ```
 
-访问：`http://lecture-sign-platform.course.local`（先在本机 hosts 加一条指向 `minikube ip` 的记录）。
+访问：`http://lecture-sign-platform.course.local`，两种方式——NodePort 直连（`127.0.0.1:30080`），
+或 `kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8090:80` 后访问 `127.0.0.1:8090`。
+浏览器方式需在 hosts 加 `127.0.0.1  lecture-sign-platform.course.local`；命令行可用
+`curl -H "Host: lecture-sign-platform.course.local" http://127.0.0.1:30080/` 免改 hosts。
 
 ### 7.4 发布与回滚（三人各自做一遍）
 
 ```bash
-kubectl -n lecture-sign-platform set image deploy/backend backend=lsp-api:v2
-kubectl -n lecture-sign-platform rollout status deploy/backend
-kubectl -n lecture-sign-platform rollout history deploy/backend
-kubectl -n lecture-sign-platform rollout undo deploy/backend          # 回到上一版
-kubectl -n lecture-sign-platform rollout undo deploy/backend --to-revision=1
+# Deployment 全名 lecture-sign-platform-backend，容器名 api
+kubectl -n lecture-sign-platform set image deploy/lecture-sign-platform-backend api=lsp-api:v2
+kubectl -n lecture-sign-platform rollout status deploy/lecture-sign-platform-backend
+kubectl -n lecture-sign-platform rollout history deploy/lecture-sign-platform-backend
+kubectl -n lecture-sign-platform rollout undo deploy/lecture-sign-platform-backend            # 回到上一版
+kubectl -n lecture-sign-platform rollout undo deploy/lecture-sign-platform-backend --to-revision=1
 ```
 
-每人的命令、时间与输出存进 `evidence/05-release-rollback/`。
+每人的命令、时间与输出存进 `evidence/05-release-rollback/<姓名>/`。
 
 ### 7.5 故障演练（本组 F2）
 
@@ -327,6 +339,6 @@ kubectl -n lecture-sign-platform rollout undo deploy/backend --to-revision=1
 | 前端刷新非首页路由变 404 | Nginx 缺 `try_files $uri $uri/ /index.html;` |
 | `docker compose` 报不认识 `healthcheck` | 用了 v1 的 `docker-compose`，改用 `docker compose`（v2） |
 | 重建 MySQL 容器后数据全没了 | 没挂具名卷，检查 `compose.yaml` 的 `volumes: mysql-data:` |
-| HPA 一直 `<unknown>` | metrics-server 没装或没就绪，`minikube addons enable metrics-server` 后等待 1–2 分钟 |
+| HPA 一直 `<unknown>` | metrics-server 没装或没就绪。本项目清单 `k8s/addons/metrics-server.yaml` 已带 `--kubelet-insecure-tls`，apply 后等 1–2 分钟再 `kubectl top pods` |
 | `Endpoints` 为空 | Service 的 selector 与 Pod 标签不匹配（本组 F2 演练点），`kubectl get pod --show-labels` 对比 |
 | 中文目录在 `git status` 里显示成 `\350\257...` | 执行 `git config --global core.quotepath false` |

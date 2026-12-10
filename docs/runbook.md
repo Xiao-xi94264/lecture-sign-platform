@@ -12,12 +12,12 @@
 | 后端服务 | `lecture-sign-platform-backend`，容器内 `8080` | 不对外暴露，走 Service / Ingress |
 | 前端服务 | `lecture-sign-platform-frontend`，容器内 `80` | 唯一对外暴露端口 |
 | 数据库服务 | `lecture-sign-platform-mysql`，容器内 `3306` | 不对外暴露 |
-| Ingress Host | `lecture-sign-platform.course.local` | 本机 hosts 指向 minikube IP |
+| Ingress Host | `lecture-sign-platform.course.local` | 本机 hosts 指向 `127.0.0.1`，经 NodePort 30080 访问 |
 | 后端镜像 | `lsp-api:v1` → `lsp-api:v2` | 禁止 `latest`；回滚用历史 revision |
 | 前端镜像 | `lsp-web:v1` | 禁止 `latest` |
 | HPA | `lecture-sign-platform-backend-hpa` | 副本 2 ~ 4，CPU 利用率 60% |
 
-版本基线：JDK 17、Maven 3.9.9、Node 22.22.2 / npm 10.9.7、MySQL 8.0.40、Docker Compose v2、kubectl v1.30.2、minikube v1.34.0。详见 `docs/team/env-baseline.md`（组内材料，不进评分交付）。
+版本基线：JDK 17、Maven 3.9.9、Node 22.22.2 / npm 10.9.7、MySQL 8.0.40、Docker Compose v2、kubectl v1.30+、**Docker Desktop 内置 Kubernetes（kind 单节点，v1.36.1）**。详见 `docs/team/env-baseline.md`（组内材料，不进评分交付）。
 
 ## 2. 本地开发启动
 
@@ -121,36 +121,58 @@ docker compose up -d mysql
 # 重新连接后核对表与种子数据仍在
 ```
 
-> VM 实测（2026-12-08，mysql:8.0.40）：停删 MySQL 容器（保留具名卷）后重建，
-> 7 张表与种子数据完整保留，行数前后一致（sys_role3 / sys_user10 / lecture10 /
-> registration12 / status_log15 / checkin_record7 / feedback2）。
-> 输出见 `evidence/02-compose/05-volume-rebuild.txt`；其余 config / up / ps / logs 见 `evidence/02-compose/`。
+> **首次实测**（2026-12-08，mysql:8.0.40，7 张表阶段）：停删 MySQL 容器（保留具名卷）后重建，
+> 表与种子数据完整保留，行数前后一致（sys_role3 / sys_user10 / lecture10 /
+> registration12 / status_log15 / checkin_record7 / feedback2）。输出见 `evidence/02-compose/05-volume-rebuild.txt`。
+>
+> **全量复验**（2026-12-10，12 张表阶段，含造数后的 132 万行）：`06-volume-rebuild-full.txt`，
+> 重建前后**逐表行数完全一致**；binlog 六项参数、5 个触发器、`/api/categories` 6 条分类均未丢失。
+> 这也是 A2 的硬验收点，答辩时优先给这份。
 
 ## 4. Kubernetes 部署
 
 ### 4.1 启动集群与插件
 
+**实际使用环境是 Docker Desktop 内置的 Kubernetes**（`mode=kind`，单节点 `desktop-control-plane`，v1.36.1，containerd 2.3.1），不是 minikube。
+
 ```bash
-minikube start --cpus=2 --memory=4096
-minikube addons enable ingress
-minikube addons enable metrics-server
+# 启用内置 K8s：Settings → Kubernetes → 勾选 Enable Kubernetes → Apply & Restart
+# 无图形界面时直接改配置（须先退出 Docker Desktop）：
+#   %APPDATA%\Docker\settings-store.json  →  "kubernetesEnabled": true
+kubectl get nodes          # 期望 desktop-control-plane  Ready
 ```
 
-> metrics-server 是 HPA 取 CPU 利用率的前提；启用后等待 1~2 分钟，`kubectl top pods` 能出指标再继续。
+两个必需插件以项目内清单方式安装（**不用 addons 命令，Docker Desktop 没有这个命令**）：
+
+```bash
+kubectl apply -f k8s/addons/metrics-server.yaml     # 含 --kubelet-insecure-tls
+kubectl apply -f k8s/addons/ingress-nginx.yaml      # Service 用 NodePort 30080/30443
+kubectl -n kube-system   rollout status deploy/metrics-server
+kubectl -n ingress-nginx rollout status deploy/ingress-nginx-controller
+```
+
+> metrics-server 是 HPA 取 CPU 利用率的前提；就绪后等 1~2 分钟，`kubectl top pods` 能出指标再继续。
 >
-> VM 实测（2026-12-08，现成 Ubuntu 22.04 虚拟机）：节点 Ready v1.37.0，metrics-server v0.7.1
-> 出指标，ingress-nginx-controller Running。minikube 内置模板按镜像 `@sha256` digest 锁定，
-> 部分 digest 在国内镜像仓不存在会 ImagePullBackOff；处置为 `docker pull` 同 tag 版本镜像后
-> `minikube image load` 导入节点、改 Deployment/Job 镜像为去 digest 的 tag 引用，细节见
-> `evidence/00-环境前置状态-lqk.md` 2.4。既有 profile 内存沿用旧配置，`--memory=4096` 对
-> 既有集群不生效，须删集群重建才能改内存。
+> 清单已裁剪原版：去掉 admission webhook 与自定义 CRD，避免 Kind 下 webhook 因证书不通阻塞启动。
+> 若自定义清单报 `--disable-custom-resources` 未知参数，是因为该 flag 在 ingress-nginx v1.11.3 已移除，
+> 本项目清单已不含此项。
 
 ### 4.2 导入镜像（镜像先载入集群）
 
+**Kind 节点与宿主 Docker 的镜像存储不共享**：宿主 `docker images` 里有的镜像，集群内看不到，直接 apply 会 `ImagePullBackOff`。必须显式导入节点 containerd：
+
 ```bash
-minikube image load lsp-api:v1
-minikube image load lsp-web:v1
+for img in lsp-api:v1 lsp-web:v1; do
+  docker save "$img" \
+    | docker exec -i --user root desktop-control-plane ctr -n k8s.io images import -
+done
+
+# 核对
+docker exec --user root desktop-control-plane ctr -n k8s.io images ls | grep lsp
 ```
+
+> 集群里镜像标签与宿主一致即可，前提是清单里的 `imagePullPolicy` 为 `IfNotPresent` 或 `Never`；
+> 若写成 `Always`，kubelet 会去远端仓库拉，本地导入的镜像反而用不上。
 
 ### 4.3 校验与应用清单
 
@@ -170,14 +192,26 @@ kubectl -n lecture-sign-platform get endpoints      # 必须非空；为空即 F
 
 ### 4.5 访问
 
-本机 hosts 加一条指向 minikube IP：
+Ingress 控制器以 NodePort 暴露（30080 → 80，30443 → 443），两条路径都可用：
 
 ```bash
-minikube ip
-# <minikube ip>  lecture-sign-platform.course.local
+# 路径一：走 NodePort，不需要改 hosts
+curl -H "Host: lecture-sign-platform.course.local" http://127.0.0.1:30080/
+
+# 路径二：端口转发 + Host 头（本项目实测采用，证据 evidence/03-k8s-deploy/15-ingress-access.txt）
+kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8090:80
+curl -H "Host: lecture-sign-platform.course.local" http://127.0.0.1:8090/
 ```
 
-访问 `http://lecture-sign-platform.course.local`。
+浏览器访问需改 hosts（需要管理员权限），指向 `127.0.0.1`：
+
+```
+127.0.0.1   lecture-sign-platform.course.local
+```
+
+> Ingress 的路由判定只看 HTTP 请求头里的 `Host`，因此 `-H "Host: ..."` 与改完 hosts 后的浏览器请求
+> 在控制器看来完全等价；换到真实环境时只需把 hosts 或 DNS 指到 Ingress 对外地址，路由规则不用改。
+> **不要**用 `minikube ip` —— 内置 K8s 没有该命令，节点就是本机。
 
 ## 5. 日常巡检
 
@@ -246,10 +280,10 @@ kubectl -n lecture-sign-platform rollout undo deploy/lecture-sign-platform-backe
 | 现象 | 排查方向 | 处置 |
 |---|---|---|
 | `/api/health` 显示 `database: DOWN` | 密码仍是占位符，或 `lsp` 账号/库不存在 | 填 `application-local.yml` 真实密码；按 2.1 建号授权 |
-| HPA 一直 `<unknown>` | metrics-server 未就绪，或 Deployment 缺 `requests.cpu` | `minikube addons enable metrics-server` 后等待；补 requests.cpu |
+| HPA 一直 `<unknown>` | metrics-server 未就绪，或 Deployment 缺 `requests.cpu` | 确认 `kubectl -n kube-system get pods` 里 metrics-server 为 Running（用 `k8s/addons/metrics-server.yaml`，含 `--kubelet-insecure-tls`）；补 requests.cpu |
 | Endpoints 为空 | Service selector 与 Pod 标签不一致（本组 F2 演练点） | `kubectl get pods --show-labels` 对比 Service selector |
 | 前端刷新路由 404 | Nginx 缺 `try_files` | 检查前端容器 `nginx.conf` 的 `try_files $uri $uri/ /index.html;` |
-| 后端 Pod `ImagePullBackOff` | 镜像标签不存在或未载入集群 | `minikube image load`；核对 tag 拼写，禁用 `latest` |
+| 后端 Pod `ImagePullBackOff` | 镜像标签不存在或未载入集群（Kind 节点与宿主镜像存储不共享） | `docker save \| docker exec -i --user root desktop-control-plane ctr -n k8s.io images import -`；核对 tag 拼写，禁用 `latest` |
 | 分页插件 `ClassNotFoundException: jsqlparser` | MyBatis-Plus 被升到 3.5.9+ | 退回 3.5.7 |
 | 启动即 `ClassNotFoundException: LectureSignPlatformApplication` | 中文路径下 fork 子进程 classpath 编码损坏，或旧产物扁平化残留 | `mvnw clean compile` 核对 `target/classes/com/lecturesignplatform/` 包目录；必要时 `java -cp` 直起，classpath 文件按 UTF-8 解码 |
 

@@ -3,6 +3,11 @@
 > 格式：时间 / 动作 / 命令或页面 / 结果 / 证据。
 > 只记「我真的做过并留下证据」的动作，便于老师对照 `evidence/` 抽查。
 > 三节按域划分：1 账号权限与讲座发布（zjx）、2 报名与候补（lhg）、3 签到评价统计（lqk）。
+>
+> **环境沿革（读之前先看这条）**：12-03～12-08 的条目里出现的 `minikube`、VM（192.168.184.154）等，
+> 是**当时的中间态实验环境**，记录本身真实、不删除。最终交付与 M4 验收统一在
+> **Docker Desktop 内置 Kubernetes（kind 单节点 v1.36.1）** 上完成，命令入口差异（镜像导入、Ingress 访问）
+> 见 `README.md` 7.3 与 `docs/runbook.md` 4.x。zjx 节第 9～18 条即该环境下的完整实测。
 
 ## 1. zjx 负责章节（账号权限 / 讲座发布 / 容器化与编排）
 
@@ -16,6 +21,16 @@
 | 6 | 2026-12-09 16:12 | 采集镜像清单与关键配置 | `docker images`；`docker image inspect lsp-api:v1` | `lsp-api:v1` 542MB、`lsp-web:v1` 75.5MB；后端 `User=lsp`（uid/gid 1001）、入口 `sh -c exec java ...`、HEALTHCHECK 打 `/api/health` | `evidence/01-image/01-images-list.txt` |
 | 7 | 2026-12-09 16:13 | 采集三服务日志并核查异常 | `docker compose --profile full logs --tail=40 mysql/backend/frontend` | 无异常堆栈；**发现容器内业务包日志级别为 DEBUG，SQL 与参数全部打到 stdout** | `evidence/02-compose/04-logs-mysql.txt`、`04-logs-backend.txt`、`04-logs-frontend.txt` |
 | 8 | 2026-12-09 16:15 | 修正日志级别 | `application.yml`：`logging.level.com.lecturesignplatform` 由 `debug` 改为 `info`（本地调试仍由 `application-local.yml` 覆盖为 debug） | 配置已改；**镜像需重建后才生效**，当前运行中的 `lsp-api:v1` 仍是旧配置 | 本条为代码改动，无运行证据（待重建后补 `04-logs-backend.txt` 的 info 版） |
+| 9 | 2026-12-09 23:58 | 容器重建全量持久化复验（12 表 / 132 万行阶段） | `docker compose down`（留具名卷）→ `up -d --build` → 逐表 `COUNT(*)` | 重建前后**逐表行数完全一致**，合计 1,327,097 行；binlog 六项参数、5 个触发器、6 条分类仍在 | `evidence/02-compose/06-volume-rebuild-full.txt` |
+| 10 | 2026-12-10 00:21 | 启用 Docker Desktop 内置 K8s 并完成部署 | `settings-store.json` 置 `kubernetesEnabled: true` → `docker save \| ctr -n k8s.io images import -` 导入两镜像 → `kubectl apply -f k8s/` | 节点 `desktop-control-plane` Ready（v1.36.1）；**12 类资源全部创建**，三 Service Endpoints 非空，PV/PVC `Bound` | `evidence/03-k8s-deploy/01-cluster-info.txt`、`02-apply.txt`、`10-resource-inventory.txt` |
+| 11 | 2026-12-10 00:22 | HPA 全生命周期压测 | 三波压测脚本 → `kubectl get hpa -w` | 副本 **2→3→4→3→2**，CPU 峰值 318%，触顶时 `TooManyReplicas` 封顶；缩容受 300s 稳定窗口约束 | `evidence/06-hpa/01-hpa-lifecycle.txt` |
+| 12 | 2026-12-10 00:26 | 滚动发布 v1 → v2 | `set image deploy/lecture-sign-platform-backend api=lsp-api:v2` → `rollout status` / `history` | 新 RS 拉起、旧 RS 缩容，全程无 5xx；`history` 出现第 2 个 revision | `evidence/05-release-rollback/zjx/01-rollout-v2.txt` |
+| 13 | 2026-12-10 00:27 | 异常发布并回滚 | `set image ... api=lsp-api:v9`（不存在的标签）→ 观察 Events 与探针 → `rollout undo` | Pod `ImagePullBackOff`，Events 显示拉取失败；`undo` 后回到 v1 并全部 Ready | `evidence/05-release-rollback/zjx/02-bad-release-and-undo.txt` |
+| 14 | 2026-12-10 00:29 | F2 故障注入与最小修复 | 改 Service `selector` 使其与 Pod 标签不一致 → `get endpoints` → `patch` 回正确值 | Endpoints 变空，经 Ingress 503 / 经前端 Nginx 502；**26 秒闭环**，未重启任何 Pod | `evidence/07-incident/zjx/01-inject-and-symptom.txt`、`02-fix-and-recover.txt` |
+| 15 | 2026-12-10 00:34 | Ingress 路由实测 | `port-forward 8090:80` + `curl -H "Host: ..."` | 正确 Host → 200；错误 Host → **404**（证明路由规则而非通配兜底） | `evidence/03-k8s-deploy/15-ingress-access.txt` |
+| 16 | 2026-12-10 00:35 | CronJob / PDB / StatefulSet 三项验收 | 手动触发归档 Job；`kubectl proxy` + POST `eviction`；删 MySQL Pod | 归档 `archived_rows=3`；PDB `allowed=0` → **429**、`allowed=1` → **201**；Pod 重建后归档行数 4，证明挂的是同一个卷 | `evidence/03-k8s-deploy/17-cronjob-run.txt`、`14-pdb-eviction.txt`、`19-sts-pod-recreate.txt` |
+| 17 | 2026-12-10 00:44 | 部署态端到端业务链路 | 学生经 Ingress 提交评价 → 查库与 `status_log` | 评价落库（雪花 ID），报名单 `ATTENDED→EVALUATED`，`status_log` 新增一条 `operator_type=USER`；测完精确回滚 | `evidence/08-e2e/01-business-chain.txt` |
+| 18 | 2026-12-10 00:52 | 重导 OpenAPI 快照（覆盖第 3 条的旧版本） | K8s 内经 Ingress `GET /api/v3/api-docs` → `docs/api-doc/openapi.json` | **27 路径 / 37 操作**；新增 4 个分类接口；取的是部署态真实注解 | `docs/api-doc/openapi.json`、`docs/api-doc/README.md` |
 
 ## 2. lhg 负责章节（报名 / 候补 / 取消）
 
