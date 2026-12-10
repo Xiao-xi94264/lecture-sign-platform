@@ -31,7 +31,7 @@
 
 | 成员 | 学号 | 负责业务域 | 数据表 | PR 数 | 有效提交数 |
 |---|---|---|---|---|---|
-| **zjx**（组长） | ⚠ 待填 | 用户与会话（auth）＋ 讲座与分类（lecture）＋ 全部基础设施（Docker / K8s / CI）＋ 文档总装与验收 | 8 张（`sys_role`、`sys_user`、`lecture_category`、`lecture`、`lecture_material`、`login_log`、`operation_log`、`notification`） | 0（见 3.2） | **52** |
+| **zjx**（组长） | 2400770068 | 用户与会话（auth）＋ 讲座与分类（lecture）＋ 全部基础设施（Docker / K8s / CI）＋ 文档总装与验收 | 8 张（`sys_role`、`sys_user`、`lecture_category`、`lecture`、`lecture_material`、`login_log`、`operation_log`、`notification`） | 0（见 3.2） | **52** |
 | **lhg** | 2400770080 | 报名与名额限流（并发核心）＋ 前端镜像与 K8s 编排 | 2 张（`registration`、`status_log`） | 0 | **6** |
 | **lqk** | 2400770056 | 签到核销 ＋ 评价 ＋ 统计（流程终点） | 2 张（`checkin_record`、`feedback`） | 0 | **28** |
 
@@ -145,6 +145,6 @@ git log --author="2172025182@qq.com" --pretty=format:"%ad %s" --date=short | sor
 
 | 项 | 状态 |
 |---|---|
-| zjx 学号 | ⚠ **待填**（仓库内无记录，不猜） |
+| zjx 学号 | ✅ 已回填 `2400770068`（2026-12-10 由本人提供） |
 | PR 数 | 当前 0，可按 3.2 补开 |
 | 4 张未接入表 | 待决策：如实说明现状，或补写业务代码 |
