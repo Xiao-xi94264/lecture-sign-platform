@@ -69,6 +69,7 @@ public class SeatService {
     /** 自选座位 */
     @Transactional(rollbackFor = Exception.class)
     public SeatMapVO claim(Long lectureId, String seatNo) {
+        requireStudent();
         Long userId = UserContext.currentUserId();
         Lecture lecture = requireLecture(lectureId);
         Venue venue = requireVenueOf(lecture);
@@ -100,6 +101,7 @@ public class SeatService {
     /** 随机分配一个空位（懒人模式） */
     @Transactional(rollbackFor = Exception.class)
     public SeatMapVO assignRandom(Long lectureId) {
+        requireStudent();
         Long userId = UserContext.currentUserId();
         Lecture lecture = requireLecture(lectureId);
         Venue venue = requireVenueOf(lecture);
@@ -131,6 +133,7 @@ public class SeatService {
     /** 释放座位（学生自己取消占座，报名状态不变） */
     @Transactional(rollbackFor = Exception.class)
     public SeatMapVO release(Long lectureId) {
+        requireStudent();
         Long userId = UserContext.currentUserId();
         Lecture lecture = requireLecture(lectureId);
         Venue venue = requireVenueOf(lecture);
@@ -142,6 +145,19 @@ public class SeatService {
     // ==================================================================
     // 内部工具
     // ==================================================================
+
+    /**
+     * 管理员只负责管理，不参与选座。
+     *
+     * <p>前端已经不给管理员"选座位"菜单，这里再做一次校验：管理员没有报名单，
+     * 真让他点进来也会在 {@code requireSeatAllowedRegistration} 里报"你还没有报名"，
+     * 提示词会让人以为是系统 bug。直接拦在入口，说清"管理员只看座位图"。</p>
+     */
+    private void requireStudent() {
+        if (UserContext.isAdmin()) {
+            throw new BizException(ResultCode.FORBIDDEN, "管理员账号只查看座位图，不参与选座");
+        }
+    }
 
     /**
      * 写座位号。唯一键冲突时转换成业务异常——

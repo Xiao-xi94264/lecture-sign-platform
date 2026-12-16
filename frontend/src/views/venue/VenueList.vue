@@ -43,7 +43,12 @@
         <el-card shadow="hover" class="venue-card">
           <div class="venue-head">
             <div>
-              <div class="venue-name">{{ venue.name }}</div>
+              <div class="venue-name">
+                {{ venue.name }}
+                <el-tag :type="statusTag(venue.status)" size="small" effect="light" style="margin-left: 6px">
+                  {{ venue.statusName }}
+                </el-tag>
+              </div>
               <div class="text-muted" style="font-size: 12px">
                 {{ venue.building }} · {{ venue.floor }} 层 · {{ venue.roomNo }}
               </div>
@@ -77,11 +82,24 @@
           </p>
 
           <div class="venue-actions">
-            <el-button size="small" :icon="Grid" @click="previewSeats(venue)">看座位图</el-button>
-            <el-button v-if="canManage" size="small" type="primary" plain @click="openBind(venue)">
+            <el-button size="small" :icon="Grid" @click="previewSeats(venue)">查看座位</el-button>
+            <el-button v-if="canManage" size="small" type="primary" plain :disabled="!venue.selectable" @click="openBind(venue)">
               安排讲座
             </el-button>
             <el-button v-if="canManage" size="small" text @click="openEdit(venue)">编辑</el-button>
+            <!-- 教室状态只有管理员能改：老师只能挑"空闲可用"的房间 -->
+            <el-dropdown v-if="isAdmin" trigger="click" @command="(cmd) => changeStatus(venue, cmd)">
+              <el-button size="small" text type="primary">
+                改状态<el-icon><ArrowDown /></el-icon>
+              </el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item :command="1" :disabled="venue.status === 1">空闲可用</el-dropdown-item>
+                  <el-dropdown-item :command="2" :disabled="venue.status === 2">使用中</el-dropdown-item>
+                  <el-dropdown-item :command="3" :disabled="venue.status === 3">检修中</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
             <el-button v-if="isAdmin" size="small" text type="danger" @click="removeVenue(venue)">删除</el-button>
           </div>
         </el-card>
@@ -150,27 +168,11 @@
       </template>
     </el-dialog>
 
-    <!-- ============ 座位图预览 ============ -->
-    <el-dialog v-model="seatVisible" :title="seatTitle" width="720px">
+    <!-- ============ 座位图预览（只读） ============ -->
+    <el-dialog v-model="seatVisible" :title="seatTitle" width="760px">
       <EmptyState v-if="seatLoading" type="loading" />
       <template v-else-if="seatMap">
-        <div class="stage">讲台 / 屏幕</div>
-        <div class="seat-grid" :style="gridStyle">
-          <div
-            v-for="seat in seatMap.seats"
-            :key="seat.seatNo"
-            class="seat"
-            :class="'seat--' + seat.state.toLowerCase()"
-            :title="seat.seatNo + '（' + seat.zone + '）'"
-          >
-            {{ seat.colNo }}
-          </div>
-        </div>
-        <div class="legend">
-          <span><i class="dot dot--available" />可选 {{ seatMap.availableCount }}</span>
-          <span><i class="dot dot--occupied" />已占 {{ seatMap.occupiedCount }}</span>
-          <span><i class="dot dot--disabled" />停用</span>
-        </div>
+        <SeatMapBoard :seat-map="seatMap" compact />
       </template>
     </el-dialog>
 
@@ -201,11 +203,13 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Grid, Guide, Location, Plus, Refresh, Search } from '@element-plus/icons-vue'
+import { ArrowDown, Grid, Guide, Location, Plus, Refresh, Search } from '@element-plus/icons-vue'
 import EmptyState from '@/components/EmptyState.vue'
+import SeatMapBoard from '@/components/SeatMapBoard.vue'
 import { useUserStore } from '@/stores/user'
 import {
   bindLectureVenue,
+  changeVenueStatus,
   createVenue,
   deleteVenue,
   getVenueSeats,
@@ -262,6 +266,30 @@ function reset() {
 
 function typeTag(type) {
   return type === 3 ? 'warning' : type === 2 ? 'success' : 'info'
+}
+
+/** 教室状态标签：空闲绿、使用中蓝、检修红 */
+function statusTag(status) {
+  if (status === 3) return 'danger'
+  if (status === 2) return 'primary'
+  return 'success'
+}
+
+/** 改教室状态（仅管理员）。检修中的房间会立刻从主办方的可选列表里消失。 */
+async function changeStatus(venue, status) {
+  const names = { 1: '空闲可用', 2: '使用中', 3: '检修中' }
+  try {
+    await ElMessageBox.confirm(
+      `把「${venue.name}」标记为「${names[status]}」吗？`,
+      '修改教室状态',
+      { type: status === 3 ? 'warning' : 'info' }
+    )
+  } catch {
+    return
+  }
+  await changeVenueStatus(venue.id, status)
+  ElMessage.success('状态已更新')
+  load()
 }
 
 // ---------------- 新增 / 编辑 ----------------
@@ -357,11 +385,6 @@ const seatVisible = ref(false)
 const seatLoading = ref(false)
 const seatMap = ref(null)
 const seatTitle = ref('座位图')
-
-const gridStyle = computed(() => {
-  const cols = seatMap.value?.cols || 10
-  return { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }
-})
 
 async function previewSeats(venue) {
   seatTitle.value = `${venue.name} · 座位图`
@@ -497,84 +520,8 @@ onMounted(load)
 .venue-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin-top: auto;
-}
-
-/* ---------- 座位网格（与选座页保持同一套视觉语言） ---------- */
-.stage {
-  margin: 0 auto 14px;
-  width: 60%;
-  text-align: center;
-  font-size: 12px;
-  letter-spacing: 4px;
-  color: var(--el-text-color-secondary);
-  background: var(--el-fill-color);
-  border-radius: 6px;
-  padding: 6px 0;
-}
-
-.seat-grid {
-  display: grid;
-  gap: 4px;
-}
-
-.seat {
-  aspect-ratio: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  border-radius: 4px;
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
-  border: 1px solid var(--el-color-primary-light-7);
-}
-
-.seat--occupied {
-  background: #f2f3f5;
-  color: #b1b3b8;
-  border-color: #e4e7ed;
-}
-
-.seat--mine {
-  background: var(--el-color-primary);
-  color: #fff;
-  border-color: var(--el-color-primary);
-}
-
-.seat--disabled {
-  background: repeating-linear-gradient(45deg, #f5f7fa, #f5f7fa 3px, #e9ecf1 3px, #e9ecf1 6px);
-  color: #c0c4cc;
-  border-color: #e4e7ed;
-}
-
-.legend {
-  display: flex;
-  gap: 16px;
-  margin-top: 14px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-
-.dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  margin-right: 4px;
-  vertical-align: middle;
-}
-
-.dot--available {
-  background: var(--el-color-primary-light-7);
-}
-
-.dot--occupied {
-  background: #dcdfe6;
-}
-
-.dot--disabled {
-  background: #e9ecf1;
 }
 </style>

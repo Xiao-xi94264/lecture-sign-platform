@@ -33,7 +33,14 @@ public class VenueVO {
     private Integer gridRows;
     private Integer gridCols;
     private String facilities;
+    /** 1 空闲、2 使用中、3 检修中 */
     private Integer status;
+
+    /** 状态中文名，前端直接显示（只有管理员能改） */
+    private String statusName;
+
+    /** 只有状态 1（空闲）才能被安排讲座 */
+    private Boolean selectable;
 
     /** 已绑定到该场地的讲座数（只在管理页需要，列表查询时填充） */
     private Long lectureCount;
@@ -55,8 +62,23 @@ public class VenueVO {
         vo.setGridCols(venue.getGridCols());
         vo.setFacilities(venue.getFacilities());
         vo.setStatus(venue.getStatus());
+        vo.setStatusName(statusName(venue.getStatus()));
+        vo.setSelectable(venue.getStatus() != null && venue.getStatus() == 1);
         vo.setCreateTime(venue.getCreateTime());
         return vo;
+    }
+
+    /** 场地状态中文名：1 空闲、2 使用中、3 检修中 */
+    public static String statusName(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        return switch (status) {
+            case 1 -> "空闲可用";
+            case 2 -> "使用中";
+            case 3 -> "检修中";
+            default -> "未知";
+        };
     }
 
     public static String typeName(Integer type) {

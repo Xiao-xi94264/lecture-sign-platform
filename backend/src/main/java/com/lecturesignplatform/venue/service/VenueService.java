@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.lecturesignplatform.common.context.UserContext;
 import com.lecturesignplatform.common.enums.Role;
+import com.lecturesignplatform.common.enums.RegistrationStatus;
 import com.lecturesignplatform.common.exception.BizException;
 import com.lecturesignplatform.common.result.ResultCode;
 import com.lecturesignplatform.lecture.entity.Lecture;
@@ -18,6 +19,7 @@ import com.lecturesignplatform.venue.mapper.VenueMapper;
 import com.lecturesignplatform.venue.mapper.VenueRouteMapper;
 import com.lecturesignplatform.venue.mapper.VenueSeatMapper;
 import com.lecturesignplatform.venue.vo.SeatMapVO;
+import com.lecturesignplatform.venue.vo.SeatRouteVO;
 import com.lecturesignplatform.venue.vo.VenueRouteVO;
 import com.lecturesignplatform.venue.vo.VenueVO;
 import lombok.RequiredArgsConstructor;
@@ -62,11 +64,22 @@ public class VenueService {
     // 一、场地查询与管理
     // ==================================================================
 
-    /** 场地列表：按容量区间与类型筛选，供主办方"挑一间装得下的教室" */
+    /**
+     * 场地列表：按容量区间与类型筛选，供主办方"挑一间装得下的教室"。
+     *
+     * <p><b>状态过滤按角色切：</b>管理员要看全部（否则检修中的房间在管理页消失，
+     * 没法改回空闲）；主办方只看 status=1 空闲，因为 2 使用中 / 3 检修中的房间
+     * 排讲座会被 {@link #bindLecture} 拒掉，摆在他面前只会导致"点了却报错"。</p>
+     */
     public List<VenueVO> list(String keyword, Integer type, Integer minCapacity, Integer maxCapacity) {
         LambdaQueryWrapper<Venue> wrapper = Wrappers.<Venue>lambdaQuery()
-                .eq(Venue::getStatus, 1)
                 .orderByAsc(Venue::getCapacity);
+        if (UserContext.isAdmin()) {
+            // 管理员看三种状态，按"空闲 → 使用中 → 检修中"排，便于批量改状态
+            wrapper.orderByAsc(Venue::getStatus);
+        } else {
+            wrapper.eq(Venue::getStatus, 1);
+        }
         if (StringUtils.hasText(keyword)) {
             wrapper.and(w -> w.like(Venue::getName, keyword)
                     .or().like(Venue::getBuilding, keyword)
@@ -133,14 +146,23 @@ public class VenueService {
         return VenueVO.of(venue);
     }
 
-    /** 停用/启用场地，仅管理员 */
+    /**
+     * 改场地状态，仅管理员：1 空闲、2 使用中、3 检修中。
+     *
+     * <p>主办方没有这个入口——"这间教室今天能不能用"属于教务/场馆管理的判断，
+     * 让每个主办方都能把房间标成检修，排课就没人说得清了。</p>
+     */
     public void changeStatus(Long id, Integer status) {
         if (!UserContext.isAdmin()) {
-            throw new BizException(ResultCode.FORBIDDEN, "仅管理员可启停场地");
+            throw new BizException(ResultCode.FORBIDDEN, "仅管理员可修改教室状态");
+        }
+        if (status == null || (status != 1 && status != 2 && status != 3)) {
+            throw new BizException(ResultCode.PARAM_ERROR, "教室状态只能是 1 空闲、2 使用中、3 检修中");
         }
         Venue venue = requireVenue(id);
-        venue.setStatus(status == null ? 1 : status);
+        venue.setStatus(status);
         venueMapper.updateById(venue);
+        log.info("管理员把场地 {} 的状态改为 {}", venue.getName(), VenueVO.statusName(status));
     }
 
     /** 逻辑删除，仅管理员；已绑定讲座的场地不允许删 */
@@ -164,6 +186,16 @@ public class VenueService {
      */
     public SeatMapVO seatMap(Long venueId) {
         return buildSeatMap(requireVenue(venueId), null, null);
+    }
+
+    /**
+     * 场地座位图 + 指定讲座的占座情况。
+     *
+     * <p>管理员在场地管理里"查看座位"走这个重载：能看到某一场讲座哪些座位已被选，
+     * 但他没有报名单，所以不会出现 MINE，永远是只读图。</p>
+     */
+    public SeatMapVO seatMap(Long venueId, Long lectureId) {
+        return buildSeatMap(requireVenue(venueId), lectureId, UserContext.currentUserId());
     }
 
     /**
@@ -217,9 +249,16 @@ public class VenueService {
         String mySeat = null;
         String myType = null;
         if (lectureId != null) {
+            // 只算"还占着座位"的报名：已取消 / 候补 / 未到场不该让座位显示成已被选，
+            // 否则取消报名的人会一直堵着一个座位，别人永远选不了。
             List<Registration> regs = registrationMapper.selectList(Wrappers.<Registration>lambdaQuery()
                     .eq(Registration::getLectureId, lectureId)
-                    .isNotNull(Registration::getSeatNo));
+                    .isNotNull(Registration::getSeatNo)
+                    .in(Registration::getStatus,
+                            RegistrationStatus.REGISTERED,
+                            RegistrationStatus.CHECKED_IN,
+                            RegistrationStatus.ATTENDED,
+                            RegistrationStatus.EVALUATED));
             for (Registration reg : regs) {
                 occupied.add(reg.getSeatNo());
                 if (userId != null && userId.equals(reg.getUserId())) {
@@ -307,6 +346,114 @@ public class VenueService {
     }
 
     // ==================================================================
+    // 三之二、单人进出场路线（按座位实时算）
+    // ==================================================================
+
+    /**
+     * 某个座位专属的入场 / 出场路线。
+     *
+     * <p><b>为什么不是查表：</b>一张场地路线图只能画"大门在哪"，画不出
+     * 「A 区 3 排 5 列」和「C 区 18 排 25 列」的差别。这里按座位行列现算：
+     * 入场走离自己最近的那侧门 + 那一侧过道；出场换到另一侧过道并从正门离开，
+     * 两侧人流方向相反，散场时不会在过道里对撞。</p>
+     *
+     * <p>坐标与前端 SVG 同一套 0~100 画布：房间 6~94，讲台在上方，座位区 24~76，
+     * 侧门在 y≈84，正门在下边 y≈93。</p>
+     */
+    public SeatRouteVO seatRoute(Long lectureId, String seatNo) {
+        Lecture lecture = lectureMapper.selectById(lectureId);
+        if (lecture == null) {
+            throw new BizException(ResultCode.LECTURE_NOT_FOUND);
+        }
+        if (lecture.getVenueId() == null) {
+            throw new BizException(ResultCode.PARAM_ERROR, "这场讲座还没有安排场地，暂无路线");
+        }
+        Venue venue = requireVenue(lecture.getVenueId());
+        List<VenueSeat> seats = ensureSeats(venue);
+
+        String normalized = seatNo == null ? "" : seatNo.trim().toUpperCase();
+        VenueSeat seat = seats.stream()
+                .filter(s -> s.getSeatNo().equalsIgnoreCase(normalized))
+                .findFirst()
+                .orElseThrow(() -> new BizException(ResultCode.PARAM_ERROR,
+                        "座位 " + normalized + " 不在「" + venue.getName() + "」的座位图里"));
+
+        int rows = venue.getGridRows() == null || venue.getGridRows() <= 0 ? 1 : venue.getGridRows();
+        int cols = venue.getGridCols() == null || venue.getGridCols() <= 0 ? 1 : venue.getGridCols();
+        double seatX = 24 + (seat.getColNo() - 0.5) * (52.0 / cols);
+        double seatY = 28 + (seat.getRowNo() - 0.5) * (52.0 / rows);
+
+        // 座位在左半边 → 入场走西门 + 左侧过道；右半边同理。出场换另一侧，单向通行。
+        boolean leftSide = seat.getColNo() <= cols / 2.0;
+        double inAisle = leftSide ? 20 : 80;
+        double outAisle = leftSide ? 80 : 20;
+        double inDoorX = leftSide ? 8 : 92;
+        String inDoorName = leftSide ? "西门" : "东门";
+        String zoneName = seat.getZone() == null ? "中" : seat.getZone();
+        String zoneText = zoneName + "区";
+
+        SeatRouteVO vo = new SeatRouteVO();
+        vo.setSeatNo(seat.getSeatNo());
+        vo.setPositionDesc(seat.getPositionDesc() != null
+                ? seat.getPositionDesc()
+                : zoneText + seat.getRowNo() + "排" + seat.getColNo() + "列");
+        vo.setZone(zoneName);
+        vo.setRowNo(seat.getRowNo());
+        vo.setColNo(seat.getColNo());
+
+        // 入场：侧门 → 本侧过道 → 走到自己的排 → 进列
+        List<SeatRouteVO.Point> entryPoints = List.of(
+                new SeatRouteVO.Point(inDoorX, 84),
+                new SeatRouteVO.Point(inAisle, 84),
+                new SeatRouteVO.Point(inAisle, seatY),
+                new SeatRouteVO.Point(seatX, seatY));
+        SeatRouteVO.RouteLine entry = new SeatRouteVO.RouteLine();
+        entry.setName("入场路线");
+        entry.setDoorName(inDoorName);
+        entry.setColor("#409EFF");
+        entry.setPoints(entryPoints);
+        entry.setDistanceMeters(round1(length(entryPoints) * 0.3));
+        entry.setDirection(String.format("从%s进入 → 沿%s侧过道走到第 %d 排 → 第 %d 列入座（%s）",
+                inDoorName, leftSide ? "左" : "右", seat.getRowNo(), seat.getColNo(),
+                vo.getPositionDesc()));
+
+        // 出场：座位 → 对侧过道 → 后排横穿 → 正门
+        List<SeatRouteVO.Point> exitPoints = List.of(
+                new SeatRouteVO.Point(seatX, seatY),
+                new SeatRouteVO.Point(outAisle, seatY),
+                new SeatRouteVO.Point(outAisle, 88),
+                new SeatRouteVO.Point(50, 88),
+                new SeatRouteVO.Point(50, 93));
+        SeatRouteVO.RouteLine exit = new SeatRouteVO.RouteLine();
+        exit.setName("出场路线");
+        exit.setDoorName("正门");
+        exit.setColor("#67C23A");
+        exit.setPoints(exitPoints);
+        exit.setDistanceMeters(round1(length(exitPoints) * 0.3));
+        exit.setDirection(String.format("散场后从%s起身 → 沿%s侧过道向后 → 经正门离场（与入场走反方向，避免人流对冲）",
+                vo.getPositionDesc(), leftSide ? "右" : "左"));
+
+        vo.setEntry(entry);
+        vo.setExit(exit);
+        return vo;
+    }
+
+    /** 折线总长度（画布单位） */
+    private double length(List<SeatRouteVO.Point> points) {
+        double total = 0;
+        for (int i = 1; i < points.size(); i++) {
+            double dx = points.get(i).getX() - points.get(i - 1).getX();
+            double dy = points.get(i).getY() - points.get(i - 1).getY();
+            total += Math.sqrt(dx * dx + dy * dy);
+        }
+        return total;
+    }
+
+    private double round1(double value) {
+        return Math.round(value * 10) / 10.0;
+    }
+
+    // ==================================================================
     // 四、讲座 ↔ 场地绑定
     // ==================================================================
 
@@ -327,8 +474,11 @@ public class VenueService {
             throw new BizException(ResultCode.FORBIDDEN, "只能给自己发布的讲座安排场地");
         }
         Venue venue = requireVenue(venueId);
-        if (venue.getStatus() != null && venue.getStatus() == 0) {
-            throw new BizException(ResultCode.PARAM_ERROR, "该场地已停用");
+        // 老师（主办方）只能选"空闲"的教室：使用中会被别的课占着，检修中根本不能用
+        if (venue.getStatus() == null || venue.getStatus() != 1) {
+            throw new BizException(ResultCode.PARAM_ERROR,
+                    "「" + venue.getName() + "」当前状态是" + VenueVO.statusName(venue.getStatus())
+                            + "，只能选择空闲可用的教室");
         }
         int capacity = lecture.getCapacity() == null ? 0 : lecture.getCapacity();
         if (capacity > 0 && capacity > venue.getCapacity()) {

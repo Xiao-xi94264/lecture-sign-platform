@@ -41,12 +41,21 @@ public class StatsVisualService {
     private static final Duration CACHE_TTL = Duration.ofSeconds(60);
 
     private static final String KEY_STATUS = "stats:visual:status";
-    private static final String KEY_BY_LECTURE = "stats:visual:bylecture:";
-    private static final String KEY_VENUE = "stats:visual:venue";
+    private static final String KEY_BY_LECTURE = "stats:visual:bylecture:v3";
+    private static final String KEY_VENUE = "stats:visual:venue:v2";
     private static final String KEY_HOURLY = "stats:visual:hourly";
 
     /** 占住名额的报名状态，与 RegistrationService 的口径保持一致 */
     private static final String HOLDING_STATUS = "('REGISTERED','CHECKED_IN','ATTENDED','EVALUATED','ARCHIVED')";
+
+    /**
+     * "报过名"的口径：占住名额的 + 未到场（NO_SHOW）。
+     *
+     * <p>算到场率时必须把 NO_SHOW 放进分母，否则"报了名没来"的人凭空消失，
+     * 单场到场率会被算成 100%（2026-12-16 修：原来这里用了 HOLDING_STATUS）。</p>
+     */
+    private static final String REGISTERED_STATUS =
+            "('REGISTERED','CHECKED_IN','ATTENDED','EVALUATED','NO_SHOW','ARCHIVED')";
 
     /**
      * 报名状态分布（饼图）：每种状态多少人。
@@ -102,16 +111,19 @@ public class StatsVisualService {
                        t.registered,
                        (SELECT COUNT(*) FROM checkin_record c
                          WHERE c.lecture_id = l.id AND c.deleted = 0) AS checked_in
-                  FROM (SELECT lecture_id, COUNT(*) AS registered
-                          FROM registration
-                         WHERE deleted = 0 AND status IN %s
-                         GROUP BY lecture_id
+                  FROM (SELECT r.lecture_id, COUNT(*) AS registered
+                          FROM registration r
+                          JOIN lecture l2 ON l2.id = r.lecture_id
+                         WHERE r.deleted = 0 AND r.status IN %s
+                           -- 只统计已经结束的讲座：报名中/未开始的场次签到数必然是 0，混进来会把到场率拉成 0
+                           AND l2.deleted = 0 AND l2.end_time <= NOW()
+                         GROUP BY r.lecture_id
                          ORDER BY registered DESC
                          LIMIT ?) t
                   JOIN lecture l ON l.id = t.lecture_id
                  WHERE l.deleted = 0
                  ORDER BY t.registered DESC, l.start_time DESC
-                """.formatted(HOLDING_STATUS);
+                """.formatted(REGISTERED_STATUS);
 
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, top);
         List<String> titles = new ArrayList<>();
@@ -126,7 +138,8 @@ public class StatsVisualService {
             titles.add(shortTitle(String.valueOf(row.get("title"))));
             registered.add(reg);
             checkedIn.add(ck);
-            rates.add(reg == 0 ? 0.0 : Math.round(ck * 1000.0 / reg) / 10.0);
+            // 封顶 100%：数据库里极少数脏签到记录会让签到数略大于报名数，不能显示成 100.1%
+            rates.add(reg == 0 ? 0.0 : Math.min(100.0, Math.round(ck * 1000.0 / reg) / 10.0));
         }
 
         Map<String, Object> result = new LinkedHashMap<>();
@@ -140,6 +153,17 @@ public class StatsVisualService {
 
     /**
      * 场地使用情况（横向条形 + 容量对比）：每个场地的容量、被安排的讲座数、累计报名人数。
+     *
+     * <p><b>口径修正（2026-12-16）：</b>原来的 usageRate 直接拿"该场地历史累计报名数 ÷ 容量"，
+     * 一个场地排了 4.8 万场讲座、累计报名 14.6 万人，容量只有 60，算出来 244280%，
+     * 图表直接没法看。累计报名量是"场次 × 每场人数"，天然会超过容量很多倍，
+     * 它跟容量根本不是同一个量纲。</p>
+     *
+     * <p>现在拆成两个都说得清的数：</p>
+     * <ul>
+     *   <li>{@code avgRegistered}：平均每场报名人数（累计报名 ÷ 场次数），和容量同量纲；</li>
+     *   <li>{@code usageRate}：平均每场上座率 = 平均每场报名 ÷ 容量 × 100，封顶 100%。</li>
+     * </ul>
      */
     public List<Map<String, Object>> venueUsage() {
         requireManager();
@@ -169,14 +193,22 @@ public class StatsVisualService {
         for (Map<String, Object> row : rows) {
             long capacity = ((Number) row.get("capacity")).longValue();
             long registered = ((Number) row.get("registered")).longValue();
+            long lectureCount = ((Number) row.get("lecture_count")).longValue();
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("venueId", ((Number) row.get("id")).longValue());
             item.put("venueName", String.valueOf(row.get("name")));
             item.put("capacity", capacity);
             item.put("seatCount", ((Number) row.get("seat_count")).longValue());
-            item.put("lectureCount", ((Number) row.get("lecture_count")).longValue());
+            item.put("lectureCount", lectureCount);
             item.put("registered", registered);
-            item.put("usageRate", capacity == 0 ? 0.0 : Math.round(registered * 1000.0 / capacity) / 10.0);
+            // 平均每场报名人数：累计报名 ÷ 场次数，与容量同量纲
+            double avgRegistered = lectureCount == 0 ? 0.0 : Math.round(registered * 10.0 / lectureCount) / 10.0;
+            item.put("avgRegistered", avgRegistered);
+            // 平均每场上座率：平均每场报名 ÷ 容量，封顶 100%（超卖不是"使用率 200%"）
+            double usage = capacity <= 0 || avgRegistered <= 0
+                    ? 0.0
+                    : Math.min(100.0, Math.round(avgRegistered * 1000.0 / capacity) / 10.0);
+            item.put("usageRate", usage);
             result.add(item);
         }
         return result;

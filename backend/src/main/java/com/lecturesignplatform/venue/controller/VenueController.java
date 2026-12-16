@@ -4,6 +4,7 @@ import com.lecturesignplatform.common.result.Result;
 import com.lecturesignplatform.venue.dto.VenueSaveDTO;
 import com.lecturesignplatform.venue.service.VenueService;
 import com.lecturesignplatform.venue.vo.SeatMapVO;
+import com.lecturesignplatform.venue.vo.SeatRouteVO;
 import com.lecturesignplatform.venue.vo.VenueRouteVO;
 import com.lecturesignplatform.venue.vo.VenueVO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -84,10 +85,21 @@ public class VenueController {
         return Result.ok("已删除", null);
     }
 
-    @Operation(summary = "场地座位图", description = "管理端预览：看哪些座位是可选/已占")
+    @Operation(summary = "场地座位图", description = "只读预览：看哪些座位可选/已被选/停用；传 lectureId 则按该场讲座的占座情况着色")
     @GetMapping("/{id}/seats")
-    public Result<SeatMapVO> seats(@PathVariable Long id) {
-        return Result.ok(venueService.seatMap(id));
+    public Result<SeatMapVO> seats(@PathVariable Long id,
+                                   @Parameter(description = "讲座 ID，可选：带上它就能看到这场讲座的占座情况")
+                                   @RequestParam(required = false) Long lectureId) {
+        return Result.ok(venueService.seatMap(id, lectureId));
+    }
+
+    @Operation(summary = "某个座位的进出场路线",
+            description = "按座位行列实时计算：入场走离座位最近的侧门与本侧过道，出场换另一侧过道从正门离场")
+    @GetMapping("/lectures/{lectureId}/seat-route")
+    public Result<SeatRouteVO> seatRoute(@PathVariable Long lectureId,
+                                         @Parameter(description = "座位号，如 A1 / B12")
+                                         @RequestParam String seatNo) {
+        return Result.ok(venueService.seatRoute(lectureId, seatNo));
     }
 
     @Operation(summary = "场地路线", description = "入场/入座/退场/紧急疏散/洗手间，不传类型返回全部")

@@ -29,6 +29,7 @@
         </el-col>
         <el-col :span="8">
           <StatCard title="平均到场率" :value="overview.attendanceRate" suffix="%" type="success" />
+          <p class="card-hint">签到人数 ÷ 有效报名（含报名未到场）</p>
         </el-col>
         <el-col :span="8">
           <StatCard title="平均评分" :value="overview.avgScore" suffix="分" type="warning" />
@@ -56,7 +57,10 @@
           </el-radio-group>
         </div>
       </template>
-      <p class="metric-hint">{{ metricHint }}</p>
+      <p class="metric-hint">
+        {{ metricHint }}
+        <span class="scope-tip">（分析视图为全站累计口径，不受上方日期筛选影响）</span>
+      </p>
       <EmptyState v-if="visualEmpty" type="empty" description="所选指标暂无可展示数据" />
       <div v-show="!visualEmpty" ref="visualRef" class="chart" />
     </el-card>
@@ -293,7 +297,7 @@ const METRIC_HINT = {
   status: '看有多少人只是"点了报名"却没走到签到 —— 这段漏斗决定要不要提醒。',
   lecture: '每场讲座的报名与签到并排：柱高差就是报名了但没来的人。',
   hour: '签到集中在几点 —— 决定工作人员提前多久到位、门什么时候开。',
-  venue: '累计报名 ÷ 场地容量：低于 20% 说明场地挑大了，可以换小教室。'
+  venue: '平均每场上座率 = 平均每场报名 ÷ 容量：低于 30% 说明场地挑大了，可以换小教室。'
 }
 
 const metricHint = computed(() => METRIC_HINT[metric.value] || '')
@@ -414,7 +418,7 @@ function buildOption() {
       axisPointer: { type: 'shadow' },
       formatter: (params) => {
         const item = top[params[0].dataIndex]
-        return `${item.venueName}<br/>容量 ${item.capacity} 人 · 座位 ${item.seatCount}<br/>已排讲座 ${item.lectureCount} 场<br/>累计报名 ${item.registered} 人（${item.usageRate}%）`
+        return `${item.venueName}<br/>容量 ${item.capacity} 人 · 座位 ${item.seatCount}<br/>已排讲座 ${item.lectureCount} 场<br/>平均每场报名 ${item.avgRegistered} 人 · 上座率 ${item.usageRate}%`
       }
     },
     grid: { left: 108, right: 48, top: 16, bottom: 24 },
@@ -512,6 +516,10 @@ onUnmounted(() => {
   margin: 0 0 8px;
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+
+.scope-tip {
+  color: var(--el-text-color-placeholder);
 }
 
 .card-hint {
