@@ -25,7 +25,9 @@ export const UNAUTHORIZED_CODES = [40003, 10003, 401]
 
 const request = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
-  timeout: 15000,
+  // 百万级数据下统计类接口冷查询要 8~20 秒（Redis 未命中时），15 秒会让首页直接超时并显示成 0。
+  // 超时放宽到 60 秒；接口本身已加缓存与预热，常态是毫秒级返回。
+  timeout: 60000,
   headers: {
     'Content-Type': 'application/json;charset=utf-8'
   }

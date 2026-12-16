@@ -33,6 +33,7 @@ import java.util.Map;
 public class HealthController {
 
     private final JdbcTemplate jdbcTemplate;
+    private final com.lecturesignplatform.common.cache.RedisCacheHelper redisCacheHelper;
 
     @Operation(summary = "服务健康状态")
     @GetMapping
@@ -41,6 +42,8 @@ public class HealthController {
         data.put("service", "lecture-sign-platform-backend");
         data.put("time", LocalDateTime.now());
         data.put("database", checkDatabase());
+        // Redis 是可选依赖：DOWN 只用于观测，不参与存活判定
+        data.put("redis", redisCacheHelper.ping() ? "UP" : "DOWN");
         return Result.ok(data);
     }
 

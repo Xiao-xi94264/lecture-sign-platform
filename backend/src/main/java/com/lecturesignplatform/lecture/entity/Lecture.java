@@ -62,6 +62,14 @@ public class Lecture {
     /** 举办地点 */
     private String location;
 
+    /**
+     * 场地 ID，物理外键 → {@code venue.id}（2026-12-10 新增）。
+     *
+     * <p>可空：历史讲座只写了 {@link #location} 文本。非空时容量与座位以场地为准，
+     * 学生可以按场地座位图选座。</p>
+     */
+    private Long venueId;
+
     /** 开始时间。报名开放判定依赖它，不可为 null */
     private LocalDateTime startTime;
 

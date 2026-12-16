@@ -47,10 +47,11 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public LoginVO login(LoginDTO dto) {
         User user = userMapper.selectOne(
-                Wrappers.<User>lambdaQuery().eq(User::getUsername, dto.getUsername()));
+                Wrappers.<User>lambdaQuery().eq(User::getUsername, dto.getUsername().trim()));
 
         // 用户不存在与密码错误返回同一个错误码：能区分就等于送了一个用户名枚举接口出去
-        if (user == null || !passwordEncoder.matches(dto.getPassword(), user.getPassword())) {
+        if (user == null
+                || !passwordEncoder.matches(normalizeInput(dto.getPassword()), user.getPassword())) {
             throw new BizException(ResultCode.LOGIN_FAILED);
         }
 
@@ -184,9 +185,34 @@ public class AuthServiceImpl implements AuthService {
         // 本项目不做到这一步；前端改密成功后会主动清本地登录态并跳登录页。
     }
 
+    /**
+     * 密码输入归一化：只做“用户在中文输入法下几乎必然踩到”的两件事——
+     * 去掉首尾空白（复制粘贴最容易带上），把全角字符折回半角（中文输入法打 {@code ＠} 得到的是 U+FF20，
+     * 与半角 {@code @} 肉眼几乎一样，但比对必然失败）。
+     *
+     * <p>只动输入，不动库里的密文；也不做大小写折叠——大小写是密码的一部分，
+     * 折叠等于悄悄降低了密码强度。</p>
+     */
+    private static String normalizeInput(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String trimmed = raw.strip();
+        StringBuilder sb = new StringBuilder(trimmed.length());
+        for (char c : trimmed.toCharArray()) {
+            if (c == '\u3000') {                    // 全角空格
+                sb.append(' ');
+            } else if (c >= '\uFF01' && c <= '\uFF5E') {   // 全角 ASCII 可见字符
+                sb.append((char) (c - 0xFEE0));
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
     @Override
-    public void logout() {
-        // 服务端没有可做的事：JWT 自包含，不存会话表，也就无法单点吊销。
+    public void logout() {        // 服务端没有可做的事：JWT 自包含，不存会话表，也就无法单点吊销。
         // 这里只留日志，真正的"退出"是前端清掉 localStorage 里的 token。
         // 答辩若被问"登出怎么实现的"，按这句话回答，不要含糊说"删了服务端的 session"。
         LoginUser user = UserContext.get();

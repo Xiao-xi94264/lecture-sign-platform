@@ -36,4 +36,10 @@ public class FeedbackVO {
 
     /** 评价时间 */
     private LocalDateTime createTime;
+
+    /**
+     * 讲座标题。仅「我的评价」列表（按角色切口径的那两套联表查询）返回；
+     * 讲座详情页按 lectureId 拉列表时页面本来就知道标题，这里保持 null。
+     */
+    private String lectureTitle;
 }

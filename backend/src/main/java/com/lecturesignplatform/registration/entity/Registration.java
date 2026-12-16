@@ -39,6 +39,17 @@ public class Registration {
     /** 候补序号，仅 WAITLISTED 有值，1 为队首；转正后置 NULL */
     private Integer queueNo;
 
+    /**
+     * 座位号，如 A1；{@code null} 表示未选座（2026-12-10 新增）。
+     *
+     * <p>与 {@code lecture_id} 组成唯一键 {@code uk_lecture_seat}，
+     * 并发选座时由数据库兜底，见 {@code SeatService}。</p>
+     */
+    private String seatNo;
+
+    /** 座位来源：SELF 自选 / RANDOM 系统随机 / null 未分配 */
+    private String seatAssignType;
+
     /** 报名提交时间，候补排序与未签到判定的基准 */
     private LocalDateTime appliedAt;
 

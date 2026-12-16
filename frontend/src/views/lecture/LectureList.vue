@@ -10,7 +10,7 @@
         <template #extra>
           <el-button v-if="canManage" type="primary" @click="openCreate">
             <el-icon><Plus /></el-icon>
-            <span>新建讲座</span>
+            <span>{{ isOrganizer ? '发起讲座' : '新建讲座' }}</span>
           </el-button>
         </template>
       </SearchBar>
@@ -137,6 +137,8 @@ const router = useRouter()
 const isStudent = computed(() => Number(userStore.roleCode) === 1)
 /** 能新建讲座的角色：主办方与管理员（后端同样校验，这里只为不显示无用按钮） */
 const canManage = computed(() => [2, 3].includes(Number(userStore.roleCode)))
+/** 主办方视角：这一页其实是「我发的讲座」，按钮文案跟着用"发起讲座" */
+const isOrganizer = computed(() => Number(userStore.roleCode) === 2)
 
 /**
  * 能否操作某一行（编辑 / 流转 / 删除）。规则在 rules.js 里，与详情页共用一份，

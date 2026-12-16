@@ -46,12 +46,24 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class StatsService {
 
-    /** 占用名额的有效报名状态（与 RegistrationStatus#isOccupyingSeat() 一致） */
+    /**
+     * 计入「报名人数」的状态集合。
+     *
+     * <p>比 {@code RegistrationStatus#isOccupyingSeat()} 多一个 NO_SHOW，原因是口径不同：
+     * isOccupyingSeat 回答"这个座位现在还被占着吗"（讲座结束后 NO_SHOW 不再占座），
+     * 而到场率的分母要回答"当初有多少人真的报上了名" —— 报了名却没来的人，
+     * 恰恰是到场率要考核的对象。若把 NO_SHOW 从分母剔除，到场率会永远趋近 100%，
+     * 这一列也就失去意义。候补、已取消、已归档仍然不计入。</p>
+     */
     private static final Set<String> VALID_REGISTRATION_STATUSES = Set.of(
-            "REGISTERED", "CHECKED_IN", "ATTENDED", "EVALUATED");
+            "REGISTERED", "CHECKED_IN", "ATTENDED", "EVALUATED", "NO_SHOW");
 
     private final StatsMapper statsMapper;
     private final ObjectProvider<LectureQueryPort> lectureQueryPortProvider;
+    /** 到场率柱状图默认返回的讲座场数（按报名数倒序截断） */
+    private static final int DEFAULT_ATTENDANCE_LIMIT = 15;
+    /** 总览卡片走 Redis 缓存：百万级报名表的全量聚合 8 秒级，卡片数字容忍 1 分钟延迟 */
+    private final com.lecturesignplatform.common.cache.RedisCacheHelper cache;
 
     /**
      * 统计页仅主办方 / 管理员可访问。后端二次角色校验，前端路由守卫不能替代；
@@ -75,11 +87,62 @@ public class StatsService {
         LocalDate start = query == null ? null : query.getStartDate();
         LocalDate end = query == null ? null : query.getEndDate();
 
-        StatsOverviewVO vo = statsMapper.selectOverview(start, end, VALID_REGISTRATION_STATUSES);
+        // 主办方只看自己名下：总览卡片等于「我的讲座 / 我的报名 / 我的签到 / 我的到场率」，
+        // 不能把全站的 30 万场、91 万报名摊到一个老师头上，那对他没有任何意义。
+        Long scopeId = currentOrganizerScope();
+
+        // 总览要扫整张报名表（120 万行），缓冲池掉回默认值时冷查询 20 秒以上，前端 15 秒就超时；
+        // 卡片数字容忍几分钟延迟，所以 TTL 给到 10 分钟，并由预热任务每 2 分钟刷新，保证常态命中。
+        String key = "stats:overview:" + (scopeId == null ? "all" : "org" + scopeId)
+                + ":" + (start == null ? "all" : start) + ":" + (end == null ? "all" : end);
+        return cache.getOrLoad(key, java.time.Duration.ofMinutes(10),
+                new com.fasterxml.jackson.core.type.TypeReference<StatsOverviewVO>() { },
+                () -> overviewFromDb(start, end, scopeId));
+    }
+
+    /**
+     * 当前登录者的数据范围：主办方返回自己的 userId（只看自己名下的讲座），
+     * 管理员返回 null（全站）。学生已在 {@code requireOrganizerOrAdmin} 被拦住。
+     */
+    private Long currentOrganizerScope() {
+        Integer roleCode = UserContext.currentRoleCode();
+        if (Integer.valueOf(Role.ORGANIZER.getCode()).equals(roleCode)) {
+            Long me = UserContext.currentUserId();
+            return me != null ? me : -1L;
+        }
+        return null;
+    }
+
+    /**
+     * 供定时预热任务调用：绕开登录态里的角色校验（定时任务没有请求上下文），只刷全站（不限日期）的总览缓存。
+     */
+    public void warmOverviewCache() {
+        // TTL 剩不到 3 分钟就提前重算覆盖，别等真的过期：过期那一刻的请求要自己扛一分多钟的冷查询。
+        cache.getOrRefresh("stats:overview:all:all:all", java.time.Duration.ofMinutes(10),
+                java.time.Duration.ofMinutes(3),
+                new com.fasterxml.jackson.core.type.TypeReference<StatsOverviewVO>() { },
+                () -> overviewFromDb(null, null, null));
+    }
+
+    /** 供定时预热任务调用：刷新默认参数下的到场率缓存。 */
+    public void warmAttendanceRateCache() {
+        String key = "stats:attendance-rate:all:all:all:" + DEFAULT_ATTENDANCE_LIMIT;
+        cache.getOrRefresh(key, java.time.Duration.ofMinutes(5), java.time.Duration.ofSeconds(90),
+                new com.fasterxml.jackson.core.type.TypeReference<List<AttendanceRateVO>>() { },
+                () -> attendanceRateFromDb(null, null, null, DEFAULT_ATTENDANCE_LIMIT, null));
+    }
+
+    private StatsOverviewVO overviewFromDb(LocalDate start, LocalDate end, Long organizerId) {
+        StatsOverviewVO vo = statsMapper.selectOverview(start, end, VALID_REGISTRATION_STATUSES, organizerId);
         if (vo == null) {
             vo = new StatsOverviewVO();
         }
-        vo.setTotalLectures(statsMapper.countLectures());
+        // 全站口径用 countLectures()（走 lecture 表覆盖索引，比子查询轻）；主办方口径 SQL 里已按 organizer_id 算好。
+        if (organizerId == null) {
+            vo.setTotalLectures(statsMapper.countLectures());
+        } else if (vo.getTotalLectures() == null) {
+            vo.setTotalLectures(0L);
+        }
         vo.setAttendanceRate(rate(vo.getTotalCheckins(), vo.getTotalRegistrations()));
         vo.setAvgScore(safeScore(vo.getAvgScore()));
         return vo;
@@ -95,9 +158,9 @@ public class StatsService {
         }
 
         List<LectureStatsVO> registrations = statsMapper.countRegistrationsByLecture(
-                lectureId, null, null, VALID_REGISTRATION_STATUSES);
+                lectureId, null, null, VALID_REGISTRATION_STATUSES, null, null, false);
         List<LectureStatsVO> checkins = statsMapper.countCheckinsByLecture(
-                lectureId, null, null, VALID_REGISTRATION_STATUSES);
+                lectureId, null, null, VALID_REGISTRATION_STATUSES, null, null);
         List<LectureStatsVO> feedbacks = statsMapper.countFeedbacksByLecture(lectureId, null, null);
 
         long registrationCount = firstCount(registrations, LectureStatsVO::getRegistrationCount);
@@ -126,21 +189,52 @@ public class StatsService {
         LocalDate end = query == null ? null : query.getEndDate();
         Long lectureId = query == null ? null : query.getLectureId();
 
-        List<LectureStatsVO> registrations = statsMapper.countRegistrationsByLecture(
-                lectureId, start, end, VALID_REGISTRATION_STATUSES);
-        List<LectureStatsVO> checkins = statsMapper.countCheckinsByLecture(
-                lectureId, start, end, VALID_REGISTRATION_STATUSES);
+        // 百万级数据下原来是「全部 30 万场讲座都取回来 → 再 30 万次 IN 查询补标题」，实测 32 秒。
+        // 柱状图一屏最多十几根柱子，所以直接在 SQL 里按报名数倒序截断取前 N 场，
+        // 签到数也同样只查这 N 场（命中 idx_chk_lecture_time），耗时不随总场次增长。
+        int limit = query != null && query.getLimit() != null && query.getLimit() > 0
+                ? Math.min(query.getLimit(), 50) : DEFAULT_ATTENDANCE_LIMIT;
 
-        Map<Long, Long> registrationMap = new HashMap<>();
+        // 主办方只看自己讲座的到场率，否则柱状图里全是别人的讲座，对"我这几场到得怎么样"毫无帮助
+        Long scopeId = currentOrganizerScope();
+
+        // 即便只在 SQL 里截断前 N 场，GROUP BY 仍要扫 120 万行报名（4~5 秒）；
+        // 图表数据容忍几分钟延迟，套一层 Redis 缓存，命中后 10ms 级。
+        String cacheKey = "stats:attendance-rate:" + (scopeId == null ? "all" : "org" + scopeId) + ":"
+                + (lectureId == null ? "all" : lectureId) + ":"
+                + (start == null ? "all" : start) + ":" + (end == null ? "all" : end) + ":" + limit;
+        return cache.getOrLoad(cacheKey, java.time.Duration.ofMinutes(5),
+                new com.fasterxml.jackson.core.type.TypeReference<List<AttendanceRateVO>>() { },
+                () -> attendanceRateFromDb(lectureId, start, end, limit, scopeId));
+    }
+
+    private List<AttendanceRateVO> attendanceRateFromDb(Long lectureId, LocalDate start, LocalDate end,
+                                                        int limit, Long organizerId) {
+        List<LectureStatsVO> registrations;
+        if (organizerId != null && lectureId == null) {
+            // 主办方：取「最近 N 场」，按讲座开始时间倒序
+            registrations = statsMapper.countOwnRecentRegistrations(
+                    organizerId, start, end, VALID_REGISTRATION_STATUSES, limit);
+        } else {
+            registrations = statsMapper.countRegistrationsByLecture(
+                    lectureId, start, end, VALID_REGISTRATION_STATUSES, lectureId == null ? limit : null,
+                    organizerId, lectureId == null);
+        }
+
         Set<Long> lectureIds = new HashSet<>();
+        Map<Long, Long> registrationMap = new HashMap<>();
         for (LectureStatsVO row : registrations) {
             registrationMap.put(row.getLectureId(), row.getRegistrationCount() == null ? 0L : row.getRegistrationCount());
             lectureIds.add(row.getLectureId());
         }
+
+        List<LectureStatsVO> checkins = lectureIds.isEmpty()
+                ? List.of()
+                : statsMapper.countCheckinsByLecture(
+                        lectureId, start, end, VALID_REGISTRATION_STATUSES, lectureIds, organizerId);
         Map<Long, Long> checkinMap = new HashMap<>();
         for (LectureStatsVO row : checkins) {
             checkinMap.put(row.getLectureId(), row.getCheckinCount() == null ? 0L : row.getCheckinCount());
-            lectureIds.add(row.getLectureId());
         }
 
         Map<Long, LectureBrief> briefs = briefs(lectureIds);
