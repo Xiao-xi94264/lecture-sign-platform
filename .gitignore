@@ -33,3 +33,7 @@ tmp/
 # 其余文件
 docs/team/
 
+
+# 本地数据与运行日志（体积大，不入库）
+.data/
+.runlogs/

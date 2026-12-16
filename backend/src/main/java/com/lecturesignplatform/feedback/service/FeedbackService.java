@@ -70,6 +70,39 @@ public class FeedbackService {
     }
 
     /**
+     * 「我的评价」三端共用一个接口，按角色决定查谁的数据：
+     * <ul>
+     *   <li>学生（1）：我提交过的评价；</li>
+     *   <li>主办方（2）：我名下讲座收到的评价；</li>
+     *   <li>管理员（3）：全站评价。</li>
+     * </ul>
+     *
+     * <p>三端界面同构，差别只在数据口径，所以不拆三个接口，
+     * 否则前端要为同一个列表写三套请求逻辑。</p>
+     */
+    public PageVO<FeedbackVO> pageMine(FeedbackQueryDTO query) {
+        LoginUser me = UserContext.getRequired();
+        int role = me.roleCode() == null ? 0 : me.roleCode();
+        Page<FeedbackVO> page;
+
+        if (role == 1) {
+            page = feedbackMapper.selectPageByUser(
+                    new Page<>(query.safePage(), query.safePageSize()), me.id(), query.getLectureId());
+        } else {
+            // 管理员看全站（null 不过滤），主办方收口到自己名下
+            Long organizerId = role == 3 ? null : me.id();
+            page = feedbackMapper.selectPageWithTitle(
+                    new Page<>(query.safePage(), query.safePageSize()), organizerId, query.getLectureId());
+        }
+
+        for (FeedbackVO vo : page.getRecords()) {
+            // 匿名评价一律不暴露评价人；非匿名的昵称端口仍未就绪，保持 null
+            vo.setUserName(null);
+        }
+        return PageVO.of(page.getRecords(), page.getTotal(), query.safePage(), query.safePageSize());
+    }
+
+    /**
      * 提交评价：定位报名单 → 校验归属/已听讲/重复评价 → 写评价记录 → 推进 ATTENDED→EVALUATED。
      */
     @Transactional(rollbackFor = Exception.class)

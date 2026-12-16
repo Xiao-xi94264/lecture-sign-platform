@@ -38,6 +38,12 @@ public class FeedbackController {
         return Result.ok(feedbackService.page(query));
     }
 
+    @Operation(summary = "我名下讲座的评价", description = "主办方只看自己名下讲座收到的评价，管理员看全站；可按讲座 ID 过滤")
+    @GetMapping("/mine")
+    public Result<PageVO<FeedbackVO>> mine(FeedbackQueryDTO query) {
+        return Result.ok(feedbackService.pageMine(query));
+    }
+
     @Operation(summary = "提交评价", description = "校验本人归属、已听讲状态与重复评价后写评价记录并推进报名状态；评分 1~5，内容不超过 500 字")
     @PostMapping
     public Result<Void> submit(@Valid @RequestBody FeedbackCreateDTO dto) {

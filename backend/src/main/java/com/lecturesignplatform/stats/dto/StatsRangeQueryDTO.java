@@ -22,4 +22,10 @@ public class StatsRangeQueryDTO {
     /** 统计截止日期（含），格式 yyyy-MM-dd */
     @DateTimeFormat(pattern = "yyyy-MM-dd")
     private LocalDate endDate;
+
+    /**
+     * 到场率柱状图最多返回多少场（按报名数倒序截断）。
+     * 百万级数据下有 30 万场讲座，全量返回既没意义又会把接口拖到几十秒；默认 15，上限 50。
+     */
+    private Integer limit;
 }

@@ -8,7 +8,7 @@ export default [
     path: '/registrations',
     name: 'MyRegistration',
     component: () => import('@/views/registration/MyRegistration.vue'),
-    meta: { title: '我的报名', group: '报名', icon: 'Tickets', roles: [1, 2, 3] }
+    meta: { title: '我的报名', group: '报名', icon: 'Tickets', roles: [1] }
   },
   {
     path: '/registrations/:id',
@@ -20,6 +20,8 @@ export default [
     path: '/waitlist',
     name: 'WaitlistManage',
     component: () => import('@/views/registration/WaitlistManage.vue'),
-    meta: { title: '候补与名额', group: '报名', icon: 'Sort', roles: [2, 3] }
+    // 候补队列是「跨讲座」的全局视图（要挑讲座才能看），主办方只需要看自己那几场的到场率，
+    // 候补转正在签到核销里也能做，所以这里只留给管理员。
+    meta: { title: '候补与名额', group: '报名', icon: 'Sort', roles: [3] }
   }
 ]

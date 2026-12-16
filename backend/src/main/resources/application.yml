@@ -46,6 +46,24 @@ spring:
       # 时间统一输出成 yyyy-MM-dd HH:mm:ss，不要 ISO 的 T
       write-dates-as-timestamps: false
 
+  # ============================================================
+  # Redis：统计图表缓存（60s）+ 报名分布式锁
+  # 起不来不影响主流程：RedisCacheHelper / RedisLock 内部都做了降级，
+  # 连不上就回源数据库，只是压力回到 MySQL 上，功能不中断。
+  # ============================================================
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DB:0}
+      timeout: 1500ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+
 mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml
   type-aliases-package: com.lecturesignplatform

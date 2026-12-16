@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.lecturesignplatform.common.cache.RedisLock;
+import com.lecturesignplatform.common.db.DeadlockRetry;
 import com.lecturesignplatform.common.enums.RegistrationStatus;
 import com.lecturesignplatform.common.exception.BizException;
 import com.lecturesignplatform.common.result.PageVO;
@@ -26,6 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -62,6 +65,8 @@ public class RegistrationService {
     private final StatusLogMapper statusLogMapper;
     private final RegistrationStateMachine stateMachine;
     private final CurrentUserResolver currentUser;
+    /** Redis 分布式锁：报名接口的"第一级锁"，抢不到直接拒绝，不打数据库 */
+    private final RedisLock redisLock;
     /** 用 ObjectProvider 拿 lecture 端口：对方还没实现时不会启动失败，自动退回 mock */
     private final ObjectProvider<LectureQueryPort> lectureQueryPortProvider;
 
@@ -74,9 +79,25 @@ public class RegistrationService {
     /**
      * 报名。有名额直接 REGISTERED，名额满自动转 WAITLISTED 并排队。
      */
+    @DeadlockRetry(maxAttempts = 3)
     @Transactional(rollbackFor = Exception.class)
     public RegistrationVO register(Long lectureId) {
         Long userId = currentUser.requireUserId();
+        // 第一级锁（Redis）：同一人同一讲座的瞬时重复点击在这里就被挡掉，不必打到数据库。
+        // 第二级锁（InnoDB 行锁 countOccupiedForUpdate）在下面兜底，Redis 挂了也不会超卖。
+        String lockKey = "lock:reg:" + lectureId + ":" + userId;
+        String lockToken = redisLock.tryLock(lockKey, Duration.ofSeconds(3));
+        if (lockToken == null) {
+            throw new BizException(RegistrationErrorCodes.DUPLICATE_REGISTRATION, "报名请求正在处理，请稍后再试");
+        }
+        try {
+            return doRegister(lectureId, userId);
+        } finally {
+            redisLock.unlock(lockKey, lockToken);
+        }
+    }
+
+    private RegistrationVO doRegister(Long lectureId, Long userId) {
         LectureBrief lecture = lecturePort().getBrief(lectureId);
         if (lecture == null) {
             throw new BizException(RegistrationErrorCodes.LECTURE_NOT_OPEN, "讲座不存在：" + lectureId);

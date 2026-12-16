@@ -1,9 +1,9 @@
 <template>
-  <el-container class="layout">
-    <el-aside :width="appStore.sidebarCollapsed ? '64px' : '216px'" class="aside">
+  <el-container class="layout lsp-layout">
+    <el-aside :width="appStore.sidebarCollapsed ? '64px' : '216px'" class="aside lsp-aside">
       <div class="logo">
         <span class="logo-mark">LSP</span>
-        <span v-show="!appStore.sidebarCollapsed" class="logo-text">讲座签到平台</span>
+        <span v-show="!appStore.sidebarCollapsed" class="logo-text">{{ portalName }}</span>
       </div>
 
       <el-menu
@@ -25,19 +25,19 @@
     </el-aside>
 
     <el-container>
-      <el-header class="header">
+      <el-header class="header lsp-header">
         <div class="header-left">
           <el-button text @click="appStore.toggleSidebar()">
             <el-icon><Fold v-if="!appStore.sidebarCollapsed" /><Expand v-else /></el-icon>
           </el-button>
           <el-breadcrumb separator="/">
-            <el-breadcrumb-item :to="{ path: '/home' }">首页</el-breadcrumb-item>
+            <el-breadcrumb-item :to="{ path: '/home' }">{{ homeLabel }}</el-breadcrumb-item>
             <el-breadcrumb-item v-if="currentTitle">{{ currentTitle }}</el-breadcrumb-item>
           </el-breadcrumb>
         </div>
 
         <div class="header-right">
-          <el-tag size="small" type="info" effect="plain">{{ userStore.roleName || '未登录' }}</el-tag>
+          <el-tag size="small" :type="roleTagType" effect="dark" round>{{ userStore.roleName || '未登录' }}</el-tag>
           <el-dropdown @command="onCommand">
             <span class="user-trigger">
               {{ userStore.nickname }}
@@ -52,7 +52,7 @@
         </div>
       </el-header>
 
-      <el-main class="main">
+      <el-main class="main lsp-main">
         <router-view v-slot="{ Component }">
           <component :is="Component" />
         </router-view>
@@ -62,7 +62,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { useAppStore } from '@/stores/app'
@@ -85,7 +85,53 @@ const userStore = useUserStore()
 
 const activeMenu = computed(() => route.path)
 
-const currentTitle = computed(() => route.meta?.title || '')
+const currentTitle = computed(() => {
+  const meta = route.meta || {}
+  // 与侧边栏同一套规则：主办方的讲座列表叫「我的讲座」，面包屑不能还写「讲座列表」
+  return meta.titleByRole?.[Number(userStore.roleCode)] || meta.title || ''
+})
+
+/**
+ * 三端视觉分流（本次新增）。
+ *
+ * <p>角色码 → body 上的类名，CSS 变量（主色、侧栏底色、卡片圆角、间距）
+ * 全部在 styles/role-theme.css 里定义。类挂在 body 上而不是 layout 上，
+ * 是因为 Element Plus 的弹窗、下拉、Message 都会 teleport 到 body，
+ * 挂在 layout 里它们读不到变量，会出现"页面是紫色、弹窗还是蓝色"。</p>
+ */
+const ROLE_CLASS = { 1: 'role-student', 2: 'role-teacher', 3: 'role-admin' }
+
+const roleClass = computed(() => ROLE_CLASS[Number(userStore.roleCode)] || 'role-teacher')
+
+/** 侧栏标题：三端用不同的口径，进门第一眼就能区分自己是谁 */
+const portalName = computed(() => {
+  const code = Number(userStore.roleCode)
+  if (code === 3) return '管理控制台'
+  if (code === 2) return '主办方工作台'
+  return '讲座助手'
+})
+
+const homeLabel = computed(() => (Number(userStore.roleCode) === 3 ? '控制台' : '首页'))
+
+/** 角色标签配色：管理员深紫、教师青绿、学生浅蓝，与主题色一致 */
+const roleTagType = computed(() => {
+  const code = Number(userStore.roleCode)
+  if (code === 3) return 'danger'
+  if (code === 2) return 'success'
+  return 'primary'
+})
+
+function syncRoleClass(cls) {
+  const body = document.body
+  Object.values(ROLE_CLASS).forEach((name) => body.classList.remove(name))
+  if (cls) {
+    body.classList.add(cls)
+  }
+}
+
+watch(roleClass, (cls) => syncRoleClass(cls), { immediate: true })
+
+onBeforeUnmount(() => syncRoleClass(null))
 
 /** 从路由表推导菜单：按 meta.group 分组，按 meta.roles 过滤 */
 const menuGroups = computed(() => {
@@ -103,7 +149,9 @@ const menuGroups = computed(() => {
     if (!groupMap.has(groupName)) groupMap.set(groupName, [])
     groupMap.get(groupName).push({
       path: `/${String(child.path).replace(/^\//, '')}`,
-      title: meta.title,
+      // meta.titleByRole 用于同一页面在不同角色下叫不同名字：
+      // 讲座列表对管理员是"全站讲座"，对主办方其实是"我发的讲座"，标题写清楚能少一半困惑。
+      title: meta.titleByRole?.[roleCode] || meta.title,
       icon: meta.icon
     })
   })
@@ -129,8 +177,6 @@ async function onCommand(command) {
 }
 
 .aside {
-  background: #ffffff;
-  border-right: 1px solid var(--el-border-color-light);
   transition: width 0.2s;
   overflow-x: hidden;
 }
@@ -174,7 +220,6 @@ async function onCommand(command) {
   justify-content: space-between;
   height: 56px;
   padding: 0 16px;
-  background: #ffffff;
   border-bottom: 1px solid var(--el-border-color-light);
 }
 
@@ -199,8 +244,6 @@ async function onCommand(command) {
 }
 
 .main {
-  padding: 16px;
-  background: #f5f7fa;
   overflow-y: auto;
 }
 </style>

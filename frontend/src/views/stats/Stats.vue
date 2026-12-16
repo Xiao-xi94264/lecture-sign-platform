@@ -16,10 +16,10 @@
 
       <el-row :gutter="16">
         <el-col :span="8">
-          <StatCard title="讲座总数" :value="overview.totalLectures" suffix="场" />
+          <StatCard :title="isOrganizer ? '我发布的讲座' : '讲座总数'" :value="overview.totalLectures" suffix="场" />
         </el-col>
         <el-col :span="8">
-          <StatCard title="有效报名" :value="overview.totalRegistrations" suffix="人" />
+          <StatCard title="报名人数" :value="overview.totalRegistrations" suffix="人" />
         </el-col>
         <el-col :span="8">
           <StatCard title="签到人数" :value="overview.totalCheckins" suffix="人" />
@@ -36,14 +36,39 @@
       </el-row>
     </el-card>
 
+    <!-- ================= 分析视图（按需呈现） =================
+         指标一次只画一张。四个图并排会让人不知道该看哪儿，
+         而且隐藏容器里 echarts 拿不到宽度会画出 0 宽空白图；
+         所以这里只保留一个图表容器，切换指标时先 dispose 再重绘。
+
+         主办方（role 2）看不到这一块：这四张图是全站口径（全场地的使用率、
+         全站签到时段），主办方打开只会看到"跟自己无关的宏观数据"，
+         他要的是自己那几百场讲座的到场率，下面的柱状图已经回答了。 -->
+    <el-card v-if="!isOrganizer" shadow="never" class="section">
+      <template #header>
+        <div class="visual-head">
+          <span class="card-title">分析视图</span>
+          <el-radio-group v-model="metric" size="small" @change="renderActive">
+            <el-radio-button value="status">报名状态分布</el-radio-button>
+            <el-radio-button value="lecture">报名 vs 签到</el-radio-button>
+            <el-radio-button value="hour">签到时段</el-radio-button>
+            <el-radio-button value="venue">场地使用率</el-radio-button>
+          </el-radio-group>
+        </div>
+      </template>
+      <p class="metric-hint">{{ metricHint }}</p>
+      <EmptyState v-if="visualEmpty" type="empty" description="所选指标暂无可展示数据" />
+      <div v-show="!visualEmpty" ref="visualRef" class="chart" />
+    </el-card>
+
     <el-card shadow="never" class="section">
-      <template #header><span class="card-title">各讲座到场率</span></template>
+      <template #header><span class="card-title">{{ isOrganizer ? '我名下讲座的到场率' : '各讲座到场率' }}</span></template>
       <EmptyState v-if="rateLoading" type="loading" />
       <EmptyState v-else-if="rateError" type="error" description="到场率加载失败">
         <el-button size="small" @click="loadRate">重试</el-button>
       </EmptyState>
       <EmptyState v-else-if="!rateList.length" type="empty" description="暂无到场率数据" />
-      <div v-else ref="chartRef" class="chart" />
+      <div v-else ref="chartRef" class="chart chart--tall" />
     </el-card>
     <el-card shadow="never" class="section">
       <template #header><span class="card-title">单场讲座统计</span></template>
@@ -68,13 +93,20 @@
 </template>
 
 <script setup>
-import { nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import * as echarts from 'echarts'
 import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import StatCard from '@/components/StatCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { getOverview, getAttendanceRate, getLectureStats } from '@/api/stats'
+import { useUserStore } from '@/stores/user'
+import {
+  getCheckinByLecture,
+  getCheckinHourly,
+  getStatusDistribution,
+  getVenueUsage
+} from '@/api/statsVisual'
 
 /**
  * 统计页（owner: lqk）。总览卡片 + 各讲座到场率柱状图。
@@ -88,6 +120,10 @@ const overview = reactive({
   attendanceRate: 0,
   avgScore: 0
 })
+
+/** 主办方（role 2）看到的数字与图表都由后端按「自己名下讲座」过滤，与管理员的全站口径不同 */
+const userStore = useUserStore()
+const isOrganizer = computed(() => Number(userStore.roleCode) === 2)
 
 const rateList = ref([])
 const rateLoading = ref(false)
@@ -187,26 +223,41 @@ function renderChart() {
     chartInstance = echarts.init(chartRef.value)
   }
   chartInstance.setOption({
-    tooltip: { trigger: 'axis', valueFormatter: (v) => `${v}%` },
-    grid: { left: 40, right: 16, top: 24, bottom: 40 },
-    xAxis: {
-      type: 'category',
-      data: rateList.value.map((item) => item.lectureTitle || `讲座 ${item.lectureId}`),
-      // 讲座标题动辄十几个字，rotate 20 后仍会互相压盖：标签只留前 8 字，
-      // 完整标题由 tooltip 的 axisValue 给出（trigger: 'axis' 默认显示类目原名）
-      axisLabel: {
-        interval: 0,
-        rotate: 20,
-        formatter: (value) => (value && value.length > 8 ? `${value.slice(0, 8)}…` : value)
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      // 讲座标题太长，柱子上只放前 N 字，悬停时用完整标题
+      formatter: (items) => {
+        const item = items[0]
+        const row = rateList.value[item.dataIndex] || {}
+        return `${row.lectureTitle || `讲座 ${row.lectureId}`}<br/>到场率 ${item.value}%（${row.checkinCount}/${row.registrationCount} 人）`
       }
     },
-    yAxis: { type: 'value', max: 100, axisLabel: { formatter: '{value}%' } },
+    // 讲座标题动辄三十几个字符，横轴放不下（rotate 20 之后仍然糊成一片），
+    // 所以改成横向条形图：标题在左侧纵轴上按行排列，最多截到 16 字也不会互相压盖。
+    grid: { left: 8, right: 48, top: 8, bottom: 8, containLabel: true },
+    xAxis: { type: 'value', max: 100, axisLabel: { formatter: '{value}%' } },
+    yAxis: {
+      type: 'category',
+      inverse: true,
+      data: rateList.value.map(
+        (item) => item.lectureTitle || `讲座 ${item.lectureId}`
+      ),
+      axisLabel: {
+        // 纵轴宽度有限，超出部分截断，完整标题交给 tooltip
+        width: 220,
+        overflow: 'truncate',
+        fontSize: 11
+      }
+    },
     series: [
       {
         type: 'bar',
         data: rateList.value.map((item) => Number(item.attendanceRate) || 0),
-        barWidth: '40%',
-        itemStyle: { borderRadius: [4, 4, 0, 0] }
+        barMaxWidth: 18,
+        // 柱子右侧直接标数字，省得为了看一个百分比去悬停
+        label: { show: true, position: 'right', formatter: '{c}%', fontSize: 11 },
+        itemStyle: { borderRadius: [0, 4, 4, 0] }
       }
     ]
   })
@@ -215,10 +266,193 @@ function renderChart() {
 function loadAll() {
   loadOverview()
   loadRate()
+  // 主办方没有分析视图，不再发那四个全站统计请求（省 4 次往返，也不会白算）
+  if (!isOrganizer.value) {
+    loadVisual()
+  }
+}
+
+// ==================================================================
+// 可视化区（本次新增）：饼图 + 双系列条形图 + 时段柱状图 + 横向条形图
+// ==================================================================
+// ==================================================================
+// 分析视图：四个指标共用一个图表容器，切到哪个才画哪个
+// ==================================================================
+const pieData = ref([])
+const barData = reactive({ titles: [], registered: [], checkedIn: [], rates: [] })
+const hourData = ref([])
+const venueData = ref([])
+
+const metric = ref('status')
+const visualRef = ref(null)
+let visualChart = null
+
+const PALETTE = ['#409EFF', '#36CFC9', '#67C23A', '#E6A23C', '#909399', '#F56C6C', '#B37FEB', '#5B8FF9']
+
+const METRIC_HINT = {
+  status: '看有多少人只是"点了报名"却没走到签到 —— 这段漏斗决定要不要提醒。',
+  lecture: '每场讲座的报名与签到并排：柱高差就是报名了但没来的人。',
+  hour: '签到集中在几点 —— 决定工作人员提前多久到位、门什么时候开。',
+  venue: '累计报名 ÷ 场地容量：低于 20% 说明场地挑大了，可以换小教室。'
+}
+
+const metricHint = computed(() => METRIC_HINT[metric.value] || '')
+
+/** 当前指标有没有数据；没数据时只显示空状态，不去 init 一个 0 宽的图 */
+const visualEmpty = computed(() => {
+  if (metric.value === 'status') return !pieData.value.length
+  if (metric.value === 'lecture') return !barData.titles.length
+  if (metric.value === 'hour') return !hourData.value.length
+  return !venueData.value.length
+})
+
+async function loadVisual() {
+  // 四个接口并行拉，任何一个失败只影响自己那个指标
+  const [status, byLecture, hourly, usage] = await Promise.allSettled([
+    getStatusDistribution(),
+    getCheckinByLecture(8),
+    getCheckinHourly(),
+    getVenueUsage()
+  ])
+  if (status.status === 'fulfilled') pieData.value = status.value || []
+  if (byLecture.status === 'fulfilled') {
+    Object.assign(barData, {
+      titles: byLecture.value?.titles || [],
+      registered: byLecture.value?.registered || [],
+      checkedIn: byLecture.value?.checkedIn || [],
+      rates: byLecture.value?.rates || []
+    })
+  }
+  if (hourly.status === 'fulfilled') hourData.value = hourly.value || []
+  if (usage.status === 'fulfilled') venueData.value = usage.value || []
+
+  await nextTick()
+  renderActive()
+}
+
+/** 按当前指标生成 option。纯函数，不碰 DOM，方便以后加第五个指标 */
+function buildOption() {
+  if (metric.value === 'status') {
+    return {
+      color: PALETTE,
+      tooltip: { trigger: 'item', formatter: '{b}：{c} 人（{d}%）' },
+      legend: { bottom: 0, itemWidth: 10, itemHeight: 10, textStyle: { fontSize: 12 } },
+      series: [
+        {
+          type: 'pie',
+          radius: ['42%', '66%'],
+          center: ['50%', '44%'],
+          avoidLabelOverlap: true,
+          itemStyle: { borderColor: '#fff', borderWidth: 2 },
+          label: { formatter: '{b}\n{c}', fontSize: 11 },
+          data: pieData.value.map((item) => ({ name: item.name, value: item.value }))
+        }
+      ]
+    }
+  }
+
+  if (metric.value === 'lecture') {
+    return {
+      color: ['#409EFF', '#67C23A'],
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+      legend: { top: 0, itemWidth: 12, itemHeight: 8 },
+      grid: { left: 40, right: 16, top: 36, bottom: 56 },
+      xAxis: {
+        type: 'category',
+        data: barData.titles,
+        axisLabel: { interval: 0, rotate: 24, fontSize: 11 }
+      },
+      yAxis: { type: 'value', minInterval: 1 },
+      series: [
+        {
+          name: '报名',
+          type: 'bar',
+          barGap: '12%',
+          barWidth: '32%',
+          data: barData.registered,
+          itemStyle: { borderRadius: [3, 3, 0, 0] }
+        },
+        {
+          name: '签到',
+          type: 'bar',
+          barWidth: '32%',
+          data: barData.checkedIn,
+          itemStyle: { borderRadius: [3, 3, 0, 0] }
+        }
+      ]
+    }
+  }
+
+  if (metric.value === 'hour') {
+    return {
+      tooltip: { trigger: 'axis', valueFormatter: (v) => `${v} 人` },
+      grid: { left: 40, right: 16, top: 24, bottom: 36 },
+      xAxis: { type: 'category', data: hourData.value.map((item) => item.label) },
+      yAxis: { type: 'value', minInterval: 1 },
+      series: [
+        {
+          type: 'bar',
+          barWidth: '46%',
+          data: hourData.value.map((item) => item.value),
+          itemStyle: {
+            borderRadius: [4, 4, 0, 0],
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: '#67E0E3' },
+              { offset: 1, color: '#37A2FF' }
+            ])
+          }
+        }
+      ]
+    }
+  }
+
+  // 场地使用率：25 个场地横向条形图会很挤，这里只展示用得最多的前 10 个
+  const top = [...venueData.value].sort((a, b) => b.usageRate - a.usageRate).slice(0, 10)
+  return {
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      formatter: (params) => {
+        const item = top[params[0].dataIndex]
+        return `${item.venueName}<br/>容量 ${item.capacity} 人 · 座位 ${item.seatCount}<br/>已排讲座 ${item.lectureCount} 场<br/>累计报名 ${item.registered} 人（${item.usageRate}%）`
+      }
+    },
+    grid: { left: 108, right: 48, top: 16, bottom: 24 },
+    xAxis: { type: 'value', max: 100, axisLabel: { formatter: '{value}%' } },
+    yAxis: { type: 'category', data: top.map((item) => item.venueName), axisLabel: { fontSize: 11 } },
+    series: [
+      {
+        type: 'bar',
+        barWidth: '52%',
+        data: top.map((item) => item.usageRate),
+        label: { show: true, position: 'right', formatter: '{c}%', fontSize: 11 },
+        itemStyle: {
+          borderRadius: [0, 4, 4, 0],
+          color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+            { offset: 0, color: '#5B8FF9' },
+            { offset: 1, color: '#5AD8A6' }
+          ])
+        }
+      }
+    ]
+  }
+}
+
+/** 切指标、拉完数据都走这里：先销毁旧实例，否则 setOption 会叠加上一张图 */
+function renderActive() {
+  if (!visualRef.value) return
+  if (visualChart) {
+    visualChart.dispose()
+    visualChart = null
+  }
+  if (visualEmpty.value) return
+  visualChart = echarts.init(visualRef.value)
+  visualChart.setOption(buildOption(), true)
 }
 
 function onResize() {
   chartInstance?.resize()
+  visualChart?.resize()
 }
 
 onMounted(() => {
@@ -230,6 +464,8 @@ onUnmounted(() => {
   window.removeEventListener('resize', onResize)
   chartInstance?.dispose()
   chartInstance = null
+  visualChart?.dispose()
+  visualChart = null
 })
 </script>
 
@@ -253,5 +489,38 @@ onUnmounted(() => {
 .chart {
   width: 100%;
   height: 320px;
+}
+
+.chart--sm {
+  height: 280px;
+}
+
+/* 横向条形图：最多 15 根柱子，每根至少留 26px 才能放下讲座标题 */
+.chart--tall {
+  height: 440px;
+}
+
+.visual-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.metric-hint {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.card-hint {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.fill {
+  height: 100%;
 }
 </style>

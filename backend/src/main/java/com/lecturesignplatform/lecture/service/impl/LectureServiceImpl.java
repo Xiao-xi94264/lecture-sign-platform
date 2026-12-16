@@ -60,12 +60,18 @@ public class LectureServiceImpl implements LectureService {
 
         LambdaQueryWrapper<Lecture> wrapper = Wrappers.<Lecture>lambdaQuery();
 
-        // 可见性：非管理员只能看到「已发布及以后」+「自己创建的草稿」。
-        // 必须用 and(...) 把这段包成一组，否则和后面的关键字条件按 AND 平铺后
-        // 会变成 "status>=1 OR (organizer=me AND keyword like ...)"，学生就能搜到别人的草稿
+        // 可见性按角色分三种，必须用 and(...) 包成一组，否则和后面的关键字条件按 AND 平铺后
+        // 会变成 "status>=1 OR (organizer=me AND keyword like ...)"，学生就能搜到别人的草稿。
+        //  - 主办方（2）：只看自己的讲座（含草稿），这是"我的讲座管理"，不该出现别人的 30 万场；
+        //  - 学生（1）：看全部已发布及以后，草稿一律不可见；
+        //  - 管理员（3）：不限制。
         if (!admin) {
-            wrapper.and(w -> w.ge(Lecture::getStatus, LectureStatus.PUBLISHED.getCode())
-                    .or().eq(Lecture::getOrganizerId, me));
+            Integer roleCode = UserContext.currentRoleCode();
+            if (Integer.valueOf(Role.ORGANIZER.getCode()).equals(roleCode)) {
+                wrapper.eq(Lecture::getOrganizerId, me);
+            } else {
+                wrapper.ge(Lecture::getStatus, LectureStatus.PUBLISHED.getCode());
+            }
         }
 
         if (StringUtils.hasText(query.getKeyword())) {

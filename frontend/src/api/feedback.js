@@ -15,3 +15,8 @@ export function feedbackCreate(data) {
 export function feedbackPage(params) {
   return request.get('/feedbacks', { params })
 }
+
+/** 我名下讲座的评价分页（主办方视角，管理员为全站），入参 { lectureId?, page, pageSize } */
+export function feedbackMine(params) {
+  return request.get('/feedbacks/mine', { params })
+}

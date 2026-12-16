@@ -3,7 +3,7 @@
     <div class="stat-title">{{ title }}</div>
     <div class="stat-value" :class="`color-${type}`">
       <span class="num">{{ displayValue }}</span>
-      <span v-if="suffix" class="suffix">{{ suffix }}</span>
+      <span v-if="showSuffix" class="suffix">{{ suffix }}</span>
     </div>
     <div v-if="trend !== null && trend !== undefined" class="stat-trend">
       <el-tag :type="trendTagType" size="small" effect="plain">
@@ -44,6 +44,9 @@ const props = defineProps({
 })
 
 const displayValue = computed(() => (props.value === null || props.value === undefined ? '-' : props.value))
+
+/** 值不是数字时（如「加载中」「加载失败」）不显示单位，避免出现「加载中 场」 */
+const showSuffix = computed(() => !!props.suffix && (typeof props.value === 'number' || !Number.isNaN(Number(props.value))))
 
 const trendTagType = computed(() => (props.trend >= 0 ? 'success' : 'danger'))
 </script>
