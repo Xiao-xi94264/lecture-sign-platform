@@ -61,6 +61,9 @@ public class SeatMapVO {
         /** AVAILABLE / OCCUPIED / MINE / DISABLED */
         private String state;
 
+        /** 状态中文名：可选 / 已被选 / 我的座位 / 停用，前端图例与提示直接用它 */
+        private String stateName;
+
         public static SeatVO of(VenueSeat seat, String state) {
             SeatVO vo = new SeatVO();
             vo.setSeatNo(seat.getSeatNo());
@@ -72,7 +75,18 @@ public class SeatMapVO {
                     ? seat.getPositionDesc()
                     : seat.getZone() + "区" + seat.getRowNo() + "排" + seat.getColNo() + "列");
             vo.setState(state);
+            vo.setStateName(stateName(state));
             return vo;
+        }
+
+        public static String stateName(String state) {
+            return switch (state) {
+                case "AVAILABLE" -> "可选";
+                case "OCCUPIED" -> "已被选";
+                case "MINE" -> "我的座位";
+                case "DISABLED" -> "停用";
+                default -> state;
+            };
         }
     }
 }

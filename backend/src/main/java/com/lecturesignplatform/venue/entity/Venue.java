@@ -59,7 +59,12 @@ public class Venue {
     /** 设施，逗号分隔 */
     private String facilities;
 
-    /** 1 可用 0 停用 */
+    /**
+     * 教室状态：1 空闲可用、2 使用中（被排了课/讲座）、3 检修中。
+     *
+     * <p>只有管理员能改。主办方挑场地时只能选 1（空闲），2/3 的房间在接口层就会被拒，
+     * 避免出现"教室正在检修，讲座却排进去了"。</p>
+     */
     private Integer status;
 
     @TableLogic

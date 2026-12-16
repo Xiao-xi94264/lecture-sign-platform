@@ -17,10 +17,19 @@ export default [
     meta: { title: '场地管理', group: '场地与座位', icon: 'OfficeBuilding', roles: [3] }
   },
   {
+    // 管理员没有"选座位"这回事（他没有报名单，选了也没意义），
+    // 但排座、占座、检修是管理视角必须能看的，所以单独给一个只读页。
+    path: 'venue-seats',
+    name: 'SeatViewer',
+    component: () => import('@/views/venue/SeatViewer.vue'),
+    meta: { title: '座位查看', group: '场地与座位', icon: 'View', roles: [3] }
+  },
+  {
     path: 'seats',
     name: 'SeatPicker',
     component: () => import('@/views/venue/SeatPicker.vue'),
-    meta: { title: '选座位', group: '场地与座位', icon: 'Grid', roles: [1, 3] }
+    // 只给学生：管理员改看「座位查看」，主办方在发起讲座时挑场地
+    meta: { title: '选座位', group: '场地与座位', icon: 'Grid', roles: [1] }
   },
   {
     path: 'routes',

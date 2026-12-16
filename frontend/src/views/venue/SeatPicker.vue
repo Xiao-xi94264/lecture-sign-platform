@@ -56,28 +56,8 @@
             </span>
           </div>
 
-          <div class="stage">讲台 / 屏幕</div>
-
-          <div class="seat-grid" :style="gridStyle">
-            <button
-              v-for="seat in seatMap.seats"
-              :key="seat.seatNo"
-              class="seat"
-              :class="['seat--' + seat.state.toLowerCase(), { 'seat--clickable': seat.state === 'AVAILABLE' }]"
-              :disabled="seat.state !== 'AVAILABLE'"
-              :title="seat.positionDesc || seat.seatNo"
-              @click="doClaim(seat.seatNo)"
-            >
-              {{ seat.colNo }}
-            </button>
-          </div>
-
-          <div class="legend">
-            <span><i class="dot dot--available" />可选 {{ seatMap.availableCount }}</span>
-            <span><i class="dot dot--mine" />我的座位</span>
-            <span><i class="dot dot--occupied" />已被选 {{ seatMap.occupiedCount }}</span>
-            <span><i class="dot dot--disabled" />停用</span>
-          </div>
+          <!-- 座位图：按 A/B/C 区分块 + 区间留白，已选座位置灰不可点 -->
+          <SeatMapBoard :seat-map="seatMap" interactive @pick="doClaim" />
         </el-card>
       </el-col>
 
@@ -94,6 +74,16 @@
             <p class="text-muted" style="font-size: 12px; margin-top: 8px">
               从「{{ seatMap.mySeatPosition || seatMap.mySeatNo }}」进场后按区找、按排找、按列坐。
             </p>
+            <el-button
+              size="small"
+              type="primary"
+              plain
+              :icon="Guide"
+              style="margin-top: 4px"
+              @click="viewMyRoute"
+            >
+              看我的进出场路线
+            </el-button>
           </div>
           <el-empty v-else :image-size="60" description="还没有选座" />
 
@@ -123,8 +113,10 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { MagicStick, Refresh, RefreshLeft } from '@element-plus/icons-vue'
+import { Guide, MagicStick, Refresh, RefreshLeft } from '@element-plus/icons-vue'
+import { useRouter } from 'vue-router'
 import EmptyState from '@/components/EmptyState.vue'
+import SeatMapBoard from '@/components/SeatMapBoard.vue'
 import { getMyRegistrations } from '@/api/registration'
 import { claimSeat, getSeatMap, randomSeat, releaseSeat } from '@/api/seat'
 
@@ -142,11 +134,15 @@ const lectureId = ref(null)
 const seatMap = ref(null)
 const loading = ref(false)
 const acting = ref(false)
+const router = useRouter()
 
-const gridStyle = computed(() => {
-  const cols = seatMap.value?.cols || 10
-  return { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }
-})
+/** 把"我的座位"带到路线页：每个座位的入场/出场路线不一样，必须按座位号算 */
+function viewMyRoute() {
+  router.push({
+    path: '/routes',
+    query: { lectureId: lectureId.value, seatNo: seatMap.value?.mySeatNo }
+  })
+}
 
 async function loadMyLectures() {
   listLoading.value = true
@@ -229,102 +225,6 @@ onMounted(loadMyLectures)
 .hall-name {
   font-size: 16px;
   font-weight: 600;
-}
-
-.stage {
-  margin: 0 auto 16px;
-  width: 55%;
-  text-align: center;
-  font-size: 12px;
-  letter-spacing: 6px;
-  color: var(--el-text-color-secondary);
-  background: linear-gradient(180deg, var(--el-fill-color), transparent);
-  border-radius: 8px;
-  padding: 8px 0;
-}
-
-.seat-grid {
-  display: grid;
-  gap: 5px;
-  padding: 4px;
-}
-
-.seat {
-  aspect-ratio: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  border-radius: 6px;
-  border: 1px solid var(--el-color-primary-light-7);
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
-  cursor: not-allowed;
-  transition: transform 0.12s, box-shadow 0.12s;
-  padding: 0;
-}
-
-.seat--clickable {
-  cursor: pointer;
-}
-
-.seat--clickable:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 10px rgba(47, 134, 255, 0.25);
-  background: var(--el-color-primary-light-8);
-}
-
-.seat--occupied {
-  background: #f2f3f5;
-  color: #b1b3b8;
-  border-color: #e4e7ed;
-}
-
-.seat--mine {
-  background: var(--el-color-primary);
-  color: #fff;
-  border-color: var(--el-color-primary);
-  box-shadow: 0 0 0 3px var(--el-color-primary-light-7);
-}
-
-.seat--disabled {
-  background: repeating-linear-gradient(45deg, #f5f7fa, #f5f7fa 3px, #e9ecf1 3px, #e9ecf1 6px);
-  color: #c0c4cc;
-  border-color: #e4e7ed;
-}
-
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin-top: 16px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-
-.dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  margin-right: 4px;
-  vertical-align: middle;
-}
-
-.dot--available {
-  background: var(--el-color-primary-light-7);
-}
-
-.dot--mine {
-  background: var(--el-color-primary);
-}
-
-.dot--occupied {
-  background: #dcdfe6;
-}
-
-.dot--disabled {
-  background: #e9ecf1;
 }
 
 .my-seat {

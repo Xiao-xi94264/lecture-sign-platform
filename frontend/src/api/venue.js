@@ -36,9 +36,14 @@ export function deleteVenue(id) {
   return request.delete(`/venues/${id}`)
 }
 
-/** 场地座位图（管理端预览） */
-export function getVenueSeats(id) {
-  return request.get(`/venues/${id}/seats`)
+/** 场地座位图（管理端预览）；传 lectureId 可看到该场讲座的占座情况 */
+export function getVenueSeats(id, lectureId) {
+  return request.get(`/venues/${id}/seats`, { params: { lectureId } })
+}
+
+/** 某个座位的进出场路线（按座位行列实时计算，每个座位都不一样） */
+export function getSeatRoute(lectureId, seatNo) {
+  return request.get(`/venues/lectures/${lectureId}/seat-route`, { params: { seatNo } })
 }
 
 /** 场地路线，params: { type } */
