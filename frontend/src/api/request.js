@@ -81,8 +81,14 @@ request.interceptors.response.use(
   },
   (error) => {
     const status = error.response?.status
-    if (status === 401 || status === 403) {
+    // 401 才是登录态失效，踢回登录页；403 是已登录但角色不够，
+    // 踢登录页会把用户搞懵（重登仍是 403），这里只提示无权限。
+    if (status === 401) {
       redirectToLogin()
+      return Promise.reject(error)
+    }
+    if (status === 403) {
+      ElMessage.error('当前账号没有操作权限（403），如需开通请联系管理员')
       return Promise.reject(error)
     }
     let msg = '网络异常，请确认后端服务已启动（http://127.0.0.1:8080）'
