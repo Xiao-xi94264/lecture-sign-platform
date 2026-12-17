@@ -188,7 +188,7 @@ baseURL 默认是相对路径 /api，开发时由 Vite proxy 转发到 8080，�
 开发环境用 Vite 的 server.proxy，把 /api 原样转发到 http://127.0.0.1:8080，不做 rewrite，因为后端 context-path 就是 /api。生产环境用 Nginx 的 location /api/ 反代，且后端地址写成变量 + resolver，让域名在请求时解析：
 
 @@CODE@@ resolver 127.0.0.11 valid=10s ipv6=off;
-@@CODE@@ set $backend "http://lecture-sign-platform-backend:8080";
+@@CODE@@ set $backend "http://g12-backend:8080";
 @@CODE@@ location /api/ { proxy_pass $backend; }
 
 如果直接写 proxy_pass http://服务名:8080，Nginx 会在启动阶段解析域名，后端 Service 还没 apply 或正在滚动重启时，前端容器会直接 CrashLoopBackOff。改成变量加 resolver 之后变为请求时解析，后端晚起也能自愈。

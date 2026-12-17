@@ -1,6 +1,6 @@
 # 讲座签到与反馈平台 需求规格说明书
 
-> 项目：`lecture-sign-platform`（不允许连字符处写作 `LectureSignPlatform`）
+> 项目：`g12`（不允许连字符处写作 `ctts_g12`）
 > 选题：T29 讲座签到与反馈平台｜课程分组：第 12 组
 > 适用课程：《JavaWeb 后端开发技术》《MVVM 前端框架开发技术》《Docker 云容器与管理技术》
 > 版本：v1.3｜主笔：zjx（组长）｜参与：lhg（报名与名额）、lqk（签到 / 评价 / 统计）
@@ -219,7 +219,7 @@
 | FR-O01 | 健康检查 | `GET /api/health` 返回服务名、时间、数据库 `UP/DOWN`；供 K8s 探针使用，**走白名单不鉴权** | ✅ |
 | FR-O02 | 容器化与部署 | 后端 Maven→JRE 17 多阶段、前端 Node→Nginx 多阶段；K8s 三 Deployment + Service + Ingress + HPA | 🟡 容器化已完成（compose 三服务 healthy、双镜像已建）；K8s 清单 11 份齐备，**Bound 状态未经真实集群验证** |
 | FR-O03 | 发布与回滚 | 镜像 v1→v2、异常标签触发 `ImagePullBackOff`、`rollout undo` | ⬜ |
-| FR-O04 | F2 故障演练 | Service selector 与 Pod 标签不一致导致 Endpoints 为空，按七段式记录 `INC-LSP-001` | ⬜ |
+| FR-O04 | F2 故障演练 | Service selector 与 Pod 标签不一致导致 Endpoints 为空，按七段式记录 `INC-G12-001` | ⬜ |
 
 ---
 

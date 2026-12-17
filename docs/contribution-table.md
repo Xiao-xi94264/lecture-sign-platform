@@ -7,35 +7,36 @@
 
 | 项 | 说明 |
 |---|---|
-| 统计时间 | 2026-12-10 |
+| 统计时间 | 2026-12-18（冻结 tag `v1.0-final` 时重算） |
 | 统计仓库 | `https://github.com/Xiao-xi94264/lecture-sign-platform`，`main` 及全部本地/远程分支 |
-| 统计命令 | `git shortlog -sn --all --no-merges` |
+| 统计命令 | `git shortlog -sn --all --no-merges`（**已加 `.mailmap` 归并同一人的多个身份**） |
 | 「有效提交数」定义 | **非 merge 提交的条数**。merge 提交（`--no-ff` 合并分支时产生）不计入个人贡献，因为它不携带独立工作量 |
-| 身份映射 | `zzjjxx <2172025182@qq.com>` = zjx（组长）；`LQK321 <3295657165@qq.com>` = lqk；`不路blue <2391459707@qq.com>` = lhg |
+| 身份映射 | `zzjjxx <2172025182@qq.com>` = zjx（组长）；`LQK321 <3295657165@qq.com>` = lqk；`不路blue` / `blue` / `lhg` / `Xiao-xi94264`（lhg 本地与网页端的不同作者名）归并为 **兰华贵** |
 
-**2026-12-10 实测输出（原样粘贴）：**
+**2026-12-18 实测输出（原样粘贴，归并后）：**
 
 ```
-    52  zzjjxx
-    28  LQK321
-     6  不路blue
+    58  zzjjxx
+    29  LQK321
+    15  兰华贵
+     1  Bule-boy821
 ```
 
-非 merge 提交合计 **86** 条；另有 9 条 merge 提交（`--no-ff`）不计入个人，86 + 9 = 95 条为 `--all` 下的提交总数。
+非 merge 提交合计 **103** 条；另有 merge 提交 20 条，`--all` 下提交总数 113 条。
 
-> 较上一版（48 / 28 / 6）的增量全部来自 zjx 的文档收尾：`45 题答辩题库与演示脚本`、`JavaWeb 与 MVVM 两份课程设计报告及 54 张截图清单`、`环境事实更正`、`M5 进度刷新`。代码文件在 M4 收口后未再改动，因此 lqk 与 lhg 的数字不变。
-
-**关于 lhg 的 6 条**：条数少但单条体量大——`787605e` 一次性提交整个报名域后端，`c9e8f46` 一次性提交三个报名相关前端页面与镜像构建。对比 lqk 的 28 条是「按文件分批提交」的习惯。**提交条数不等于工作量**，这也是本表同时列「负责业务域」与「关键类」的原因。lhg 早前自报 13 条与实测不符，已按实测值订正，若认为统计口径有误请附命令输出复核。
+> **关于 `Bule-boy821` 这 1 条**：作者邮箱是 GitHub 的 `users.noreply.github.com`，属于网页端提交，无法从仓库内确认归属到哪一位成员，**本表不擅自归并**。若需要计入某人，请当事人打开该提交的 GitHub 页面确认账号后，在 `.mailmap` 里补一行映射并重跑统计命令。
+>
+> 统计口径变更说明：2026-12-10 版用的是 `不路blue <2391459707@qq.com>` 一个身份（当时 6 条），此后 lhg 又用 `blue`、`lhg`、`Xiao-xi94264` 等作者名提交过，因此 2026-12-18 新增 `.mailmap` 做归并，归并后为 15 条。**归并只改统计口径，不修改任何历史提交**。
 
 ## 1. 总表
 
 | 成员 | 学号 | 负责业务域 | 数据表 | PR 数 | 有效提交数 |
 |---|---|---|---|---|---|
-| **zjx**（组长） | 2400770068 | 用户与会话（auth）＋ 讲座与分类（lecture）＋ 全部基础设施（Docker / K8s / CI）＋ 文档总装与验收 | 8 张（`sys_role`、`sys_user`、`lecture_category`、`lecture`、`lecture_material`、`login_log`、`operation_log`、`notification`） | 0（见 3.2） | **52** |
-| **lhg** | 2400770080 | 报名与名额限流（并发核心）＋ 前端镜像与 K8s 编排 | 2 张（`registration`、`status_log`） | 0 | **6** |
-| **lqk** | 2400770056 | 签到核销 ＋ 评价 ＋ 统计（流程终点） | 2 张（`checkin_record`、`feedback`） | 0 | **28** |
+| **zjx**（组长） | 2400770068 | 用户与会话（auth）＋ 讲座与分类（lecture）＋ 全部基础设施（Docker / K8s / CI）＋ 文档总装与验收 | 9 张（`sys_role`、`sys_user`、`lecture_category`、`lecture`、`lecture_material`、`login_log`、`operation_log`、`notification`、`password_reset_request`） | 0（见 3.2） | **58** |
+| **lhg** | 2400770080 | 报名与名额限流（并发核心）＋ 场地/座位/路线域 ＋ 前端镜像与 K8s 编排 | 5 张（`registration`、`status_log`、`venue`、`venue_seat`、`venue_route`） | 0 | **15** |
+| **lqk** | 2400770056 | 签到核销 ＋ 评价 ＋ 统计（流程终点） | 2 张（`checkin_record`、`feedback`） | 0 | **29** |
 
-合计 16 张表、66 个接口、86 条非 merge 提交。
+合计 16 张表、66 个接口、103 条非 merge 提交（含 1 条待确认归属）。
 
 > 口径说明：16 张表含 2026-12-10 之后的 `venue` / `venue_seat` / `venue_route`（场地区域，lhg）与 `password_reset_request`（忘记密码，zjx）；
 > 66 个接口的统计口径是全部 `@(Get|Post|Put|Patch|Delete)Mapping`，含 2026-12-10 之后新增的场地 12、座位 4、按人检索 3、可视化统计 4、忘记密码 5、我的评价 1。
@@ -52,7 +53,7 @@
 | 前端页面 | `Home.vue`、`Login.vue`、`lecture/LectureList.vue`、`lecture/LectureForm.vue`、`lecture/LectureDetail.vue` |
 | 前端组件 / 基建 | `SearchBar.vue`、`StatusTag.vue`、`api/request.js`（统一拦截器）、`api/auth.js`、`api/lecture.js`、`api/category.js`、`router/index.js` 及守卫、`main.js`、`vite.config.js`（开发代理 + 打包优化） |
 | 容器 | `backend/Dockerfile`（Maven 构建阶段 → JRE 运行阶段，多阶段瘦身至 542MB）、`backend/.dockerignore`、`compose.yaml` 的 binlog/GTID 参数与触发器 initdb 挂载 |
-| K8s | `00-namespace`、`01-configmap`、`03-mysql-pv`、`10-mysql-statefulset`（替换原 Deployment，`volumeClaimTemplates`）、`22-networkpolicy`、`23-cronjob`、`24-backend-pdb`、`templates/02-secret.example`、`addons/metrics-server`、`addons/ingress-nginx` |
+| K8s | `00-namespace`、`01-configmap`、`03-mysql-pv`、`04-mysql-pvc`（独立 PVC）、`10-mysql-deploy`（Deployment + 1 副本 + RWO + Recreate，按课程验收方案）、`11-backend-deploy`（滚动策略 + 三探针）、`12-frontend-deploy`、`13-services`、`20-ingress`、`21-backend-hpa`、`22-networkpolicy`、`23-cronjob`、`24-backend-pdb`、`templates/02-secret.example`、`addons/metrics-server`、`addons/ingress-nginx` |
 | 文档 | `requirements.md`、`database-design.md`（升级至 12 表）、`adr/0002-外键域内物理跨域逻辑.md`、`adr/0003-统计域只读聚合.md`、`evidence/` 全部采集脚本与 30+ 份实测记录、`incident-record.md` 附录 C、`api-doc/` 重新生成、`answer-prep.md`（45 题）、`demo-script.md`（5 分钟）、`课程设计报告-JavaWeb.docx`、`课程设计报告/截图清单`（54 张）、`docs/team/` 四份协作文档 |
 
 ### 2.2 lhg
@@ -129,7 +130,7 @@ git log --author="2172025182@qq.com" --pretty=format:"%ad %s" --date=short | sor
 1. **架构分层**：`auth` / `lecture` / `registration` / `checkin` / `feedback` / `stats` 六域，跨域只经 `port` 包接口（`UserLookupPort`、`LectureQueryPort`、`RegistrationReadPort`），不注入别人的 Mapper。理由见 `adr/0001`。
 2. **外键策略**（必被追问）：域内建物理外键，跨域不建、只走逻辑关联。理由是"四份分片独立可执行"这一前提，详见 `adr/0002`。
 3. **雪花 ID 与 JS 精度**：19 位 ID 超过 `Number.MAX_SAFE_INTEGER`（16 位），Jackson 全局配置 `Long → String` 序列化，否则前端所有 ID 末位被抹平——这是踩过的真 bug。
-4. **基础设施**：`backend/Dockerfile` 多阶段把镜像压到 542MB；K8s 用 StatefulSet + `volumeClaimTemplates` 而非 Deployment + 手工 PVC，因为后者在 Pod 重建时卷绑定不稳定。
+4. **基础设施**：`backend/Dockerfile` 多阶段把镜像压到 542MB；K8s 的 MySQL 按课程验收方案统一为 Deployment + 1 副本 + RWO PVC + `strategy: Recreate`（早期用过 StatefulSet，后按要求改回，理由见 10-mysql-deploy.yaml 头注释）；Frontend 用 Deployment +  PVC，因为后者在 Pod 重建时卷绑定不稳定。
 5. **数据库五项技术**：索引优化、事务并发、约束、binlog 恢复、主从复制，每项都有实测证据在 `evidence/02-compose` 与 `database/evidence`，含**三个反直觉结论**（加索引可能更慢、延迟关联只有 3.2×、验证性能必须用有数据的区间）。
 
 ### 4.2 lhg

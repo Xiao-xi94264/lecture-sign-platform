@@ -13,7 +13,7 @@
 - 签到码比对（`30001`）需讲座域在只读摘要中暴露本场 `signCode`：当前 `LectureBrief` 仅带容量 / 状态 / 起止时间，
   未带签到码；自助签到时录入码与本场讲座码的一致性校验待该端口扩展后接通，空码由入参 `@NotBlank` 兜底。
 - lqk 侧已落地：签到 / 评价 / 只读列表与统计聚合；四个写链路接口（自助签到、批量核销、标记听讲、提交评价）
-  的端口声明（`com.lecturesignplatform.checkin.port` 下 `RegistrationReadPort` / `RegistrationTransitionPort` / `RegistrationBrief`）、
+  的端口声明（`com.ctts_g12.checkin.port` 下 `RegistrationReadPort` / `RegistrationTransitionPort` / `RegistrationBrief`）、
   Service 编排骨架与 Controller 写映射已落地并编译通过；待报名域提供适配 Bean 后接通。
 
 ## 2. 只读查询端口需求（建议名 `RegistrationReadPort`）

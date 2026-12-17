@@ -21,13 +21,13 @@
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: lecture-sign-platform-backend-pdb
-  namespace: lecture-sign-platform
+  name: g12-backend-pdb
+  namespace: enterprise-g12
   labels:
-    app.kubernetes.io/name: lecture-sign-platform-backend
-    app.kubernetes.io/part-of: lecture-sign-platform
+    app.kubernetes.io/name: g12-backend
+    app.kubernetes.io/part-of: g12
 spec:
   minAvailable: 1
   selector:
     matchLabels:
-      app.kubernetes.io/name: lecture-sign-platform-backend
+      app.kubernetes.io/name: g12-backend

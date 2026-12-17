@@ -1,25 +1,23 @@
 # MySQL 持久卷（PV）—— zjx 负责的 K8s 存储产物
 #
-# 【2026-12-09 变更：MySQL 已改为 StatefulSet，PVC 不再单独手写】
-#   原 04-mysql-pvc.yaml 已被删除，PVC 由 10-mysql-statefulset.yaml 的
-#   volumeClaimTemplates 自动生成，名字是 data-lecture-sign-platform-mysql-0。
-#   原因见 10-mysql-statefulset.yaml 顶部注释（有状态服务的稳定存储绑定）。
-#   因此本文件的 claimRef 预绑定也必须去掉——预绑定只能指向固定名字的 PVC，
-#   而 StatefulSet 生成的 PVC 名字带 Pod 序号，事先无法预知。
+# 【2026-12-18 变更：恢复独立 PVC 清单】
+#   MySQL 工作负载已按课程验收要求改为「Deployment + 1 副本 + RWO PVC + Recreate」，
+#   存储由 04-mysql-pvc.yaml 里的独立 PVC（g12-mysql-data）申请，
+#   再由 10-mysql-deploy.yaml 的 volumes.persistentVolumeClaim 引用。
+#   早期用 StatefulSet + volumeClaimTemplates 的隐式 PVC 方案已撤销。
 #
-# 依赖顺序：00-namespace.yaml → 03-mysql-pv.yaml → 10-mysql-statefulset.yaml
+# 依赖顺序：00-namespace.yaml → 03-mysql-pv.yaml → 04-mysql-pvc.yaml → 10-mysql-deploy.yaml
 #
 # 为什么用「静态 PV」而不是只写一个 PVC 交给默认 StorageClass 动态供给：
-#   1. 分工与评分表都要求 PV、PVC 两份清单都在（PVC 现在由 volumeClaimTemplates 声明，
-#      kubectl get pvc 里能看到实际对象，仍可演示）；
+#   1. 分工与评分表都要求 PV、PVC 两份清单都在，静态 PV 让「谁绑了谁」有据可查；
 #   2. 静态 PV 的回收策略可显式设为 Retain，答辩要演的「删 Pod 重建后数据仍在」
 #      依赖卷不被回收，动态供给默认跟随 StorageClass 的 Delete，容易被误删。
 #
-# storageClassName 用自定义名 lecture-sign-platform-manual，且刻意**不写 standard**：
+# storageClassName 用自定义名 g12-manual，且刻意**不写 standard**：
 #   写成 standard 会让动态供给器介入，与静态 PV 抢同一个 claim，出现
 #   「PVC 已 Bound 到动态卷、静态 PV 仍 Available」的假绑定。
-#   若改用动态供给（单节点 minikube 最省事），删掉本文件、把 StatefulSet 里
-#   volumeClaimTemplates 的 storageClassName 改为 standard 即可。
+#   若改用动态供给（单节点 minikube 最省事），删掉本文件，把 04-mysql-pvc.yaml
+#   的 storageClassName 改为 standard 即可。
 #
 # 【已知前提，不满足会 CrashLoopBackOff】
 #   MySQL 官方镜像以 uid/gid 999 运行，hostPath 目录由 kubelet 以 root 创建（0755），
@@ -27,12 +25,12 @@
 #   首次部署前在节点上执行一次，两种环境写法不同：
 #
 #   minikube：
-#     minikube ssh -- sudo mkdir -p /data/lecture-sign-platform/mysql
-#     minikube ssh -- sudo chown -R 999:999 /data/lecture-sign-platform/mysql
+#     minikube ssh -- sudo mkdir -p /data/g12/mysql
+#     minikube ssh -- sudo chown -R 999:999 /data/g12/mysql
 #
 #   Docker Desktop 内置 K8s（节点是容器 desktop-control-plane）：
 #     docker exec --user root desktop-control-plane \
-#       sh -c "mkdir -p /data/lecture-sign-platform/mysql && chown -R 999:999 /data/lecture-sign-platform/mysql"
+#       sh -c "mkdir -p /data/g12/mysql && chown -R 999:999 /data/g12/mysql"
 #     注意 Git Bash 下要加 MSYS_NO_PATHCONV=1，否则 /data/... 会被改写成 Windows 路径。
 #
 #   实测确认：stat -c '%u:%g' → 999:999，见
@@ -43,10 +41,10 @@
 apiVersion: v1
 kind: PersistentVolume
 metadata:
-  name: lecture-sign-platform-mysql-pv
+  name: g12-mysql-pv
   labels:
-    app.kubernetes.io/name: lecture-sign-platform-mysql
-    app.kubernetes.io/part-of: lecture-sign-platform
+    app.kubernetes.io/name: g12-mysql
+    app.kubernetes.io/part-of: g12
 spec:
   capacity:
     # 5Gi 足够：seed 全量数据不足 10MB，余量留给签到/评价增长与 binlog
@@ -58,11 +56,11 @@ spec:
   volumeMode: Filesystem
   # Retain：删 PVC 后卷与数据保留，需人工清理，防止误操作丢数据
   persistentVolumeReclaimPolicy: Retain
-  storageClassName: lecture-sign-platform-manual
+  storageClassName: g12-manual
   # 不写 claimRef：由 StatefulSet 生成的 PVC（data-...-0）按
   # storageClassName + capacity 自动匹配；写了 claimRef 反而永远绑不上
   hostPath:
     # 落在 minikube 节点文件系统上：Pod 重建、Deployment 滚动都不影响数据；
     # 但集群被 minikube delete 时该目录随之消失，属单节点演示环境的固有边界
-    path: /data/lecture-sign-platform/mysql
+    path: /data/g12/mysql
     type: DirectoryOrCreate

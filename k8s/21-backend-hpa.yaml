@@ -1,32 +1,32 @@
 # ============================================================
 # 后端水平自动扩缩（HPA，owner: lqk）
 # ============================================================
-# 作用对象：后端 Deployment lecture-sign-platform-backend
+# 作用对象：后端 Deployment g12-backend
 # 副本范围：2 ~ 4（答辩压测场景从 2 扩到 4）。
 #
 # 两个前置条件（缺一会导致 HPA 一直 <unknown> 或不生效）：
 #   1. metrics-server 已安装并就绪：minikube addons enable metrics-server，
-#      等 1~2 分钟 `kubectl top pods -n lecture-sign-platform` 能出指标。
+#      等 1~2 分钟 `kubectl top pods -n enterprise-g12` 能出指标。
 #   2. 目标 Deployment 的容器必须声明 resources.requests.cpu，
 #      HPA 的 CPU 利用率是「实际用量 / requests 配额」算出来的；
 #      没有 requests.cpu，利用率分母为空，指标取不到。该 requests 由
 #      lhg 的 11-backend-deploy.yaml 负责填写，这里只做引用约定。
 #
-# 校验：kubectl -n lecture-sign-platform get hpa lecture-sign-platform-backend-hpa
+# 校验：kubectl -n enterprise-g12 get hpa g12-backend-hpa
 # ============================================================
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
-  name: lecture-sign-platform-backend-hpa
-  namespace: lecture-sign-platform
+  name: g12-backend-hpa
+  namespace: enterprise-g12
   labels:
-    app.kubernetes.io/name: lecture-sign-platform
-    app.kubernetes.io/part-of: lecture-sign-platform
+    app.kubernetes.io/name: g12
+    app.kubernetes.io/part-of: g12
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: lecture-sign-platform-backend
+    name: g12-backend
   minReplicas: 2
   maxReplicas: 4
   metrics:

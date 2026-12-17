@@ -1,11 +1,11 @@
 # 后端镜像：多阶段构建（Maven 构建 → JRE 运行）
 # 基础镜像版本与环境基线严格一致，禁止 latest，否则 A1（镜像规范）扣分
-# 构建：docker build -t lsp-api:v1 ./backend
+# 构建：docker build -t g12-api:v1 ./backend
 # 运行：容器内监听 8080，context-path 为 /api，健康检查走 /api/health
 
 # ---------- 阶段一：构建 ----------
-# 用带 Maven 的 JDK 17 镜像，避免在镜像里装 Maven，也避免每次构建都下载依赖
-FROM maven:3.9.9-eclipse-temurin-17 AS build
+# 用带 Maven 的 JDK 21 镜像（课程要求 Java 21），避免在镜像里装 Maven，也避免每次构建都下载依赖
+FROM maven:3.9.9-eclipse-temurin-21 AS build
 WORKDIR /build
 
 # Maven 仓库指向阿里云镜像。
@@ -36,8 +36,8 @@ RUN mvn -B -q clean package -DskipTests
 
 # ---------- 阶段二：运行 ----------
 # 只带 JRE 不带 JDK：镜像从 ~600MB 降到 ~250MB，且不含编译器
-# 运行阶段锁到 17.0.13 这个具体补丁版本，与全组 JDK 基线一致
-FROM eclipse-temurin:17.0.13_11-jre-jammy
+# 运行阶段锁定 21 这个 LTS 主版本，与 pom 的 java.version 一致
+FROM eclipse-temurin:21-jre-jammy
 
 # 时区与容器内时间：不装 tzdata 时 TZ 环境变量对 Java 不生效，
 # 日志时间会差 8 小时，排查问题时会误判

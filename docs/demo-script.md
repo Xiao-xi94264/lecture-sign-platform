@@ -12,7 +12,7 @@ docker compose --profile full ps
 
 # 2. 集群就绪（基础设施演示用这条链路）
 kubectl get nodes
-kubectl -n lecture-sign-platform get pods
+kubectl -n enterprise-g12 get pods
 
 # 3. Ingress 端口转发（K8s 演示依赖它，断了现场就演不了）
 kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8090:80
@@ -75,7 +75,7 @@ kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8090:80
 ### 动作一：Endpoints 非空（15 秒）
 
 ```bash
-kubectl -n lecture-sign-platform get endpoints
+kubectl -n enterprise-g12 get endpoints
 ```
 
 **说**：「三个 Service 的 Endpoints 都非空。这一列是空的就说明 selector 没选中 Pod——这也是我们的故障工单 F2。」
@@ -84,16 +84,16 @@ kubectl -n lecture-sign-platform get endpoints
 
 ```bash
 # 1) 注入：把 selector 改成不存在的标签
-kubectl -n lecture-sign-platform patch svc lecture-sign-platform-backend \
+kubectl -n enterprise-g12 patch svc g12-backend \
   --type=merge -p '{"spec":{"selector":{"app.kubernetes.io/name":"backend-typo"}}}'
 
 # 2) 现象：Endpoints 变 <none>，但 Pod 全 Running
-kubectl -n lecture-sign-platform get endpoints
-kubectl -n lecture-sign-platform get pods
+kubectl -n enterprise-g12 get endpoints
+kubectl -n enterprise-g12 get pods
 
 # 3) 修复：apply 回去，不重启任何 Pod
 kubectl apply -f k8s/13-services.yaml
-kubectl -n lecture-sign-platform get endpoints
+kubectl -n enterprise-g12 get endpoints
 ```
 
 **说**：「注意 Pod 全是 Running、RESTARTS=0——**不是应用崩了，是人没找对**。所以第一反应不该是 `delete pod`，那会毁掉证据。从注入到恢复 26 秒。」
@@ -101,8 +101,8 @@ kubectl -n lecture-sign-platform get endpoints
 ### 动作三：HPA 现状（30 秒）
 
 ```bash
-kubectl -n lecture-sign-platform get hpa
-kubectl -n lecture-sign-platform top pods | grep backend
+kubectl -n enterprise-g12 get hpa
+kubectl -n enterprise-g12 top pods | grep backend
 ```
 
 **说**：「2~4 副本按 CPU 60% 伸缩。实测扩到 4 再缩回 2，扩得快缩得慢是因为默认 300 秒缩容稳定窗口——宁可多留副本，不要反复横跳。」
@@ -136,7 +136,7 @@ curl -s -H "Authorization: Bearer $T" "http://127.0.0.1:8081/api/lectures?page=1
 curl -s -H "Authorization: Bearer $T" http://127.0.0.1:8081/api/stats/overview
 ```
 
-经 Ingress 时把 `http://127.0.0.1:8081` 换成 `http://127.0.0.1:8090` 并加 `-H "Host: lecture-sign-platform.course.local"`。
+经 Ingress 时把 `http://127.0.0.1:8081` 换成 `http://127.0.0.1:8090` 并加 `-H "Host: g12.course.local"`。
 
 ---
 

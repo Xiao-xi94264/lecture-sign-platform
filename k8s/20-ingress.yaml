@@ -1,7 +1,7 @@
 # ============================================================
 # Ingress 路由（owner: lqk）
 # ============================================================
-# 访问入口：http://lecture-sign-platform.course.local
+# 访问入口：http://g12.course.local
 #
 # 【前置：必须先有 Ingress 控制器，Ingress 本身不转发任何流量】
 #   minikube          ：minikube addons enable ingress
@@ -15,47 +15,47 @@
 #   Docker Desktop：集群跑在容器里，宿主无法直接路由节点 IP。
 #     验证时用端口转发 + Host 头，效果与改 hosts 完全等价：
 #       kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8090:80
-#       curl -H "Host: lecture-sign-platform.course.local" http://127.0.0.1:8090/api/health
+#       curl -H "Host: g12.course.local" http://127.0.0.1:8090/api/health
 #     详见 evidence/03-k8s-deploy/15-ingress-access.txt
 #
 # 路由分流：
-#   /api/**  → 后端 Service lecture-sign-platform-backend:8080（原样转发，
+#   /api/**  → 后端 Service g12-backend:8080（原样转发，
 #              后端 context-path 已是 /api，不要配 rewrite-target 剥掉前缀）
-#   /**      → 前端 Service lecture-sign-platform-frontend:80（Nginx 静态资源）
+#   /**      → 前端 Service g12-frontend:80（Nginx 静态资源）
 # 前端 nginx.conf 内部也有 /api 反代到后端，两条链路互为兜底。
 #
 # ⚠️ 注意：正因为有两条链路，NetworkPolicy 必须**同时**放行两侧，
 #    否则会出现"首页 200、接口 5xx"的迷惑现象。
 #    见 22-networkpolicy.yaml 的 allow-backend-from-frontend。
 #
-# 校验：kubectl -n lecture-sign-platform get ingress lecture-sign-platform-ingress
+# 校验：kubectl -n enterprise-g12 get ingress g12-ingress
 #       ADDRESS 非空 且 两个 path 的 backend Service 都存在
 # ============================================================
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: lecture-sign-platform-ingress
-  namespace: lecture-sign-platform
+  name: g12-ingress
+  namespace: enterprise-g12
   labels:
-    app.kubernetes.io/name: lecture-sign-platform
-    app.kubernetes.io/part-of: lecture-sign-platform
+    app.kubernetes.io/name: g12
+    app.kubernetes.io/part-of: g12
 spec:
   ingressClassName: nginx
   rules:
-    - host: lecture-sign-platform.course.local
+    - host: g12.course.local
       http:
         paths:
           - path: /api
             pathType: Prefix
             backend:
               service:
-                name: lecture-sign-platform-backend
+                name: g12-backend
                 port:
                   number: 8080
           - path: /
             pathType: Prefix
             backend:
               service:
-                name: lecture-sign-platform-frontend
+                name: g12-frontend
                 port:
                   number: 80

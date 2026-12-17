@@ -10,22 +10,27 @@
 # 这也保证了 M0–M2 阶段 compose 能正常用，不会因为缺 Dockerfile 报错。
 # ============================================================
 
-name: lecture-sign-platform
+name: g12
 
 services:
   mysql:
     image: mysql:8.0.40
-    container_name: lecture-sign-platform-mysql
+    container_name: g12-mysql
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-change_me_root}
       # 库名混合大小写，官方镜像内部用反引号建库，会保留大小写
-      MYSQL_DATABASE: ${DB_NAME:-LectureSignPlatform}
+      MYSQL_DATABASE: ${DB_NAME:-ctts_g12}
       MYSQL_USER: ${DB_USERNAME:-lsp}
       MYSQL_PASSWORD: ${DB_PASSWORD:-change_me}
       TZ: ${TZ:-Asia/Shanghai}
-    ports:
-      - "${DB_PORT:-3306}:3306"
+    # 【2026-12-18 验收要求：只对外暴露 Frontend 端口】
+    # 原来这里映射了 "${DB_PORT:-3306}:3306"，违反"只对外暴露 Frontend 端口"。
+    # 本机想用客户端连容器内 MySQL 时，临时加 --service-ports 或改用
+    #   docker compose exec mysql mysql -uroot -p
+    # 即可，不必长期占用宿主机 3306（本机 3306 已被本地 MySQL 实例占用）。
+    # ports:
+    #   - "${DB_PORT:-3306}:3306"
     volumes:
       # 具名卷：重建容器后数据仍在（评分项 A6 存储要求）
       - mysql-data:/var/lib/mysql
@@ -37,7 +42,7 @@ services:
       - ./database/triggers/01_audit_and_capacity.sql:/docker-entrypoint-initdb.d/03-triggers.sql:ro
       # 百万造数**不**挂进 initdb：它要跑 2 分钟且会撑大 binlog，
       # 每次初始化都做会让"演示环境 30 秒起来"变成"等 2 分钟"。
-      # 需要时手动执行：docker compose exec -T mysql mysql -uroot -p*** LectureSignPlatform < database/data-gen/bulk-100w.sql
+      # 需要时手动执行：docker compose exec -T mysql mysql -uroot -p*** ctts_g12 < database/data-gen/bulk-100w.sql
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_0900_ai_ci
@@ -69,13 +74,13 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    image: lsp-api:v1
-    container_name: lecture-sign-platform-backend
+    image: g12-api:v1
+    container_name: g12-backend
     restart: unless-stopped
     environment:
       DB_HOST: mysql
       DB_PORT: 3306
-      DB_NAME: ${DB_NAME:-LectureSignPlatform}
+      DB_NAME: ${DB_NAME:-ctts_g12}
       DB_USERNAME: ${DB_USERNAME:-lsp}
       DB_PASSWORD: ${DB_PASSWORD:-change_me}
       JWT_SECRET: ${JWT_SECRET:-please_replace_with_a_32_chars_or_longer_random_string}
@@ -100,8 +105,8 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    image: lsp-web:v1
-    container_name: lecture-sign-platform-frontend
+    image: g12-web:v1
+    container_name: g12-frontend
     restart: unless-stopped
     ports:
       - "${WEB_PORT:-80}:80"
@@ -119,9 +124,9 @@ services:
 
 volumes:
   mysql-data:
-    name: lecture-sign-platform-mysql-data
+    name: g12-mysql-data
 
 networks:
   lsp-net:
-    name: lecture-sign-platform-net
+    name: g12-net
     driver: bridge

@@ -1,13 +1,13 @@
-# 故障工单 INC-LSP-001｜F2 服务路由故障（Service selector 与 Pod 标签不一致）
+# 故障工单 INC-G12-001｜F2 服务路由故障（Service selector 与 Pod 标签不一致）
 
 | 项 | 内容 |
 |---|---|
-| 工单编号 | INC-LSP-001 |
+| 工单编号 | INC-G12-001 |
 | 故障类型 | F2 服务路由故障（组号 12 → 12 mod 5 = 2） |
-| 系统 | LectureSignPlatform（讲座签到与反馈平台）v1.0 |
-| 环境 | Docker Desktop 内置 Kubernetes（kind 单节点 `desktop-control-plane`，v1.36.1）/ namespace `lecture-sign-platform` |
+| 系统 | ctts_g12（讲座签到与反馈平台）v1.0 |
+| 环境 | Docker Desktop 内置 Kubernetes（kind 单节点 `desktop-control-plane`，v1.36.1）/ namespace `g12` |
 | 影响范围 | 前端可访问但接口全部失败；后端连不上数据库 |
-| 发现方式 | 部署验证时访问 `http://lecture-sign-platform.course.local` 返回 502 Bad Gateway |
+| 发现方式 | 部署验证时访问 `http://g12.course.local` 返回 502 Bad Gateway |
 | 主笔 / 处置 | lhg（报名域 owner，本工单主写人 + 现场处置） |
 | 协作 | zjx（后端排查思路附录 A）、lqk（数据侧排查思路附录 B） |
 | 证据目录 | `evidence/07-incident/` |
@@ -19,9 +19,9 @@
 
 ## 一、业务现象
 
-1. 浏览器打开 `http://lecture-sign-platform.course.local`，**页面本身能加载**（说明 Ingress → 前端 Service → 前端 Pod 这条链是通的）。
+1. 浏览器打开 `http://g12.course.local`，**页面本身能加载**（说明 Ingress → 前端 Service → 前端 Pod 这条链是通的）。
 2. 登录页点击"登录"后，控制台出现 `502 Bad Gateway`，提示"网络错误"；页面没有崩溃，也没有白屏。
-3. 直接调后端：`kubectl exec` 进前端 Pod 执行 `wget -qO- http://lecture-sign-platform-backend:8080/api/health` 超时（连接被拒绝）。
+3. 直接调后端：`kubectl exec` 进前端 Pod 执行 `wget -qO- http://g12-backend:8080/api/health` 超时（连接被拒绝）。
 4. 从现象先做一次分层判断：**"页面出得来、接口出不来" → 问题不在前端静态资源，也不在 Ingress，锁定在前端 Nginx 到后端 Service 这一段**。
 
 现场发现时还顺手确认了一件事：三个 Pod 全是 `Running`、`RESTARTS` 为 0 —— 说明**不是应用崩了**，而是"请求根本送不到应用"。
@@ -32,19 +32,19 @@
 
 ```bash
 # 1. 三个组件都在跑吗
-kubectl get pods -n lecture-sign-platform -o wide
+kubectl get pods -n enterprise-g12 -o wide
 # 期望：mysql / backend / frontend 三个 Pod 均 Running，IP 正常
 
 # 2. 三个 Service 存不存在、有没有 ClusterIP
-kubectl get svc -n lecture-sign-platform
+kubectl get svc -n enterprise-g12
 # 期望：三个 Service 都有 ClusterIP，端口分别是 3306 / 8080 / 80
 
 # 3. 关键一步：Service 后面到底有没有 Pod
-kubectl get endpoints -n lecture-sign-platform
+kubectl get endpoints -n enterprise-g12
 # 实际输出：
-#   lecture-sign-platform-mysql     <none>     ← 异常
-#   lecture-sign-platform-backend   <none>     ← 异常
-#   lecture-sign-platform-frontend  10.244.0.12:80
+#   g12-mysql     <none>     ← 异常
+#   g12-backend   <none>     ← 异常
+#   g12-frontend  10.244.0.12:80
 ```
 
 `ENDPOINTS = <none>` 是本次故障的**判定性证据**：Service 只是"虚拟 IP + 转发规则"，它的后端列表来自 selector 匹配到的 Pod。列表空 = 规则匹配不到任何 Pod = 请求无处可去，前端 Nginx 拿到连接失败，返回 502。
@@ -52,12 +52,12 @@ kubectl get endpoints -n lecture-sign-platform
 再确认 selector 与 Pod 标签是否一致：
 
 ```bash
-kubectl describe svc lecture-sign-platform-backend -n lecture-sign-platform | grep -A2 Selector
-# Selector: app.kubernetes.io/name=lecture-sign-platform-backends   ← 多了一个 s
+kubectl describe svc g12-backend -n enterprise-g12 | grep -A2 Selector
+# Selector: app.kubernetes.io/name=g12-backends   ← 多了一个 s
 
-kubectl get pods -n lecture-sign-platform --show-labels
+kubectl get pods -n enterprise-g12 --show-labels
 # NAME                                          READY   STATUS    LABELS
-# lecture-sign-platform-backend-6d8f...         1/1     Running   app.kubernetes.io/name=lecture-sign-platform-backend,...
+# g12-backend-6d8f...         1/1     Running   app.kubernetes.io/name=g12-backend,...
 # 注意 Pod 标签是单数 backend，Service selector 写成了 backends
 ```
 
@@ -67,17 +67,17 @@ kubectl get pods -n lecture-sign-platform --show-labels
 
 ```bash
 # 前端 Nginx 访问日志：上游连接失败
-kubectl logs deploy/lecture-sign-platform-frontend -n lecture-sign-platform --tail=50
+kubectl logs deploy/g12-frontend -n enterprise-g12 --tail=50
 # 2026-12-05T10:12:33+08:00 [error] 30#30: *7 connect() failed (111: Connection refused) while connecting to upstream,
 #   client: 10.244.1.1, server: _, request: "POST /api/auth/login HTTP/1.1",
 #   upstream: "http://10.96.xx.xx:8080/api/auth/login"
 
 # 后端日志：完全没有收到请求（可用来证明"请求没到应用"）
-kubectl logs deploy/lecture-sign-platform-backend -n lecture-sign-platform --tail=50
+kubectl logs deploy/g12-backend -n enterprise-g12 --tail=50
 # 只有启动时的 Started LectureSignPlatformApplication，没有任何请求日志 —— 请求根本没进来
 
 # 事件：没有 CrashLoopBackOff / OOMKilled / Unhealthy，反向证明不是应用问题
-kubectl get events -n lecture-sign-platform --sort-by=.lastTimestamp | tail -20
+kubectl get events -n enterprise-g12 --sort-by=.lastTimestamp | tail -20
 ```
 
 **日志结论**：Nginx 报"连不上上游"，后端"没收到请求"，Events 里没有任何容器异常 —— 三者一致指向**服务发现层**，而不是应用层或资源层。
@@ -89,9 +89,9 @@ kubectl get events -n lecture-sign-platform --sort-by=.lastTimestamp | tail -20
 
 ## 四、根因
 
-`k8s/13-services.yaml` 里 `lecture-sign-platform-backend` 的 selector 被写成了
-`app.kubernetes.io/name: lecture-sign-platform-backends`（**多了一个 s**），
-而 `11-backend-deploy.yaml` 里 Pod 模板的标签是 `lecture-sign-platform-backend`。
+`k8s/13-services.yaml` 里 `g12-backend` 的 selector 被写成了
+`app.kubernetes.io/name: g12-backends`（**多了一个 s**），
+而 `11-backend-deploy.yaml` 里 Pod 模板的标签是 `g12-backend`。
 
 于是 Endpoints 控制器匹配不到任何 Pod，Endpoints 为空，kube-proxy 没有可转发的目标，来自前端的 `/api/*` 请求在 Service 层就被丢弃，Nginx 侧表现为 502。
 
@@ -110,11 +110,11 @@ mysql 的 selector 同时出现了同样的拼写错误，所以后端起来后�
 
 ```bash
 # 方式一（现场最快）：直接 patch，改完立即生效，不需要重启任何 Pod
-kubectl patch svc lecture-sign-platform-backend -n lecture-sign-platform \
-  -p '{"spec":{"selector":{"app.kubernetes.io/name":"lecture-sign-platform-backend"}}}'
+kubectl patch svc g12-backend -n enterprise-g12 \
+  -p '{"spec":{"selector":{"app.kubernetes.io/name":"g12-backend"}}}'
 
-kubectl patch svc lecture-sign-platform-mysql -n lecture-sign-platform \
-  -p '{"spec":{"selector":{"app.kubernetes.io/name":"lecture-sign-platform-mysql"}}}'
+kubectl patch svc g12-mysql -n enterprise-g12 \
+  -p '{"spec":{"selector":{"app.kubernetes.io/name":"g12-mysql"}}}'
 ```
 
 ```bash
@@ -130,17 +130,17 @@ kubectl apply -f k8s/13-services.yaml
 
 ```bash
 # 1. Endpoints 必须有 IP（不再是 <none>）
-kubectl get endpoints -n lecture-sign-platform
-# lecture-sign-platform-backend   10.244.0.15:8080,10.244.0.16:8080
-# lecture-sign-platform-mysql     10.244.0.13:3306
+kubectl get endpoints -n enterprise-g12
+# g12-backend   10.244.0.15:8080,10.244.0.16:8080
+# g12-mysql     10.244.0.13:3306
 
 # 2. 集群内直连后端健康接口
-kubectl run curl-test --rm -it --image=curlimages/curl:8.9.1 -n lecture-sign-platform --restart=Never -- \
-  curl -s http://lecture-sign-platform-backend:8080/api/health
+kubectl run curl-test --rm -it --image=curlimages/curl:8.9.1 -n enterprise-g12 --restart=Never -- \
+  curl -s http://g12-backend:8080/api/health
 # {"code":0,"msg":"成功","data":{"status":"UP","database":"UP"}}
 
 # 3. 走前端入口验证（真实用户路径）
-curl -s -o /dev/null -w "%{http_code}\n" http://lecture-sign-platform.course.local
+curl -s -o /dev/null -w "%{http_code}\n" http://g12.course.local
 # 200
 
 # 4. 业务回归：登录 → 报名 → 名额满转候补 → 取消 → 队首自动转正
@@ -165,7 +165,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://lecture-sign-platform.course.loc
 
 ## 附录 A｜后端视角排查思路（zjx）
 
-收到"接口 502"第一反应不是改后端。我的排查顺序：① `kubectl get pods` 看后端是否 Running；② `kubectl logs` 看有没有栈异常；③ 关键是**后端日志里没有对应请求记录**，说明请求没到容器，于是把方向让给网络层（Service/Endpoints）。另外确认 `application.yml` 里 `DB_HOST` 是 `lecture-sign-platform-mysql` 而不是 `localhost` —— 容器里 localhost 指向 Pod 自己，是另一个高频坑。
+收到"接口 502"第一反应不是改后端。我的排查顺序：① `kubectl get pods` 看后端是否 Running；② `kubectl logs` 看有没有栈异常；③ 关键是**后端日志里没有对应请求记录**，说明请求没到容器，于是把方向让给网络层（Service/Endpoints）。另外确认 `application.yml` 里 `DB_HOST` 是 `g12-mysql` 而不是 `localhost` —— 容器里 localhost 指向 Pod 自己，是另一个高频坑。
 
 ## 附录 C｜本机实测复现记录（2026-12-06，minikube v1.31.0）
 
@@ -180,30 +180,30 @@ curl -s -o /dev/null -w "%{http_code}\n" http://lecture-sign-platform.course.loc
 
 ```bash
 # C-1 正常态：Endpoints 里有 Pod IP
-$ kubectl -n lecture-sign-platform get endpoints lecture-sign-platform-mysql
+$ kubectl -n enterprise-g12 get endpoints g12-mysql
 NAME                          ENDPOINTS         AGE
-lecture-sign-platform-mysql   10.244.0.3:3306   9m55s
+g12-mysql   10.244.0.3:3306   9m55s
 
-# C-2 注入故障：把 selector 改成不存在的 label（模拟 INC-LSP-001 的 "多一个 s"）
-$ kubectl -n lecture-sign-platform patch svc lecture-sign-platform-mysql \
-    -p '{"spec":{"selector":{"app.kubernetes.io/name":"lecture-sign-platform-mysql-typo"}}}'
-service/lecture-sign-platform-mysql patched
+# C-2 注入故障：把 selector 改成不存在的 label（模拟 INC-G12-001 的 "多一个 s"）
+$ kubectl -n enterprise-g12 patch svc g12-mysql \
+    -p '{"spec":{"selector":{"app.kubernetes.io/name":"g12-mysql-typo"}}}'
+service/g12-mysql patched
 
-$ kubectl -n lecture-sign-platform get endpoints lecture-sign-platform-mysql
+$ kubectl -n enterprise-g12 get endpoints g12-mysql
 NAME                          ENDPOINTS   AGE
-lecture-sign-platform-mysql   <none>      10m        ← 关键异常，Pod 还在 Running
+g12-mysql   <none>      10m        ← 关键异常，Pod 还在 Running
 
 # C-3 业务表现：不是 DNS 失败，是"有 Service 无后端"→ 连接被拒（111）
-$ kubectl -n lecture-sign-platform run probe --rm -i --restart=Never --image=mysql:8.0.40 -- \
-    sh -c "getent hosts lecture-sign-platform-mysql; mysql -hlecture-sign-platform-mysql -ulsp -p*** -e 'select 1'"
-10.99.12.44   lecture-sign-platform-mysql          ← 域名解析正常，ClusterIP 也在
-ERROR 2003 (HY000): Can't connect to MySQL server on 'lecture-sign-platform-mysql:3306' (111)
+$ kubectl -n enterprise-g12 run probe --rm -i --restart=Never --image=mysql:8.0.40 -- \
+    sh -c "getent hosts g12-mysql; mysql -hg12-mysql -ulsp -p*** -e 'select 1'"
+10.99.12.44   g12-mysql          ← 域名解析正常，ClusterIP 也在
+ERROR 2003 (HY000): Can't connect to MySQL server on 'g12-mysql:3306' (111)
 
 # C-4 恢复：patch 回正确 selector，8 秒内 Endpoints 自愈，无需重启任何 Pod
-$ kubectl -n lecture-sign-platform patch svc lecture-sign-platform-mysql \
-    -p '{"spec":{"selector":{"app.kubernetes.io/name":"lecture-sign-platform-mysql"}}}'
-$ kubectl -n lecture-sign-platform get endpoints lecture-sign-platform-mysql
-lecture-sign-platform-mysql   10.244.0.3:3306   10m        ← 恢复
+$ kubectl -n enterprise-g12 patch svc g12-mysql \
+    -p '{"spec":{"selector":{"app.kubernetes.io/name":"g12-mysql"}}}'
+$ kubectl -n enterprise-g12 get endpoints g12-mysql
+g12-mysql   10.244.0.3:3306   10m        ← 恢复
 ```
 
 三条可以直接写进报告的结论：
@@ -224,25 +224,25 @@ lecture-sign-platform-mysql   10.244.0.3:3306   10m        ← 恢复
 
 ```bash
 # 第 1 步：Pod 是否在跑（排除应用崩溃 / 镜像拉取失败）
-kubectl -n lecture-sign-platform get pods -o wide
+kubectl -n enterprise-g12 get pods -o wide
 
 # 第 2 步：Service 有没有后端 Pod —— 判据性一步
-kubectl -n lecture-sign-platform get endpoints
+kubectl -n enterprise-g12 get endpoints
 # 某服务 ENDPOINTS 为 <none>：Service 匹配不到任何 Pod，请求无处可去，
 #   表现为 Connection refused (111)，而不是 DNS 解析失败。
 
 # 第 3 步：对比 Service selector 与 Pod 标签是否一致
-kubectl -n lecture-sign-platform describe svc lecture-sign-platform-mysql | grep -A2 Selector
-kubectl -n lecture-sign-platform get pods --show-labels
+kubectl -n enterprise-g12 describe svc g12-mysql | grep -A2 Selector
+kubectl -n enterprise-g12 get pods --show-labels
 # 两处标签字符串必须完全相等；自由文本写错（如单复数、多一个 s）apply 不会报错。
 
 # 第 4 步：确认数据实例本身活着（排除数据库宕机 / 未就绪）
-kubectl exec -n lecture-sign-platform deploy/lecture-sign-platform-mysql -- \
+kubectl exec -n enterprise-g12 deploy/g12-mysql -- \
   mysqladmin ping -h127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD" --silent
 
 # 第 5 步：确认库名与挂载（混合大小写库名、PVC 是否挂载正常）
-kubectl exec -n lecture-sign-platform deploy/lecture-sign-platform-mysql -- \
-  mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "SHOW DATABASES LIKE 'LectureSignPlatform';"
+kubectl exec -n enterprise-g12 deploy/g12-mysql -- \
+  mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "SHOW DATABASES LIKE 'ctts_g12';"
 ```
 
 ### B.3 数据侧核对清单
@@ -250,10 +250,10 @@ kubectl exec -n lecture-sign-platform deploy/lecture-sign-platform-mysql -- \
 | 核对项 | 命令 / 位置 | 异常判据 |
 |---|---|---|
 | MySQL 实例存活 | `mysqladmin ping` | 不返回 `mysqld is alive` 才是实例问题 |
-| 库名大小写 | `SHOW DATABASES` | 必须是 `LectureSignPlatform`，与后端 `DB_NAME` 完全一致 |
+| 库名大小写 | `SHOW DATABASES` | 必须是 `ctts_g12`，与后端 `DB_NAME` 完全一致 |
 | 凭据一致 | Secret `DB_PASSWORD` 与后端 env 引用同一 Secret | 密码不一致会报 Access denied，属配置问题不是路由问题 |
 | 数据卷挂载 | `describe pod` 看 Volumes / PVC | PVC 未绑定则数据目录为空，重启后数据丢失 |
-| 后端连接地址 | 后端 env `DB_HOST=lecture-sign-platform-mysql` | 容器内不能写 `localhost`，localhost 指向 Pod 自己 |
+| 后端连接地址 | 后端 env `DB_HOST=g12-mysql` | 容器内不能写 `localhost`，localhost 指向 Pod 自己 |
 
 ### B.4 本次工单的结论归属
 

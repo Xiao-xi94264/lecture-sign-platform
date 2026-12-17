@@ -1,4 +1,4 @@
-# LectureSignPlatform 数据库设计说明
+# ctts_g12 数据库设计说明
 
 > 对应评分项：**B1 需求与数据库设计（8 分）**。
 > 本文档描述库表结构、索引设计与其支撑的查询，所有内容与 `database/modules/` 下的 DDL 一一对应，不写"计划中的设计"当既成事实。
@@ -40,7 +40,7 @@
 | 3 | 逻辑删除 `deleted TINYINT DEFAULT 0`，查询由 MyBatis-Plus `@TableLogic` 自动追加 `deleted = 0` | 业务侧永久删除讲座会连带破坏历史报名单的指向 |
 | 4 | 引擎 `InnoDB`，字符集 `utf8mb4`，排序规则 `utf8mb4_0900_ai_ci` | `utf8mb3` 存不了 emoji；排序规则不统一会导致 JOIN 时索引失效 |
 | 5 | **域内建物理外键，跨域只用逻辑关联 + 索引**（不是"一律不建"） | 物理外键要求父表先存在，跨域加外键会让"四份分片独立可执行"这一前提失效；但域内加外键是免费兜底，能挡住应用层漏判。另外逻辑删除与物理外键语义有冲突（父表 `deleted=1` 子表仍存在），所以域内外键统一用 `ON DELETE CASCADE / SET NULL` 处理真删，逻辑删除不触发外键 |
-| 6 | `schema.sql` / `seed.sql` / 分片内部**不写 `USE`、不出现库名** | 库名 `LectureSignPlatform` 是混合大小写：Windows 的 MySQL 默认 `lower_case_table_names=1` 不敏感，Linux 容器为 `=0` 敏感。写死库名会在容器里报"Unknown database" |
+| 6 | `schema.sql` / `seed.sql` / 分片内部**不写 `USE`、不出现库名** | 库名 `ctts_g12` 是混合大小写：Windows 的 MySQL 默认 `lower_case_table_names=1` 不敏感，Linux 容器为 `=0` 敏感。写死库名会在容器里报"Unknown database" |
 | 7 | 每个分片开头按反序 `DROP TABLE IF EXISTS`，可重复执行 | M1 阶段需要反复重建验证，缺 Drop 就得手动清库 |
 
 ## 2. ER 图

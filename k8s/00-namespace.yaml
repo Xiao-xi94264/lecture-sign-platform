@@ -1,9 +1,12 @@
-# 命名空间。资源名一律与项目名一致，不再使用代号。
-# 所有 k8s 资源都带 namespace: lecture-sign-platform，apply 时也要显式指定 -n。
+# 命名空间。命名遵循课程约定：Namespace = enterprise-<组号>，资源名前缀 = <组号>-。
+# 本组为第 12 组，故 Namespace 为 enterprise-g12，
+# 下游服务名 g12-frontend / g12-backend / g12-mysql，镜像 g12-web:v1 / g12-api:v1，
+# 数据库 ctts_g12，Ingress Host g12.course.local。
+# 所有 k8s 资源都带 namespace: enterprise-g12，apply 时也要显式指定 -n。
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: lecture-sign-platform
+  name: enterprise-g12
   labels:
-    app.kubernetes.io/name: lecture-sign-platform
-    app.kubernetes.io/part-of: lecture-sign-platform
+    app.kubernetes.io/name: enterprise-g12
+    app.kubernetes.io/part-of: g12

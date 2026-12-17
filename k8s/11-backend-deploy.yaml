@@ -1,15 +1,15 @@
 # 后端部署（lhg）
-# 依赖：01-configmap.yaml（lecture-sign-platform-config）、02-secret.yaml（lecture-sign-platform-secret）、
-#       10-mysql-deploy.yaml 已就绪（Service 名 lecture-sign-platform-mysql）
+# 依赖：01-configmap.yaml（g12-config）、02-secret.yaml（g12-secret）、
+#       10-mysql-deploy.yaml 已就绪（Service 名 g12-mysql）
 # 说明：后端容器内端口 8080，不对外暴露，只由前端 Nginx 通过 Service DNS 访问（见 13-services.yaml）
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: lecture-sign-platform-backend
-  namespace: lecture-sign-platform
+  name: g12-backend
+  namespace: enterprise-g12
   labels:
-    app.kubernetes.io/name: lecture-sign-platform-backend
-    app.kubernetes.io/part-of: lecture-sign-platform
+    app.kubernetes.io/name: g12-backend
+    app.kubernetes.io/part-of: g12
 spec:
   # 【刻意不写 replicas】副本数由 HPA（21-backend-hpa.yaml，min 2 / max 4）独占。
   # 写死 replicas 会与 HPA 抢同一个 spec.replicas 字段：
@@ -19,7 +19,7 @@ spec:
   # 若是首次创建，不写 replicas 默认 1，HPA 会在下一次同步（≤30s）拉到 minReplicas=2。
   selector:
     matchLabels:
-      app.kubernetes.io/name: lecture-sign-platform-backend
+      app.kubernetes.io/name: g12-backend
   # 【发布策略显式写出来，不吃默认值】
   # 默认是 maxSurge 25% / maxUnavailable 25%，在 2 副本时向上取整等于"先杀 1 个再起 1 个"，
   # 发布窗口内只剩 1 个 Pod 扛流量，滚动期间 /api/health 会短暂抖动。
@@ -38,31 +38,31 @@ spec:
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: lecture-sign-platform-backend
-        app.kubernetes.io/part-of: lecture-sign-platform
+        app.kubernetes.io/name: g12-backend
+        app.kubernetes.io/part-of: g12
     spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: api
-          # 发布演练：v1 → v2，异常发布用不存在的 lsp-api:v9 触发 ImagePullBackOff，再 rollout undo
-          image: lsp-api:v1
+          # 发布演练：v1 → v2，异常发布用不存在的 g12-api:v9 触发 ImagePullBackOff，再 rollout undo
+          image: g12-api:v1
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: 8080
           envFrom:
             - configMapRef:
-                name: lecture-sign-platform-config
+                name: g12-config
             - secretRef:
-                name: lecture-sign-platform-secret
+                name: g12-secret
           env:
             # 容器内连数据库必须用 Service 名，写 localhost 只会连到 Pod 自己
             - name: DB_HOST
-              value: lecture-sign-platform-mysql
+              value: g12-mysql
             - name: DB_PORT
               value: "3306"
             - name: DB_NAME
-              value: LectureSignPlatform
+              value: ctts_g12
             - name: TZ
               value: Asia/Shanghai
             - name: JAVA_OPTS

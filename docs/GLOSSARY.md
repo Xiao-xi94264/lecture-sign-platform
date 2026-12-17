@@ -1,4 +1,4 @@
-# GLOSSARY —— lecture-sign-platform 术语表
+# GLOSSARY —— g12 术语表
 
 > 用途：三个人在代码、SQL、文档、答辩里对同一件事用同一个词。
 > 出现分歧时**以本文件为准**，改动需 PR。

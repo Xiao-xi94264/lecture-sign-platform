@@ -23,7 +23,7 @@ $env:LSP_DB_HOST="127.0.0.1"
 $env:LSP_DB_PORT="3306"
 $env:LSP_DB_USER="root"
 $env:LSP_DB_PASSWORD="你的本机密码"
-$env:LSP_DB="LectureSignPlatform"
+$env:LSP_DB="ctts_g12"
 $env:LSP_MYSQL="C:\path\to\mysql.exe"   # 可省略，省略则要求 mysql 在 PATH
 ```
 

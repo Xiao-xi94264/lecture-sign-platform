@@ -13,7 +13,7 @@ server:
 
 spring:
   application:
-    name: lecture-sign-platform-backend
+    name: g12-backend
 
   config:
     # 本地个人配置：只放密码这类不该进仓库的值。
@@ -27,8 +27,8 @@ spring:
 
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    # 库名是混合大小写 LectureSignPlatform，四处写法必须完全一致
-    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:LectureSignPlatform}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false&zeroDateTimeBehavior=convertToNull&rewriteBatchedStatements=true
+    # 库名是混合大小写 ctts_g12，四处写法必须完全一致
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:ctts_g12}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false&zeroDateTimeBehavior=convertToNull&rewriteBatchedStatements=true
     username: ${DB_USERNAME:lsp}
     password: ${DB_PASSWORD:change_me}
     hikari:
@@ -66,7 +66,7 @@ spring:
 
 mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml
-  type-aliases-package: com.lecturesignplatform
+  type-aliases-package: com.ctts_g12
   configuration:
     map-underscore-to-camel-case: true
     # 让 @EnumValue 标注的枚举按 code 存取（Role / LectureStatus / RegistrationStatus）
@@ -121,6 +121,6 @@ logging:
     root: info
     # 主配置保持 info：容器里用 debug 会把每条 SQL 连同参数一起打到 stdout，
     # 既泄露数据又让日志膨胀。本地调试需要看 SQL 时由 application-local.yml 覆盖为 debug。
-    com.lecturesignplatform: info
+    com.ctts_g12: info
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"

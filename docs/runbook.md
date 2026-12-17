@@ -1,6 +1,6 @@
 # 运维操作手册（Runbook）
 
-> 项目：lecture-sign-platform · 讲座签到与反馈平台
+> 项目：g12 · 讲座签到与反馈平台
 > 主笔：lqk。本手册覆盖本地启动、Compose 部署、K8s 部署、日常巡检、扩容与 HPA、发布与回滚。
 > 标注「待 M4 实测」的命令步骤先按既定口径写出，实际输出、截图与时间待 Docker / 集群环境跑通后补入 `evidence/` 对应目录。
 
@@ -8,16 +8,16 @@
 
 | 项 | 固定值 | 备注 |
 |---|---|---|
-| 命名空间 | `lecture-sign-platform` | K8s 资源统一落在该命名空间 |
-| 后端服务 | `lecture-sign-platform-backend`，容器内 `8080` | 不对外暴露，走 Service / Ingress |
-| 前端服务 | `lecture-sign-platform-frontend`，容器内 `80` | 唯一对外暴露端口 |
-| 数据库服务 | `lecture-sign-platform-mysql`，容器内 `3306` | 不对外暴露 |
-| Ingress Host | `lecture-sign-platform.course.local` | 本机 hosts 指向 `127.0.0.1`，经 NodePort 30080 访问 |
-| 后端镜像 | `lsp-api:v1` → `lsp-api:v2` | 禁止 `latest`；回滚用历史 revision |
-| 前端镜像 | `lsp-web:v1` | 禁止 `latest` |
-| HPA | `lecture-sign-platform-backend-hpa` | 副本 2 ~ 4，CPU 利用率 60% |
+| 命名空间 | `g12` | K8s 资源统一落在该命名空间 |
+| 后端服务 | `g12-backend`，容器内 `8080` | 不对外暴露，走 Service / Ingress |
+| 前端服务 | `g12-frontend`，容器内 `80` | 唯一对外暴露端口 |
+| 数据库服务 | `g12-mysql`，容器内 `3306` | 不对外暴露 |
+| Ingress Host | `g12.course.local` | 本机 hosts 指向 `127.0.0.1`，经 NodePort 30080 访问 |
+| 后端镜像 | `g12-api:v1` → `g12-api:v2` | 禁止 `latest`；回滚用历史 revision |
+| 前端镜像 | `g12-web:v1` | 禁止 `latest` |
+| HPA | `g12-backend-hpa` | 副本 2 ~ 4，CPU 利用率 60% |
 
-版本基线：JDK 17、Maven 3.9.9、Node 22.22.2 / npm 10.9.7、MySQL 8.0.40、Docker Compose v2、kubectl v1.30+、**Docker Desktop 内置 Kubernetes（kind 单节点，v1.36.1）**。详见 `docs/team/env-baseline.md`（组内材料，不进评分交付）。
+版本基线：JDK 21（2026-12-18 由 17 升级，对齐课程要求）、Maven 3.9.9、Node 22.22.2 / npm 10.9.7、MySQL 8.0.40、Docker Compose v2、kubectl v1.30+、**Docker Desktop 内置 Kubernetes（kind 单节点，v1.36.1）**。详见 `docs/team/env-baseline.md`（组内材料，不进评分交付）。
 
 ## 2. 本地开发启动
 
@@ -26,18 +26,18 @@
 本机 MySQL 建库与授权（库名混合大小写，四处写法一致）：
 
 ```sql
-CREATE DATABASE IF NOT EXISTS LectureSignPlatform
+CREATE DATABASE IF NOT EXISTS ctts_g12
   DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 CREATE USER IF NOT EXISTS 'lsp'@'%' IDENTIFIED BY 'change_me';
-GRANT ALL ON LectureSignPlatform.* TO 'lsp'@'%';
+GRANT ALL ON ctts_g12.* TO 'lsp'@'%';
 FLUSH PRIVILEGES;
 ```
 
 导入表结构与种子：
 
 ```bash
-mysql -h127.0.0.1 -P3306 -ulsp -p LectureSignPlatform < database/schema.sql
-mysql -h127.0.0.1 -P3306 -ulsp -p LectureSignPlatform < database/seed.sql
+mysql -h127.0.0.1 -P3306 -ulsp -p ctts_g12 < database/schema.sql
+mysql -h127.0.0.1 -P3306 -ulsp -p ctts_g12 < database/seed.sql
 ```
 
 > 容器内实测（2026-12-09，MySQL 8.0.40 容器，空库一次执行）：总装导入 EXIT=0，七表行数
@@ -63,14 +63,14 @@ cd backend
 
 > 本机直跑时密码写在 `application-local.yml`（已 gitignore）；Spring Boot 不读根目录 `.env`。
 
-> 本机实测（2026-12-07，JDK 17）：`mvnw compile` EXIT=0，后端起在 8080，`/api/health` 返回 `database: UP`。
+> 本机实测（2026-12-18，JDK 21.0.5）：`mvn package` EXIT=0，Spring Boot 3.3.5 起在 8080，`/api/health` 返回 `database: UP, redis: UP`；产物 class 文件 major version = 65（Java 21）。
 > 只读域联调通过：`/stats/overview`（讲座 10 / 有效报名 6 / 签到 7 / 评价 2 / 均分 4.5）、`/stats/lectures/{id}`、
 > `/stats/attendance-rate`、`/checkins`、`/feedbacks` 数值与库内 SQL 复核一致；未登录返回 `40003`，
 > 时间范围非法返回 `32001`。签到 / 评价写链路待报名域状态推进端口就绪后接通（见 `docs/registration-port-lqk.md`）。
 >
 > 若本机工程路径含中文，`spring-boot:run` fork 子进程可能因 classpath 编码损坏报
 > `ClassNotFoundException: com.lecturesignplatform.LectureSignPlatformApplication`：先 `mvnw clean compile`
-> 确认产物落在 `target/classes/com/lecturesignplatform/`（而非扁平化到 `target/classes` 顶层）；仍失败时
+> 确认产物落在 `target/classes/com/ctts_g12/`（而非扁平化到 `target/classes` 顶层）；仍失败时
 > 绕过插件，`dependency:build-classpath` 导出依赖后用 `java -cp target/classes;<deps>` 直起，
 > 读取导出的 classpath 文件须按 UTF-8 解码（用户名含中文，按 GBK 读会把路径读成乱码、依赖 jar 全部找不到）。
 
@@ -113,7 +113,7 @@ docker compose logs --timestamps mysql
 
 ### 3.4 数据持久化验证（A2 验收点）
 
-MySQL 数据挂在具名卷 `lecture-sign-platform-mysql-data`。删除并重建 MySQL 容器后，原有数据应仍在：
+MySQL 数据挂在具名卷 `g12-mysql-data`。删除并重建 MySQL 容器后，原有数据应仍在：
 
 ```bash
 docker compose stop mysql && docker compose rm -f mysql
@@ -162,7 +162,7 @@ kubectl -n ingress-nginx rollout status deploy/ingress-nginx-controller
 **Kind 节点与宿主 Docker 的镜像存储不共享**：宿主 `docker images` 里有的镜像，集群内看不到，直接 apply 会 `ImagePullBackOff`。必须显式导入节点 containerd：
 
 ```bash
-for img in lsp-api:v1 lsp-web:v1; do
+for img in g12-api:v1 g12-web:v1; do
   docker save "$img" \
     | docker exec -i --user root desktop-control-plane ctr -n k8s.io images import -
 done
@@ -186,8 +186,8 @@ kubectl apply -f k8s/
 ### 4.4 资源核对
 
 ```bash
-kubectl -n lecture-sign-platform get pods,svc,ingress,pvc,hpa
-kubectl -n lecture-sign-platform get endpoints      # 必须非空；为空即 F2 服务路由故障
+kubectl -n enterprise-g12 get pods,svc,ingress,pvc,hpa
+kubectl -n enterprise-g12 get endpoints      # 必须非空；为空即 F2 服务路由故障
 ```
 
 ### 4.5 访问
@@ -196,17 +196,17 @@ Ingress 控制器以 NodePort 暴露（30080 → 80，30443 → 443），两条�
 
 ```bash
 # 路径一：走 NodePort，不需要改 hosts
-curl -H "Host: lecture-sign-platform.course.local" http://127.0.0.1:30080/
+curl -H "Host: g12.course.local" http://127.0.0.1:30080/
 
 # 路径二：端口转发 + Host 头（本项目实测采用，证据 evidence/03-k8s-deploy/15-ingress-access.txt）
 kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8090:80
-curl -H "Host: lecture-sign-platform.course.local" http://127.0.0.1:8090/
+curl -H "Host: g12.course.local" http://127.0.0.1:8090/
 ```
 
 浏览器访问需改 hosts（需要管理员权限），指向 `127.0.0.1`：
 
 ```
-127.0.0.1   lecture-sign-platform.course.local
+127.0.0.1   g12.course.local
 ```
 
 > Ingress 的路由判定只看 HTTP 请求头里的 `Host`，因此 `-H "Host: ..."` 与改完 hosts 后的浏览器请求
@@ -217,12 +217,12 @@ curl -H "Host: lecture-sign-platform.course.local" http://127.0.0.1:8090/
 
 | 检查项 | 命令 | 正常判据 |
 |---|---|---|
-| Pod 状态 | `kubectl -n lecture-sign-platform get pods` | 全 `Running`，无 `CrashLoopBackOff` / `ImagePullBackOff` |
-| Service / Endpoints | `kubectl -n lecture-sign-platform get endpoints` | 后端、前端 Endpoints 非空 |
-| Ingress | `kubectl -n lecture-sign-platform get ingress` | 地址已分配，Host 匹配 |
-| HPA | `kubectl -n lecture-sign-platform get hpa` | 副本数在 min~max 之间，CPU 指标非 `<unknown>` |
-| 日志 | `kubectl -n lecture-sign-platform logs <pod> --tail=100` | 无连续异常堆栈 |
-| Events | `kubectl -n lecture-sign-platform get events --sort-by=.lastTimestamp` | 无反复 Warning / 失败调度 |
+| Pod 状态 | `kubectl -n enterprise-g12 get pods` | 全 `Running`，无 `CrashLoopBackOff` / `ImagePullBackOff` |
+| Service / Endpoints | `kubectl -n enterprise-g12 get endpoints` | 后端、前端 Endpoints 非空 |
+| Ingress | `kubectl -n enterprise-g12 get ingress` | 地址已分配，Host 匹配 |
+| HPA | `kubectl -n enterprise-g12 get hpa` | 副本数在 min~max 之间，CPU 指标非 `<unknown>` |
+| 日志 | `kubectl -n enterprise-g12 logs <pod> --tail=100` | 无连续异常堆栈 |
+| Events | `kubectl -n enterprise-g12 get events --sort-by=.lastTimestamp` | 无反复 Warning / 失败调度 |
 
 ## 6. 扩容与 HPA
 
@@ -230,17 +230,17 @@ curl -H "Host: lecture-sign-platform.course.local" http://127.0.0.1:8090/
 
 ```bash
 # 手动扩到 3 副本
-kubectl -n lecture-sign-platform scale deploy/lecture-sign-platform-backend --replicas=3
+kubectl -n enterprise-g12 scale deploy/g12-backend --replicas=3
 # 缩回 2 副本
-kubectl -n lecture-sign-platform scale deploy/lecture-sign-platform-backend --replicas=2
+kubectl -n enterprise-g12 scale deploy/g12-backend --replicas=2
 ```
 
 ### 6.2 HPA 观察
 
 ```bash
-kubectl -n lecture-sign-platform get hpa lecture-sign-platform-backend-hpa
-kubectl -n lecture-sign-platform describe hpa lecture-sign-platform-backend-hpa
-kubectl -n lecture-sign-platform top pods
+kubectl -n enterprise-g12 get hpa g12-backend-hpa
+kubectl -n enterprise-g12 describe hpa g12-backend-hpa
+kubectl -n enterprise-g12 top pods
 ```
 
 HPA 依据 CPU 利用率在 2 ~ 4 副本间自动伸缩。压测脚本与 2→4 副本前后对比见 `evidence/06-hpa/`。
@@ -252,25 +252,25 @@ HPA 依据 CPU 利用率在 2 ~ 4 副本间自动伸缩。压测脚本与 2→4 
 ### 7.1 滚动发布（v1 → v2）
 
 ```bash
-kubectl -n lecture-sign-platform set image deploy/lecture-sign-platform-backend api=lsp-api:v2
-kubectl -n lecture-sign-platform rollout status deploy/lecture-sign-platform-backend
-kubectl -n lecture-sign-platform rollout history deploy/lecture-sign-platform-backend
+kubectl -n enterprise-g12 set image deploy/g12-backend api=g12-api:v2
+kubectl -n enterprise-g12 rollout status deploy/g12-backend
+kubectl -n enterprise-g12 rollout history deploy/g12-backend
 ```
 
 ### 7.2 异常发布验证（不存在的标签）
 
 ```bash
 # 用不存在的标签触发 ImagePullBackOff，观察 Events 与探针表现
-kubectl -n lecture-sign-platform set image deploy/lecture-sign-platform-backend api=lsp-api:v9
+kubectl -n enterprise-g12 set image deploy/g12-backend api=g12-api:v9
 ```
 
 ### 7.3 回滚
 
 ```bash
 # 回到上一版
-kubectl -n lecture-sign-platform rollout undo deploy/lecture-sign-platform-backend
+kubectl -n enterprise-g12 rollout undo deploy/g12-backend
 # 回到指定 revision
-kubectl -n lecture-sign-platform rollout undo deploy/lecture-sign-platform-backend --to-revision=1
+kubectl -n enterprise-g12 rollout undo deploy/g12-backend --to-revision=1
 ```
 
 > 每人一份发布/回滚记录（变更前/中/后命令、时间、输出）存 `evidence/05-release-rollback/`。
@@ -285,7 +285,7 @@ kubectl -n lecture-sign-platform rollout undo deploy/lecture-sign-platform-backe
 | 前端刷新路由 404 | Nginx 缺 `try_files` | 检查前端容器 `nginx.conf` 的 `try_files $uri $uri/ /index.html;` |
 | 后端 Pod `ImagePullBackOff` | 镜像标签不存在或未载入集群（Kind 节点与宿主镜像存储不共享） | `docker save \| docker exec -i --user root desktop-control-plane ctr -n k8s.io images import -`；核对 tag 拼写，禁用 `latest` |
 | 分页插件 `ClassNotFoundException: jsqlparser` | MyBatis-Plus 被升到 3.5.9+ | 退回 3.5.7 |
-| 启动即 `ClassNotFoundException: LectureSignPlatformApplication` | 中文路径下 fork 子进程 classpath 编码损坏，或旧产物扁平化残留 | `mvnw clean compile` 核对 `target/classes/com/lecturesignplatform/` 包目录；必要时 `java -cp` 直起，classpath 文件按 UTF-8 解码 |
+| 启动即 `ClassNotFoundException: LectureSignPlatformApplication` | 中文路径下 fork 子进程 classpath 编码损坏，或旧产物扁平化残留 | `mvnw clean compile` 核对 `target/classes/com/ctts_g12/` 包目录；必要时 `java -cp` 直起，classpath 文件按 UTF-8 解码 |
 
 ## 9. 巡检记录模板（待 M4 填实测）
 

@@ -1,6 +1,6 @@
 # evidence/07-incident
 
-> 故障演练证据。工单见 `docs/incident-record.md`（INC-LSP-001｜F2 服务路由故障）。
+> 故障演练证据。工单见 `docs/incident-record.md`（INC-G12-001｜F2 服务路由故障）。
 > F2 的定义：**Service 的 selector 与 Pod 标签不一致**，导致 Endpoints 为空，
 > 请求无处可去。本项目已按工单在真实集群完整复现并修复。
 

@@ -1,6 +1,6 @@
 # 前端设计说明书
 
-> 项目：LectureSignPlatform（讲座签到与反馈平台）
+> 项目：ctts_g12（讲座签到与反馈平台）
 > 对应代码：`frontend/`，基线提交 `feat/zjx-m2-closeout`
 > 本文由 zjx 汇总，含 lhg（报名域）、lqk（签到/评价/统计域）各自章节，契约与源码逐项核对。
 

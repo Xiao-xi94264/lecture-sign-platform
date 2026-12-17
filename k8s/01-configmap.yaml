@@ -3,15 +3,15 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: lecture-sign-platform-config
-  namespace: lecture-sign-platform
+  name: g12-config
+  namespace: enterprise-g12
   labels:
-    app.kubernetes.io/name: lecture-sign-platform
+    app.kubernetes.io/name: g12
 data:
   # 数据库连接：Service 名 + 端口，不要写 localhost
-  DB_HOST: "lecture-sign-platform-mysql"
+  DB_HOST: "g12-mysql"
   DB_PORT: "3306"
-  DB_NAME: "LectureSignPlatform"
+  DB_NAME: "ctts_g12"
   SERVER_PORT: "8080"
   SPRING_PROFILES_ACTIVE: "dev"
   TZ: "Asia/Shanghai"

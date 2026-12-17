@@ -1,0 +1,35 @@
+# MySQL 持久卷声明（PVC）—— 04-mysql-pvc.yaml
+#
+# 【为什么是独立 PVC 文件，而不是 volumeClaimTemplates】
+#   课程验收明确要求 MySQL 采用「Deployment + 1 副本 + RWO PVC + strategy: Recreate」
+#   的教学简化方案，并要求 k8s/ 目录里 **PVC 是一份独立清单**（必交资源）。
+#   早期版本用 StatefulSet + volumeClaimTemplates，PVC 由控制器隐式生成
+#   （名字带 Pod 序号），既不是独立资源，也与要求的 Deployment 形态不符，故改回独立 PVC。
+#
+# 【与 PV 的绑定方式】
+#   不写 volumeName 预绑定，靠 storageClassName = g12-manual + 容量 5Gi 自动匹配
+#   03-mysql-pv.yaml 里的静态 PV。写了 claimRef/volumeName 反而容易因名字不一致永久 Pending。
+#
+# 【验收自查】
+#   kubectl -n enterprise-g12 get pvc        → STATUS 必须是 Bound，不能是 Pending
+#   kubectl -n enterprise-g12 describe pvc g12-mysql-data
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: g12-mysql-data
+  namespace: enterprise-g12
+  labels:
+    app.kubernetes.io/name: g12-mysql
+    app.kubernetes.io/part-of: g12
+spec:
+  # RWO：单副本 MySQL，同一时刻只有一个 Pod 挂载即可。
+  # 用 RWX 会强制要求 NFS/CephFS 等共享存储，minikube / Docker Desktop 单节点满足不了。
+  accessModes:
+    - ReadWriteOnce
+  volumeMode: Filesystem
+  # 与 03-mysql-pv.yaml 的 storageClassName 完全一致，否则永远 Pending
+  storageClassName: g12-manual
+  resources:
+    requests:
+      # 必须 ≤ PV 的 capacity（5Gi），否则匹配不上
+      storage: 5Gi

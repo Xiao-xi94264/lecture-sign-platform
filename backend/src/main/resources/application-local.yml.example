@@ -22,7 +22,7 @@ spring:
     # 日志里是 Access denied for user 'lsp'@'localhost' (using password: YES)。
     password: change_me
     # 如果本机 MySQL 端口不是 3306，也在这里改
-    # url: jdbc:mysql://127.0.0.1:3306/LectureSignPlatform?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    # url: jdbc:mysql://127.0.0.1:3306/ctts_g12?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
 
 mybatis-plus:
   configuration:
@@ -31,4 +31,4 @@ mybatis-plus:
 
 logging:
   level:
-    com.lecturesignplatform: debug
+    com.ctts_g12: debug

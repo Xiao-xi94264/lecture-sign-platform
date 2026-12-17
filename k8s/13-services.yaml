@@ -4,19 +4,19 @@
 #
 # ⚠️ F2 故障演练就改这个文件的 selector：
 #    把 mysql（或 backend）的 selector 改成不存在的标签，Endpoints 立刻变空，前端 502 / 后端连库失败。
-#    演练步骤见 docs/incident-record.md（INC-LSP-001），恢复时改回来再 apply。
+#    演练步骤见 docs/incident-record.md（INC-G12-001），恢复时改回来再 apply。
 apiVersion: v1
 kind: Service
 metadata:
-  name: lecture-sign-platform-mysql
-  namespace: lecture-sign-platform
+  name: g12-mysql
+  namespace: enterprise-g12
   labels:
-    app.kubernetes.io/name: lecture-sign-platform-mysql
-    app.kubernetes.io/part-of: lecture-sign-platform
+    app.kubernetes.io/name: g12-mysql
+    app.kubernetes.io/part-of: g12
 spec:
   type: ClusterIP
   selector:
-    app.kubernetes.io/name: lecture-sign-platform-mysql
+    app.kubernetes.io/name: g12-mysql
   ports:
     - name: mysql
       port: 3306
@@ -25,15 +25,15 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: lecture-sign-platform-backend
-  namespace: lecture-sign-platform
+  name: g12-backend
+  namespace: enterprise-g12
   labels:
-    app.kubernetes.io/name: lecture-sign-platform-backend
-    app.kubernetes.io/part-of: lecture-sign-platform
+    app.kubernetes.io/name: g12-backend
+    app.kubernetes.io/part-of: g12
 spec:
   type: ClusterIP
   selector:
-    app.kubernetes.io/name: lecture-sign-platform-backend
+    app.kubernetes.io/name: g12-backend
   ports:
     - name: http
       port: 8080
@@ -42,15 +42,15 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: lecture-sign-platform-frontend
-  namespace: lecture-sign-platform
+  name: g12-frontend
+  namespace: enterprise-g12
   labels:
-    app.kubernetes.io/name: lecture-sign-platform-frontend
-    app.kubernetes.io/part-of: lecture-sign-platform
+    app.kubernetes.io/name: g12-frontend
+    app.kubernetes.io/part-of: g12
 spec:
   type: ClusterIP
   selector:
-    app.kubernetes.io/name: lecture-sign-platform-frontend
+    app.kubernetes.io/name: g12-frontend
   ports:
     - name: http
       port: 80

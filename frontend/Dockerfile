@@ -1,6 +1,6 @@
 # 前端镜像：多阶段构建（Node 构建 → Nginx 运行）
 # 基础镜像版本与环境基线严格一致，禁止 latest，否则 A1（镜像规范）扣分
-# 构建：docker build -t lsp-web:v1 ./frontend
+# 构建：docker build -t g12-web:v1 ./frontend
 # 运行：容器内监听 80，由 Nginx 反代 /api 到后端 Service
 
 # ---------- 阶段一：构建 ----------

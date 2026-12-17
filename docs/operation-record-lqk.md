@@ -5,7 +5,7 @@
 
 | # | 时间 | 动作 | 命令 / 路径 | 结果 | 证据 |
 |---|---|---|---|---|---|
-| 1 | 2026-12-06 | 03 分片 DDL 在本机 MySQL 建表实测 | `mysql ... LectureSignPlatform < database/modules/03_lqk_checkin_feedback.sql` | `checkin_record`、`feedback` 两张表建成，字段 / 唯一键 / 索引 / CHECK 约束与设计文档一致，当前为空表 | 待补 `evidence/04-logs-events/db-tables.png` |
+| 1 | 2026-12-06 | 03 分片 DDL 在本机 MySQL 建表实测 | `mysql ... ctts_g12 < database/modules/03_lqk_checkin_feedback.sql` | `checkin_record`、`feedback` 两张表建成，字段 / 唯一键 / 索引 / CHECK 约束与设计文档一致，当前为空表 | 待补 `evidence/04-logs-events/db-tables.png` |
 | 2 | 2026-12-06 | 后端编译校验 | `backend/ ./mvnw.cmd -q clean compile -DskipTests` | EXIT=0，StatsMapper 及签到 / 评价 / 统计三域骨架编译通过（target/classes 99 个 .class） | 命令输出 `evidence/构建自检-lqk.txt`；终端截图待人工补 `evidence/04-logs-events/backend-compile.png` |
 | 3 | 2026-12-06 | 前端构建校验 | `frontend/ npm run build` | EXIT=0，Vite 构建成功，Checkin / Stats / Profile 等页面产物生成（dist 40 个文件） | 命令输出 `evidence/构建自检-lqk.txt`；终端截图待人工补 `evidence/01-image/frontend-build.png` |
 | 4 | 2026-12-07 | 签到 / 评价写链路骨架落地（依赖倒置端口） | 新增 `checkin/port` 只读 / 推进端口与 Brief、批量结果 VO；补签到 / 评价 Service 写方法、Controller 写映射与听讲标记 Controller；前端补听讲入口与单场统计查询 | `mvnw clean compile` EXIT=0、`npm run build` EXIT=0；端口适配 Bean 待报名域接通 | 编译 / 构建输出 `evidence/构建自检-lqk.txt` |
@@ -31,21 +31,21 @@ pm run build 退出码 0；节点 minikube Ready v1.37.0，metrics-server / ingr
 
 ```bash
 # 发布 v1 → v2
-kubectl set image deploy/lecture-sign-platform-backend api=lsp-api:v2 -n lecture-sign-platform
-kubectl rollout status deploy/lecture-sign-platform-backend -n lecture-sign-platform
-kubectl rollout history deploy/lecture-sign-platform-backend -n lecture-sign-platform
+kubectl set image deploy/g12-backend api=g12-api:v2 -n enterprise-g12
+kubectl rollout status deploy/g12-backend -n enterprise-g12
+kubectl rollout history deploy/g12-backend -n enterprise-g12
 
 # 异常发布：不存在的标签，观察 ImagePullBackOff + Events + 探针不通过
-kubectl set image deploy/lecture-sign-platform-backend api=lsp-api:v9 -n lecture-sign-platform
-kubectl get pods -n lecture-sign-platform
-kubectl describe pod -n lecture-sign-platform <新Pod名> | tail -20
+kubectl set image deploy/g12-backend api=g12-api:v9 -n enterprise-g12
+kubectl get pods -n enterprise-g12
+kubectl describe pod -n enterprise-g12 <新Pod名> | tail -20
 
 # 回滚到上一版
-kubectl rollout undo deploy/lecture-sign-platform-backend -n lecture-sign-platform
-kubectl rollout status deploy/lecture-sign-platform-backend -n lecture-sign-platform
+kubectl rollout undo deploy/g12-backend -n enterprise-g12
+kubectl rollout status deploy/g12-backend -n enterprise-g12
 
 # 手动扩缩容
-kubectl scale deploy/lecture-sign-platform-backend --replicas=2 -n lecture-sign-platform
+kubectl scale deploy/g12-backend --replicas=2 -n enterprise-g12
 ```
 
 > 前提：镜像标签必须带版本号（v1 / v2，禁止 latest），`rollout undo` 才有历史版本可回；后端 Deployment 必须声明 `resources.requests.cpu`，HPA 利用率分母才有值。
@@ -53,8 +53,8 @@ kubectl scale deploy/lecture-sign-platform-backend --replicas=2 -n lecture-sign-
 ## 第 12 条 HPA 观察命令
 
 ```bash
-kubectl -n lecture-sign-platform get hpa lecture-sign-platform-backend-hpa
-kubectl -n lecture-sign-platform describe hpa lecture-sign-platform-backend-hpa
-kubectl -n lecture-sign-platform top pods
+kubectl -n enterprise-g12 get hpa g12-backend-hpa
+kubectl -n enterprise-g12 describe hpa g12-backend-hpa
+kubectl -n enterprise-g12 top pods
 # 压测脚本与 2→4 副本前后截图存 evidence/06-hpa/
 ```

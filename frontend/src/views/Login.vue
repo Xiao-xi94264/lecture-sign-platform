@@ -4,7 +4,7 @@
       <div class="brand">
         <div class="brand-mark">LSP</div>
         <h1 class="brand-title">讲座签到与反馈平台</h1>
-        <p class="brand-sub">LectureSignPlatform</p>
+        <p class="brand-sub">G12 讲座签到与反馈平台</p>
       </div>
 
       <el-form

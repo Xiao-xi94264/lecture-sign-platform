@@ -1,19 +1,19 @@
 # 前端部署（lhg）
-# 镜像：lsp-web:v1（Node 构建 → Nginx 运行，构建命令 docker build -t lsp-web:v1 ./frontend）
-# 容器内 80 端口，Nginx 负责 SPA 兜底与 /api 反代到 lecture-sign-platform-backend:8080
+# 镜像：g12-web:v1（Node 构建 → Nginx 运行，构建命令 docker build -t g12-web:v1 ./frontend）
+# 容器内 80 端口，Nginx 负责 SPA 兜底与 /api 反代到 g12-backend:8080
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: lecture-sign-platform-frontend
-  namespace: lecture-sign-platform
+  name: g12-frontend
+  namespace: enterprise-g12
   labels:
-    app.kubernetes.io/name: lecture-sign-platform-frontend
-    app.kubernetes.io/part-of: lecture-sign-platform
+    app.kubernetes.io/name: g12-frontend
+    app.kubernetes.io/part-of: g12
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app.kubernetes.io/name: lecture-sign-platform-frontend
+      app.kubernetes.io/name: g12-frontend
   # 前端是纯静态资源，新旧 Pod 同时存在没有副作用（打的是同一份 dist），
   # 所以采用 maxSurge=1 / maxUnavailable=1：发布更快，且始终至少 1 个 Pod 在线。
   # 后端之所以用 maxUnavailable=0，是因为后端有在途事务，少一个副本会放大数据库连接压力。
@@ -25,14 +25,14 @@ spec:
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: lecture-sign-platform-frontend
-        app.kubernetes.io/part-of: lecture-sign-platform
+        app.kubernetes.io/name: g12-frontend
+        app.kubernetes.io/part-of: g12
     spec:
       # Nginx 收到 SIGTERM 会给 worker 发 SIGQUIT，排空在途连接通常 <1s，5s 足够
       terminationGracePeriodSeconds: 10
       containers:
         - name: web
-          image: lsp-web:v1
+          image: g12-web:v1
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

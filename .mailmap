@@ -1,0 +1,10 @@
+# .mailmap —— 把同一个人的多个 Git 身份归并成一个，供 shortlog / contribution-table 统计用
+# 复核命令：git shortlog -sn --all --no-merges
+#
+# 2391459707 是 lhg 的 QQ 邮箱：本地用 "不路blue" / "blue" 两种作者名提交过，实为同一人
+兰华贵 <2391459707@qq.com>  不路blue <2391459707@qq.com>
+兰华贵 <2391459707@qq.com>  blue <2391459707@qq.com>
+# GitHub 仓库所有者账号（网页端 / 远端提交）
+兰华贵 <15329520396@163.com>  Xiao-xi94264 <15329520396@163.com>
+# 早期演示仓库时用过的占位邮箱
+兰华贵 <2391459707@qq.com>  lhg <lhg@example.com>

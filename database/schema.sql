@@ -4,26 +4,40 @@
 --
 -- 【这个文件是拼出来的，不要手改】
 --
--- modules/ 下四份分片各自独立编写，避免三人同时改同一个文件冲突：
+-- modules/ 下各份分片独立编写，避免三人同时改同一个文件冲突：
 --   modules/01_zjx_user_lecture.sql        账号权限 + 讲座分类 + 讲座
 --   modules/02_lhg_registration.sql        报名 + 状态日志
 --   modules/03_lqk_checkin_feedback.sql    签到 + 评价
 --   modules/04_zjx_audit_notify.sql        登录日志 + 操作日志 + 通知 + 资料
+--   modules/05_venue_seat_route.sql        场地 + 座位 + 路线
+--   modules/06_role_query_venue_expand.sql 角色/检索/场地扩展字段
+--   modules/07_bigdata_metadata.sql        大数据量讲座元数据补充字段
+--   modules/08_db_features.sql             binlog/触发器实验用辅助对象
+--   modules/09_password_reset.sql          忘记密码申请单
 --
 -- 总装命令（在项目根目录执行，Linux/Git Bash）：
 --   cat database/modules/01_zjx_user_lecture.sql \
 --       database/modules/02_lhg_registration.sql \
 --       database/modules/03_lqk_checkin_feedback.sql \
---       database/modules/04_zjx_audit_notify.sql > database/schema.sql
+--       database/modules/04_zjx_audit_notify.sql \
+--       database/modules/05_venue_seat_route.sql \
+--       database/modules/06_role_query_venue_expand.sql \
+--       database/modules/07_bigdata_metadata.sql \
+--       database/modules/08_db_features.sql \
+--       database/modules/09_password_reset.sql > database/schema.sql
 --
 -- 顺序不能换：02 依赖 01 的 lecture / sys_user，03 依赖 02 的 registration，
--- 04 依赖 01 的 sys_user / lecture。04 必须最后，因为它引用的 lecture 在 01 里
+-- 04 依赖 01 的 sys_user / lecture。04 必须最后（除 05~09 外），因为它引用的 lecture 在 01 里
 -- 是 DROP + CREATE 重建的。
 --
--- 共 12 张表：sys_role / sys_user / lecture_category / lecture（01）
---             registration / status_log（02）
---             checkin_record / feedback（03）
---             login_log / operation_log / notification / lecture_material（04）
+-- 共 16 张表：
+--   sys_role / sys_user / lecture_category / lecture（01）
+--   registration / status_log（02）
+--   checkin_record / feedback（03）
+--   login_log / operation_log / notification / lecture_material（04）
+--   venue / venue_seat / venue_route（05）
+--   password_reset_request（09，2026-12-18 补入总装：此前只在 modules/09 里，
+--   导致空库跑完 schema 后忘记密码接口报表不存在）
 --
 -- 【导入方式】
 --   先建库（库名混合大小写，注意写法一致）：
@@ -659,3 +673,38 @@ UPDATE venue SET location_desc = '图书馆 1 层西北角，独立入口' WHERE
 -- ---------- 4. 检索用索引 ----------
 CREATE INDEX idx_reg_user ON registration (user_id);
 CREATE INDEX idx_lecture_organizer ON lecture (organizer_id);
+
+-- ============================================================
+-- 09 忘记密码申请（2026-12-17 新增；2026-12-18 补入总装）
+-- 补入原因：空库执行完 schema.sql 后 password_reset_request 不存在，
+-- 忘记密码接口会直接报 1146 Table doesn't exist。
+-- ============================================================
+-- =============================================================
+-- 09_password_reset.sql  忘记密码 → 提交申请 → 管理员重置
+-- 2026-12-17
+--
+-- 设计说明：
+--   1. 学生端不提供"直接改密码"的忘记密码通道（那等于只要知道学号就能改别人密码），
+--      只允许提交一条申请，由管理员核验后把密码重置为初始密码。
+--   2. 一个学号同一时间只允许有一条 status=0 的待处理申请：
+--      查重走应用层 + 下面的联合索引，避免连点五次生成五条待办。
+--   3. 申请记录不做逻辑删除：它是一条审计凭证，管理员点错了也要留痕。
+-- =============================================================
+
+CREATE TABLE IF NOT EXISTS `password_reset_request` (
+  `id`         bigint       NOT NULL                COMMENT '主键（雪花）',
+  `student_no` varchar(20)  NOT NULL                COMMENT '学号（同时也是登录名）',
+  `real_name`  varchar(50)  NOT NULL                COMMENT '姓名，供管理员核对',
+  `contact`    varchar(100) DEFAULT NULL            COMMENT '联系方式（手机/邮箱），便于核实身份',
+  `reason`     varchar(255) DEFAULT NULL            COMMENT '申请说明',
+  `status`     tinyint      NOT NULL DEFAULT '0'    COMMENT '0 待审核 1 已重置 2 已拒绝',
+  `remark`     varchar(255) DEFAULT NULL            COMMENT '管理员处理备注',
+  `handler_id` bigint       DEFAULT NULL            COMMENT '处理人（管理员）ID',
+  `handle_time` datetime    DEFAULT NULL            COMMENT '处理时间',
+  `create_time` datetime    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time` datetime    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_status_create` (`status`, `create_time`),
+  KEY `idx_student_status` (`student_no`, `status`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci
+  COMMENT = '忘记密码申请单（管理员审核后重置为初始密码）';

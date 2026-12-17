@@ -11,25 +11,25 @@
 
 ```bash
 # 第 1 步：Pod 是否在跑（排除应用崩溃 / 镜像拉取失败）
-kubectl -n lecture-sign-platform get pods -o wide
+kubectl -n enterprise-g12 get pods -o wide
 
 # 第 2 步：Service 有没有后端 Pod —— 判据性一步
-kubectl -n lecture-sign-platform get endpoints
+kubectl -n enterprise-g12 get endpoints
 # 某服务 ENDPOINTS 为 <none>：Service 匹配不到任何 Pod，请求无处可去，
 #   表现为 Connection refused (111)，而不是 DNS 解析失败。
 
 # 第 3 步：对比 Service selector 与 Pod 标签是否一致
-kubectl -n lecture-sign-platform describe svc lecture-sign-platform-mysql | grep -A2 Selector
-kubectl -n lecture-sign-platform get pods --show-labels
+kubectl -n enterprise-g12 describe svc g12-mysql | grep -A2 Selector
+kubectl -n enterprise-g12 get pods --show-labels
 # 两处标签字符串必须完全相等；自由文本写错（如单复数、多一个 s）apply 不会报错。
 
 # 第 4 步：确认数据实例本身活着（排除数据库宕机 / 未就绪）
-kubectl exec -n lecture-sign-platform deploy/lecture-sign-platform-mysql -- \
+kubectl exec -n enterprise-g12 deploy/g12-mysql -- \
   mysqladmin ping -h127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD" --silent
 
 # 第 5 步：确认库名与挂载（混合大小写库名、PVC 是否挂载正常）
-kubectl exec -n lecture-sign-platform deploy/lecture-sign-platform-mysql -- \
-  mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "SHOW DATABASES LIKE 'LectureSignPlatform';"
+kubectl exec -n enterprise-g12 deploy/g12-mysql -- \
+  mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "SHOW DATABASES LIKE 'ctts_g12';"
 ```
 
 ## B.3 数据侧核对清单
@@ -37,10 +37,10 @@ kubectl exec -n lecture-sign-platform deploy/lecture-sign-platform-mysql -- \
 | 核对项 | 命令 / 位置 | 异常判据 |
 |---|---|---|
 | MySQL 实例存活 | `mysqladmin ping` | 不返回 `mysqld is alive` 才是实例问题 |
-| 库名大小写 | `SHOW DATABASES` | 必须是 `LectureSignPlatform`，与后端 `DB_NAME` 完全一致 |
+| 库名大小写 | `SHOW DATABASES` | 必须是 `ctts_g12`，与后端 `DB_NAME` 完全一致 |
 | 凭据一致 | Secret `DB_PASSWORD` 与后端 env 引用同一 Secret | 密码不一致会报 Access denied，属配置问题不是路由问题 |
 | 数据卷挂载 | `describe pod` 看 Volumes / PVC | PVC 未绑定则数据目录为空，重启后数据丢失 |
-| 后端连接地址 | 后端 env `DB_HOST=lecture-sign-platform-mysql` | 容器内不能写 `localhost`，localhost 指向 Pod 自己 |
+| 后端连接地址 | 后端 env `DB_HOST=g12-mysql` | 容器内不能写 `localhost`，localhost 指向 Pod 自己 |
 
 ## B.4 本次工单的结论归属
 

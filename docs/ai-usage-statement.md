@@ -27,7 +27,7 @@
 | 环节 | AI 辅助内容 | 人工复核 / 校验 |
 |---|---|---|
 | 需求与方案 | 协助把四门课（JavaWeb / MVVM / Docker / 高级数据库）的验收点拆成 `requirements.md` 与六阶段执行计划；协助起草 `adr/0001`~`0003` 的取舍论证 | 每条验收点人工对照课程要求原文确认；ADR 的每个「否决方案」都由我判断是否真的不可接受，不采用 AI 给的默认理由 |
-| 数据库设计 | 协助生成 `01_zjx_user_lecture.sql`、`04_zjx_audit_notify.sql` 的 DDL 与种子骨架；协助写 `schema.sql` 总装脚本 | 逐字段核对类型/可空/默认值；**库名混合大小写**（`LectureSignPlatform`）这一硬约束由我在 DataGrip 里实测 `lower_case_table_names` 后确定；`seed` 改用手写固定 ID 而非雪花 ID，便于跨分片引用 |
+| 数据库设计 | 协助生成 `01_zjx_user_lecture.sql`、`04_zjx_audit_notify.sql` 的 DDL 与种子骨架；协助写 `schema.sql` 总装脚本 | 逐字段核对类型/可空/默认值；**库名混合大小写**（`ctts_g12`）这一硬约束由我在 DataGrip 里实测 `lower_case_table_names` 后确定；`seed` 改用手写固定 ID 而非雪花 ID，便于跨分片引用 |
 | 后端骨架 | 生成 `auth`/`lecture` 两域的实体、Mapper、DTO、VO、Service、Controller 骨架；生成 `common` 层的 `Result`/`ResultCode`/`JwtUtil`/`JacksonConfig` | 错误码段位（10xxx 用户 / 11xxx 讲座 / 20xxx 报名 / 30xxx 签到 / 31xxx 评价 / 32xxx 统计）由我统一分配并写进 `ResultCode`，AI 不得跨段；`JacksonConfig` 的 `Long → String` 是我在浏览器里发现 ID 末位被抹平后要求加的 |
 | 前端实现 | 生成页面骨架与 `api` 封装 | 路由 `meta.roles` 数字码与后端 `Role` 枚举双处对齐；`request.js` 的统一拦截器由我定 token 存取与 401 跳转策略 |
 | 容器 | 生成 `backend/Dockerfile` 多阶段构建、`.dockerignore` | 镜像从 GB 级压到 542MB 是实测结果，不是估算；首次构建 30 分钟卡在拉基础镜像，换阿里云 Maven 源后降到 4m09s |

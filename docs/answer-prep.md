@@ -21,7 +21,7 @@
 
 - **谁答**：三人
 - **答**：一个讲座从发布、报名（含候补）、签到、听讲到评价、归档的完整闭环平台，一套代码同时满足 JavaWeb、MVVM、Docker、高级数据库四门课的验收。
-- **出处**：`R-` 第 2 章；六个业务域代码在 `backend/src/main/java/com/lecturesignplatform/`
+- **出处**：`R-` 第 2 章；六个业务域代码在 `backend/src/main/java/com/ctts_g12/`
 
 ### 2. 为什么分六个业务域，而不是按技术分层（controller/service/mapper 各一个大包）
 
@@ -104,7 +104,7 @@
 - **答**：跨分片引用需要 ID 可预期。`seed.sql` 里用户是 1001~1010、讲座是 2001~2010、报名是 3001~3014，这样 `registration` 分片可以写死引用 `lecture_id = 2003`，不必先查再插。运行时产生的数据才用雪花。
 - **出处**：`database/seed.sql`
 
-### 14. 数据库名为什么是混合大小写的 `LectureSignPlatform`
+### 14. 数据库名为什么是混合大小写的 `ctts_g12`
 
 - **谁答**：zjx
 - **答**：Windows 上 MySQL 默认 `lower_case_table_names=1`（不敏感），Linux 容器是 `0`（敏感）。所以 `.env`、`MYSQL_DATABASE`、命令行、JDBC 四处写法必须**完全一致**，否则本机跑通、容器里报表不存在。四份分片内部不写 `USE`、不写库名，由命令行指定，从根上避免这个问题。
@@ -247,8 +247,8 @@
 ### 32. 两个镜像多大，为什么差这么多
 
 - **谁答**：lqk / zjx
-- **答**：`lsp-api:v1` **542MB**，`lsp-web:v1` **75MB**，差 7 倍。后端是 JRE 基础镜像 + Spring Boot 可执行 jar（含 Tomcat、MyBatis-Plus、jjwt、Knife4j）；前端是 `nginx:alpine` + 几 MB 静态资源。
-- **关键**：两者都是**多阶段构建**。后端编译期用 `maven:3.9-eclipse-temurin-17` 拉依赖并打包，运行期只 `COPY` jar 到 `eclipse-temurin:17-jre`，最终镜像不含 Maven 仓库与源码。不分层就是 GB 级。
+- **答**：`g12-api:v1` **542MB**，`g12-web:v1` **75MB**，差 7 倍。后端是 JRE 基础镜像 + Spring Boot 可执行 jar（含 Tomcat、MyBatis-Plus、jjwt、Knife4j）；前端是 `nginx:alpine` + 几 MB 静态资源。
+- **关键**：两者都是**多阶段构建**。后端编译期用 `maven:3.9.9-eclipse-temurin-21` 拉依赖并打包，运行期只 `COPY` jar 到 `eclipse-temurin:17-jre`，最终镜像不含 Maven 仓库与源码。不分层就是 GB 级。
 - **出处**：`E-01-image/01-images-list.txt`、`02-images-zjx.txt`
 
 ### 33. 构建一开始为什么那么慢
@@ -261,7 +261,7 @@
 
 - **谁答**：lqk / zjx
 - **答**：`docker compose down`（删容器、留具名卷）→ `up -d --build` → 前后 **12 张表逐表行数完全一致**，合计 **132 万行**。binlog 六项参数、5 个触发器、`/api/categories` 6 条分类全部还在。
-- **判据**：删的是**容器**不是**具名卷**。`lecture-sign-platform-mysql-data` 保留，重建后数据自然还在。
+- **判据**：删的是**容器**不是**具名卷**。`g12-mysql-data` 保留，重建后数据自然还在。
 - **出处**：`E-02-compose/06-volume-rebuild-full.txt`、`02-compose-up.txt`
 
 ### 35. compose 的启动顺序是怎么保证的
@@ -289,7 +289,7 @@
 ### 38. ⚠ MySQL 为什么用 StatefulSet 而不是 Deployment
 
 - **谁答**：zjx
-- **答**：Deployment 的 Pod 名不稳定，重建后可能调度到别的节点、绑到另一个 PVC。StatefulSet 的 Pod 名与卷名都按序号固定（`lecture-sign-platform-mysql-0` / `data-lecture-sign-platform-mysql-0`），删了重建仍挂回同一个卷。PVC 由 `volumeClaimTemplates` 自动生成，**不能再预建**（所以我删掉了原来的 `04-mysql-pvc.yaml`）。
+- **答**：Deployment 的 Pod 名不稳定，重建后可能调度到别的节点、绑到另一个 PVC。StatefulSet 的 Pod 名与卷名都按序号固定（`g12-mysql-0` / `data-g12-mysql-0`），删了重建仍挂回同一个卷。PVC 由 `volumeClaimTemplates` 自动生成，**不能再预建**（所以我删掉了原来的 `04-mysql-pvc.yaml`）。
 - **实测**：删 `mysql-0` 重建后 12 表 / 10 讲座 / 4 归档 / 14 报名逐项一致。
 - **⚠ 加分点**：「4 场已归档」本身就是证据——种子数据里 ARCHIVED 只有 1 条，若挂的是新卷必然对不上。
 - **出处**：`E-03-k8s-deploy/19-sts-pod-recreate.txt`

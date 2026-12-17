@@ -1,0 +1,116 @@
+# MySQL —— Deployment + 1 副本 + RWO PVC + strategy: Recreate
+# （课程验收指定的教学简化方案，不代表生产高可用）
+#
+# 【为什么用 Recreate 而不是 RollingUpdate】
+#   RWO 卷同一时刻只能被一个节点/一个 Pod 挂载。滚动更新会先起新 Pod，
+#   新 Pod 抢不到卷 → 卡在 ContainerCreating / Multi-Attach error。
+#   Recreate 的语义是「先删光旧 Pod，再起新的」，天然规避两个 MySQL 进程
+#   同时挂同一个数据目录（那会直接损坏 InnoDB 数据）。
+#
+# 【为什么这里不用 StatefulSet】
+#   课程要求统一为 Deployment 教学方案：单副本、无主从、无稳定网络标识需求，
+#   Deployment 足够，且能直接演示 rollout / scale / undo。
+#   本项目另有 MySQL 主从复制实验（3307/3309，跑在本机而非集群里），
+#   与本清单无关，互不影响。
+#
+# 【探针为什么用 mysqladmin ping】
+#   端口探测只能证明 3306 在 listen，不能证明 InnoDB 已经能服务查询。
+#   mysqladmin ping 会真正握手到实例，避免"端口通但库没起来"被判定为 Ready。
+#
+# 【数据持久化自查】
+#   kubectl -n enterprise-g12 delete pod -l app.kubernetes.io/name=g12-mysql
+#   → 新 Pod 起来后数据仍在（数据落在 PV hostPath，不在容器层）
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: g12-mysql
+  namespace: enterprise-g12
+  labels:
+    app.kubernetes.io/name: g12-mysql
+    app.kubernetes.io/part-of: g12
+spec:
+  # 单副本：RWO 卷 + 教学简化方案的必然选择
+  replicas: 1
+  # Recreate：先停旧 Pod 再起新 Pod，避免两个实例抢同一个 RWO 卷
+  strategy:
+    type: Recreate
+  selector:
+    # 必须与下面 template.metadata.labels 完全一致，否则 apply 报
+    # `selector does not match template labels`，且 Service 也会选不到 Pod
+    matchLabels:
+      app.kubernetes.io/name: g12-mysql
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: g12-mysql
+        app.kubernetes.io/part-of: g12
+    spec:
+      # 给足 60s 让 InnoDB 正常 shutdown，避免强杀导致下次启动做恢复
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: mysql
+          image: mysql:8.0.40
+          imagePullPolicy: IfNotPresent
+          args:
+            - --character-set-server=utf8mb4
+            - --collation-server=utf8mb4_0900_ai_ci
+            - --default-time-zone=+08:00
+            # 库名带下划线且区分大小写要求一致，Linux 容器内必须保持大小写敏感
+            - --lower_case_table_names=0
+            # ---- 数据库课要求的能力，官方镜像默认全关 ----
+            - --log-bin=/var/lib/mysql/binlog
+            - --server-id=1
+            - --binlog-format=ROW
+            - --gtid-mode=ON
+            - --enforce-gtid-consistency=ON
+            # binlog 开启后 CREATE TRIGGER 需要 SUPER，不开此参数报 ERROR 1419
+            - --log-bin-trust-function-creators=1
+          env:
+            - name: MYSQL_DATABASE
+              value: ctts_g12
+            - name: MYSQL_USER
+              value: lsp
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: g12-secret
+                  key: DB_PASSWORD
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: g12-secret
+                  key: DB_ROOT_PASSWORD
+            - name: TZ
+              value: Asia/Shanghai
+          ports:
+            - name: mysql
+              containerPort: 3306
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\" --silent"]
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\" --silent"]
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+      volumes:
+        # 引用 04-mysql-pvc.yaml 的独立 PVC（RWO）
+        - name: data
+          persistentVolumeClaim:
+            claimName: g12-mysql-data

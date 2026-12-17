@@ -19,7 +19,7 @@
 #   kind 节点是容器，hostPort 只把端口开在节点容器内，Windows 宿主
 #   无法直接访问。用 NodePort(30080/30443) 配合
 #     kubectl port-forward -n ingress-nginx svc/ingress-nginx-controller 8090:80
-#   就能在宿主 curl，且带 -H "Host: lecture-sign-platform.course.local"
+#   就能在宿主 curl，且带 -H "Host: g12.course.local"
 #   即等价于改 hosts 文件后的访问效果。
 #
 # 【镜像来源】registry.k8s.io 国内不可直连，改用 daocloud 镜像站，

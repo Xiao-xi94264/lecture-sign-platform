@@ -42,7 +42,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: default-deny-all
-  namespace: lecture-sign-platform
+  namespace: enterprise-g12
 spec:
   podSelector: {}          # 空选择器 = 命名空间内所有 Pod
   policyTypes:
@@ -55,11 +55,11 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: allow-frontend-from-ingress
-  namespace: lecture-sign-platform
+  namespace: enterprise-g12
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: lecture-sign-platform-frontend
+      app.kubernetes.io/name: g12-frontend
   policyTypes:
     - Ingress
   ingress:
@@ -82,11 +82,11 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: allow-backend-from-frontend
-  namespace: lecture-sign-platform
+  namespace: enterprise-g12
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: lecture-sign-platform-backend
+      app.kubernetes.io/name: g12-backend
   policyTypes:
     - Ingress
   ingress:
@@ -94,7 +94,7 @@ spec:
         # ① 前端 Nginx 内部反代 /api → 后端（第一条链路）
         - podSelector:
             matchLabels:
-              app.kubernetes.io/name: lecture-sign-platform-frontend
+              app.kubernetes.io/name: g12-frontend
         # ② Ingress 的 /api 规则直连后端（第二条链路）。
         #    20-ingress.yaml 把 /api 直接指到 backend Service，不经过前端，
         #    所以必须显式放行 ingress-nginx 命名空间。
@@ -113,11 +113,11 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: allow-mysql-from-backend
-  namespace: lecture-sign-platform
+  namespace: enterprise-g12
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: lecture-sign-platform-mysql
+      app.kubernetes.io/name: g12-mysql
   policyTypes:
     - Ingress
   ingress:
@@ -125,14 +125,14 @@ spec:
         # ① 后端 Pod（应用主链路）
         - podSelector:
             matchLabels:
-              app.kubernetes.io/name: lecture-sign-platform-backend
+              app.kubernetes.io/name: g12-backend
         # ② 归档 CronJob（23-cronjob.yaml）——它用 mysql 镜像直连数据库跑 UPDATE，
         #    走的是与后端完全不同的路径。漏了这条的表现：Job 永远停在"开始归档"，
         #    activeDeadlineSeconds 到点才被杀，日志里只有一行开始提示，没有任何报错。
         #    这是本项目第二次踩"策略放行不全"，两次都记在 incident-record 里。
         - podSelector:
             matchLabels:
-              app.kubernetes.io/name: lecture-sign-platform-archive
+              app.kubernetes.io/name: g12-archive
       ports:
         - protocol: TCP
           port: 3306
