@@ -27,3 +27,4 @@ evidence/04-logs-events ｜ E-5 后端连库核对（本机直跑，非集群 Po
 本机库表行数核对（同次连库只读统计）：
   sys_role 3 ｜ sys_user 10 ｜ lecture 10 ｜ registration 12 ｜
   status_log 15 ｜ checkin_record 7 ｜ feedback 2
+（历史证据：采集于 2026-12-08，当时环境为项目前身命名 lecture-sign-platform 的本机直跑；保留原样以体现时间顺序，集群内 G12 版本连库证据见本目录 02-logs-backend.txt 与 07-inventory.txt）

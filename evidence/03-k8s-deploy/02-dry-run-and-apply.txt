@@ -1,0 +1,44 @@
+# G12 集群部署证据（minikube v1.34.0 / Kubernetes v1.31.0 / docker driver）
+# 采集时间：2026-12-18 01:23:00  执行者：lhg
+# 全部命令均在 namespace enterprise-g12 下执行，集群为本机 minikube（context=minikube）
+# ---------------------------------------------------------------
+### 提交前校验：kubectl apply --dry-run=client -f k8s/
+namespace/enterprise-g12 unchanged (dry run)
+configmap/g12-config unchanged (dry run)
+persistentvolume/g12-mysql-pv unchanged (dry run)
+persistentvolumeclaim/g12-mysql-data unchanged (dry run)
+deployment.apps/g12-mysql unchanged (dry run)
+deployment.apps/g12-backend configured (dry run)
+deployment.apps/g12-frontend unchanged (dry run)
+service/g12-mysql unchanged (dry run)
+service/g12-backend unchanged (dry run)
+service/g12-frontend unchanged (dry run)
+ingress.networking.k8s.io/g12-ingress unchanged (dry run)
+horizontalpodautoscaler.autoscaling/g12-backend-hpa unchanged (dry run)
+networkpolicy.networking.k8s.io/default-deny-all unchanged (dry run)
+networkpolicy.networking.k8s.io/allow-frontend-from-ingress unchanged (dry run)
+networkpolicy.networking.k8s.io/allow-backend-from-frontend unchanged (dry run)
+networkpolicy.networking.k8s.io/allow-mysql-from-backend unchanged (dry run)
+cronjob.batch/g12-archive unchanged (dry run)
+poddisruptionbudget.policy/g12-backend-pdb configured (dry run)
+
+### 实际部署：kubectl apply -f k8s/
+namespace/enterprise-g12 unchanged (server dry run)
+configmap/g12-config unchanged (server dry run)
+persistentvolume/g12-mysql-pv unchanged (server dry run)
+persistentvolumeclaim/g12-mysql-data unchanged (server dry run)
+deployment.apps/g12-mysql unchanged (server dry run)
+deployment.apps/g12-backend configured (server dry run)
+deployment.apps/g12-frontend unchanged (server dry run)
+service/g12-mysql unchanged (server dry run)
+service/g12-backend unchanged (server dry run)
+service/g12-frontend unchanged (server dry run)
+ingress.networking.k8s.io/g12-ingress unchanged (server dry run)
+horizontalpodautoscaler.autoscaling/g12-backend-hpa unchanged (server dry run)
+networkpolicy.networking.k8s.io/default-deny-all unchanged (server dry run)
+networkpolicy.networking.k8s.io/allow-frontend-from-ingress unchanged (server dry run)
+networkpolicy.networking.k8s.io/allow-backend-from-frontend unchanged (server dry run)
+networkpolicy.networking.k8s.io/allow-mysql-from-backend unchanged (server dry run)
+cronjob.batch/g12-archive unchanged (server dry run)
+poddisruptionbudget.policy/g12-backend-pdb configured (server dry run)
+

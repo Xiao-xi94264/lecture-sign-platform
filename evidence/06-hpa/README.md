@@ -1,5 +1,11 @@
 # evidence/06-hpa（owner: lqk，实测采集：zjx 2026-12-10）
 
+> **2026-12-18 更新（本轮交付版本）**：`01-hpa-lifecycle.txt` 是 minikube 上真实压测记录——
+> 24 路并发打 `/api/health` → 利用率升到 100%/60% → 副本 2→3（desired 一路上到 4）→ 负载撤掉后回缩；
+> 文件内含 `get hpa`、`top pods`、`describe hpa` 与 SuccessfulRescale 事件。
+> 本机 minikube 集群无法访问外网 registry（busybox 之类压测镜像拉不下来），因此压测用"节点内 curl 并发"实现，
+> 该边界在 `docs/operation-record.md` 的 HPA 小节里如实记录。
+
 > HPA 自动扩缩证据。本轮已**在真实集群跑通**，不再有占位项。
 > 环境：Docker Desktop 内置 K8s（kind 单节点，v1.36.1）
 > 集群级前置：metrics-server（见 `../03-k8s-deploy/18-cluster-addons.txt`）

@@ -1,0 +1,27 @@
+# G12 集群部署证据（minikube v1.34.0 / Kubernetes v1.31.0 / docker driver）
+# 采集时间：2026-12-18 01:23:14  执行者：lhg
+# 全部命令均在 namespace enterprise-g12 下执行
+# ---------------------------------------------------------------
+## Ingress 资源（host g12.course.local → g12-frontend）
+NAME          CLASS   HOSTS              ADDRESS        PORTS   AGE
+g12-ingress   nginx   g12.course.local   192.168.49.2   80      42m
+
+
+Default backend:  <default>
+  Host              Path  Backends
+                    /api   g12-backend:8080 (10.244.0.36:8080,10.244.0.35:8080)
+Annotations:        <none>
+
+
+## 控制器就绪
+NAME                                        READY   STATUS    RESTARTS   AGE
+ingress-nginx-controller-67cc8fb564-tdrkq   1/1     Running   0          13m
+
+## 访问验证（curl 带 Host 头，等价于 hosts 解析）
+192.168.49.2
+
+GET /          -> HTTP 200
+GET /api/health -> HTTP 200
+{"code":0,"msg":"成功","data":{"service":"lecture-sign-platform-backend","time":"2026-12-18 01:23:19","database":"UP","redis":"DOWN"}}
+## hosts 写法（Windows：C:\Windows\System32\drivers\etc\hosts，需管理员）
+192.168.49.2  g12.course.local   # minikube ip，集群重建后可能变化，用 minikube ip 复核

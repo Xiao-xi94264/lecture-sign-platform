@@ -1,0 +1,58 @@
+=========== 证据头部 ===========
+来源命令：kubectl -n enterprise-g12 logs deploy/g12-frontend --tail=100 --timestamps
+采集时间：2026-12-18 01:24:53    
+执行者：蓝华贵@blueDell
+上下文：kubectl config current-context = minikube
+=================================
+
+Found 2 pods, using pod/g12-frontend-6ccdb4ddb5-x89hc
+2026-12-17T16:43:00.923251752Z /docker-entrypoint.sh: /docker-entrypoint.d/ is not empty, will attempt to perform configuration
+2026-12-17T16:43:00.923301167Z /docker-entrypoint.sh: Looking for shell scripts in /docker-entrypoint.d/
+2026-12-17T16:43:01.014010794Z /docker-entrypoint.sh: Launching /docker-entrypoint.d/10-listen-on-ipv6-by-default.sh
+2026-12-17T16:43:01.113577734Z 10-listen-on-ipv6-by-default.sh: info: Getting the checksum of /etc/nginx/conf.d/default.conf
+2026-12-17T16:43:01.515790422Z 10-listen-on-ipv6-by-default.sh: info: /etc/nginx/conf.d/default.conf differs from the packaged version
+2026-12-17T16:43:01.517552731Z /docker-entrypoint.sh: Sourcing /docker-entrypoint.d/15-local-resolvers.envsh
+2026-12-17T16:43:01.518561923Z /docker-entrypoint.sh: Launching /docker-entrypoint.d/20-envsubst-on-templates.sh
+2026-12-17T16:43:01.615018879Z /docker-entrypoint.sh: Launching /docker-entrypoint.d/30-tune-worker-processes.sh
+2026-12-17T16:43:01.617165799Z /docker-entrypoint.sh: Configuration complete; ready for start up
+2026-12-17T16:43:01.626692162Z 2026/12/17 16:43:01 [notice] 1#1: using the "epoll" event method
+2026-12-17T16:43:01.626717601Z 2026/12/17 16:43:01 [notice] 1#1: nginx/1.27.3
+2026-12-17T16:43:01.626719441Z 2026/12/17 16:43:01 [notice] 1#1: built by gcc 13.2.1 20240309 (Alpine 13.2.1_git20240309) 
+2026-12-17T16:43:01.626720925Z 2026/12/17 16:43:01 [notice] 1#1: OS: Linux 6.18.58.1-microsoft-standard-WSL2
+2026-12-17T16:43:01.626722174Z 2026/12/17 16:43:01 [notice] 1#1: getrlimit(RLIMIT_NOFILE): 1048576:1048576
+2026-12-17T16:43:01.626727900Z 2026/12/17 16:43:01 [notice] 1#1: start worker processes
+2026-12-17T16:43:01.627311538Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 29
+2026-12-17T16:43:01.627324179Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 30
+2026-12-17T16:43:01.627685824Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 31
+2026-12-17T16:43:01.628213583Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 32
+2026-12-17T16:43:01.628631333Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 33
+2026-12-17T16:43:01.628937741Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 34
+2026-12-17T16:43:01.629309717Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 35
+2026-12-17T16:43:01.629834983Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 36
+2026-12-17T16:43:01.630163644Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 37
+2026-12-17T16:43:01.634223445Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 38
+2026-12-17T16:43:01.634624049Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 39
+2026-12-17T16:43:01.634795385Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 40
+2026-12-17T16:43:01.635230163Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 41
+2026-12-17T16:43:01.635526635Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 42
+2026-12-17T16:43:01.636142246Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 43
+2026-12-17T16:43:01.636382204Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 44
+2026-12-17T16:43:01.636676858Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 45
+2026-12-17T16:43:01.636806251Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 46
+2026-12-17T16:43:01.812985926Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 47
+2026-12-17T16:43:01.813008171Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 48
+2026-12-17T16:43:01.813012093Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 49
+2026-12-17T16:43:01.813014740Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 50
+2026-12-17T16:43:01.813017156Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 51
+2026-12-17T16:43:01.813019450Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 52
+2026-12-17T16:43:01.813021619Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 53
+2026-12-17T16:43:01.813023780Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 54
+2026-12-17T16:43:01.813271297Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 55
+2026-12-17T16:43:01.813618108Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 56
+2026-12-17T16:43:02.012391837Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 57
+2026-12-17T16:43:02.012432096Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 58
+2026-12-17T16:43:02.012434499Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 59
+2026-12-17T16:43:02.012436756Z 2026/12/17 16:43:01 [notice] 1#1: start worker process 60
+2026-12-17T17:10:23.149047623Z 10.244.0.33 - - [17/Dec/2026:17:10:23 +0000] "GET / HTTP/1.1" 200 1116 "-" "curl/7.81.0" "192.168.49.2"
+
+观察结论：Nginx 监听 80，只做静态分发与 /api 反向代理，因此日志量小且无报错。

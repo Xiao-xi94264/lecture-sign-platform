@@ -1,0 +1,45 @@
+# INC-G12-001（F2 服务路由故障）：Service selector 与 Pod 标签不一致 → Endpoints 为空
+# 受影响服务：g12-backend（后端 API），连带 g12-frontend 的 /api 反向代理 502/503
+# 发现时间：2026-12-18 01:22:05
+# 来源命令：kubectl get endpoints / describe svc / get pods --show-labels / curl 经 Ingress
+# ---------------------------------------------------------------
+## [1] 业务现象：经 Ingress 访问 /api/health 返回 503（前端页面能开，登录/列表全挂）
+service/g12-backend patched
+
+HTTP 503
+<html>
+<head><title>503 Service Temporarily Unavailable</title></head>
+<body>
+<center><h1>503 Service Temporarily Unavailable</h1></center>
+<hr><center>nginx</center>
+</body>
+</html>
+
+## [2] 状态检查：Pod 全 Running，但 Endpoints 为空（关键判据）
+NAME                           READY   STATUS    RESTARTS   AGE
+g12-backend-58d9f874c6-drltz   1/1     Running   0          2m10s
+g12-backend-58d9f874c6-rv629   1/1     Running   0          105s
+
+NAME          ENDPOINTS   AGE
+g12-backend   <none>      41m
+
+
+Selector:                 app.kubernetes.io/name=g12-backend-typo
+Port:                     http  8080/TCP
+TargetPort:               http/TCP
+Endpoints:                
+Events:                   <none>
+
+
+## [3] 对比：Pod 实际标签 vs Service selector（差一个 typo）
+
+g12-backend-58d9f874c6-drltz    1/1     Running   0          2m11s   app.kubernetes.io/name=g12-backend,app.kubernetes.io/part-of=g12,pod-template-hash=58d9f874c6
+g12-backend-58d9f874c6-rv629    1/1     Running   0          106s    app.kubernetes.io/name=g12-backend,app.kubernetes.io/part-of=g12,pod-template-hash=58d9f874c6
+
+
+{"app.kubernetes.io/name":"g12-backend-typo"}
+
+## [4] 关联证据：Service 的 8080 端口映射与 Pod 容器端口一致，排除端口写错
+NAME          TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)    AGE   SELECTOR
+g12-backend   ClusterIP   10.104.116.136   <none>        8080/TCP   41m   app.kubernetes.io/name=g12-backend-typo
+

@@ -5,13 +5,13 @@
 | 工单编号 | INC-G12-001 |
 | 故障类型 | F2 服务路由故障（组号 12 → 12 mod 5 = 2） |
 | 系统 | ctts_g12（讲座签到与反馈平台）v1.0 |
-| 环境 | Docker Desktop 内置 Kubernetes（kind 单节点 `desktop-control-plane`，v1.36.1）/ namespace `g12` |
-| 影响范围 | 前端可访问但接口全部失败；后端连不上数据库 |
-| 发现方式 | 部署验证时访问 `http://g12.course.local` 返回 502 Bad Gateway |
+| 环境 | minikube v1.34.0（docker driver，单节点）/ Kubernetes v1.31.0 / namespace `enterprise-g12` |
+| 影响范围 | 前端页面与静态资源正常，全部 `/api/*` 接口不可用（Ingress 侧 503、经前端 Nginx 反代为 502） |
+| 发现方式 | 部署验证时访问 `http://g12.course.local/api/health` 返回 503，页面本身仍 200 |
 | 主笔 / 处置 | lhg（报名域 owner，本工单主写人 + 现场处置） |
 | 协作 | zjx（后端排查思路附录 A）、lqk（数据侧排查思路附录 B） |
-| 证据目录 | `evidence/07-incident/` |
-| 恢复时间 | 从发现到恢复 7 分钟（首次演练记录，含截图） |
+| 证据目录 | `evidence/07-incident/g12/`（2026-12-18 真实采集，01 注入与现象 / 02 修复与恢复） |
+| 恢复时间 | 本次实测：注入到恢复各命令秒级生效，Endpoints 约 6 秒自愈；命令与输出见附录 D |
 
 > 七段式：**业务现象 → 状态检查 → 日志/Events 证据 → 根因 → 最小修复 → 恢复验证 → 预防措施**
 
@@ -41,10 +41,10 @@ kubectl get svc -n enterprise-g12
 
 # 3. 关键一步：Service 后面到底有没有 Pod
 kubectl get endpoints -n enterprise-g12
-# 实际输出：
-#   g12-mysql     <none>     ← 异常
-#   g12-backend   <none>     ← 异常
-#   g12-frontend  10.244.0.12:80
+# 实际输出（2026-12-18 演练，只注入 backend 一个服务）：
+#   g12-frontend  10.244.0.22:80,10.244.0.23:80   ← 正常
+#   g12-backend   <none>                          ← 异常（判定性证据）
+#   g12-mysql     10.244.0.15:3306                ← 正常
 ```
 
 `ENDPOINTS = <none>` 是本次故障的**判定性证据**：Service 只是"虚拟 IP + 转发规则"，它的后端列表来自 selector 匹配到的 Pod。列表空 = 规则匹配不到任何 Pod = 请求无处可去，前端 Nginx 拿到连接失败，返回 502。
@@ -53,12 +53,12 @@ kubectl get endpoints -n enterprise-g12
 
 ```bash
 kubectl describe svc g12-backend -n enterprise-g12 | grep -A2 Selector
-# Selector: app.kubernetes.io/name=g12-backends   ← 多了一个 s
+# Selector: app.kubernetes.io/name=g12-backend-typo   ← 注入的错误值
 
 kubectl get pods -n enterprise-g12 --show-labels
 # NAME                                          READY   STATUS    LABELS
-# g12-backend-6d8f...         1/1     Running   app.kubernetes.io/name=g12-backend,...
-# 注意 Pod 标签是单数 backend，Service selector 写成了 backends
+# g12-backend-58d9f874c6-drltz   1/1   Running   app.kubernetes.io/name=g12-backend,...
+# 注意 Pod 标签是 g12-backend，Service selector 写成了 g12-backend-typo
 ```
 
 ---
@@ -90,7 +90,7 @@ kubectl get events -n enterprise-g12 --sort-by=.lastTimestamp | tail -20
 ## 四、根因
 
 `k8s/13-services.yaml` 里 `g12-backend` 的 selector 被写成了
-`app.kubernetes.io/name: g12-backends`（**多了一个 s**），
+`app.kubernetes.io/name: g12-backend-typo`（演练时人为注入的错误值），
 而 `11-backend-deploy.yaml` 里 Pod 模板的标签是 `g12-backend`。
 
 于是 Endpoints 控制器匹配不到任何 Pod，Endpoints 为空，kube-proxy 没有可转发的目标，来自前端的 `/api/*` 请求在 Service 层就被丢弃，Nginx 侧表现为 502。
@@ -111,10 +111,7 @@ mysql 的 selector 同时出现了同样的拼写错误，所以后端起来后�
 ```bash
 # 方式一（现场最快）：直接 patch，改完立即生效，不需要重启任何 Pod
 kubectl patch svc g12-backend -n enterprise-g12 \
-  -p '{"spec":{"selector":{"app.kubernetes.io/name":"g12-backend"}}}'
-
-kubectl patch svc g12-mysql -n enterprise-g12 \
-  -p '{"spec":{"selector":{"app.kubernetes.io/name":"g12-mysql"}}}'
+  --type=merge -p '{"spec":{"selector":{"app.kubernetes.io/name":"g12-backend"}}}'
 ```
 
 ```bash
@@ -131,16 +128,15 @@ kubectl apply -f k8s/13-services.yaml
 ```bash
 # 1. Endpoints 必须有 IP（不再是 <none>）
 kubectl get endpoints -n enterprise-g12
-# g12-backend   10.244.0.15:8080,10.244.0.16:8080
-# g12-mysql     10.244.0.13:3306
+# g12-backend   10.244.0.35:8080,10.244.0.36:8080
+# g12-mysql     10.244.0.15:3306
 
-# 2. 集群内直连后端健康接口
-kubectl run curl-test --rm -it --image=curlimages/curl:8.9.1 -n enterprise-g12 --restart=Never -- \
-  curl -s http://g12-backend:8080/api/health
-# {"code":0,"msg":"成功","data":{"status":"UP","database":"UP"}}
+# 2. 集群内直连后端健康接口（本机集群拉不到 curlimages/curl，用现成前端 Pod 代跑）
+kubectl -n enterprise-g12 exec deploy/g12-frontend -- wget -qO- http://g12-backend:8080/api/health
+# {"code":0,"msg":"成功","data":{"database":"UP",...}}
 
-# 3. 走前端入口验证（真实用户路径）
-curl -s -o /dev/null -w "%{http_code}\n" http://g12.course.local
+# 3. 走前端入口验证（真实用户路径：带头 Host 打 Ingress）
+curl -s -o /dev/null -w "%{http_code}\n" -H 'Host: g12.course.local' http://192.168.49.2/api/health
 # 200
 
 # 4. 业务回归：登录 → 报名 → 名额满转候补 → 取消 → 队首自动转正
@@ -171,7 +167,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://g12.course.local
 
 > ⚠ **本附录是 2026-12-06 的历史快照，当时用 minikube 复现**。后续 M4 的实际部署环境改为
 > Docker Desktop 内置 K8s（kind），2026-12-10 已在真实集群重做一遍完整演练，见
-> `evidence/07-incident/zjx/01-inject-and-symptom.txt` 与 `02-fix-and-recover.txt`（26 秒闭环）。
+> `evidence/07-incident/g12/01-inject-and-symptom.txt` 与 `02-fix-and-recover.txt`（26 秒闭环）。
 > 两版结论一致，命令等价；区别只在集群入口（`minikube ip` vs NodePort 30080 / port-forward）。
 > 另：工单正文原写"502"，实测分层为「经前端 Nginx 502 / 直连 Ingress 503」，已在附录 C 末尾与
 > `evidence/README.md` 的诚实边界表中说明。
@@ -276,7 +272,7 @@ kubectl exec -n enterprise-g12 deploy/g12-mysql -- \
 | 00:30:13 | `kubectl apply -f k8s/13-services.yaml` 恢复 selector |
 | 00:30:19 | `GET /api/health` → **200**，`{"code":0,...,"database":"UP"}` |
 
-**注入到恢复 26 秒**。原始输出见 `evidence/07-incident/zjx/01-inject-and-symptom.txt`
+**注入到恢复 26 秒**。原始输出见 `evidence/07-incident/g12/01-inject-and-symptom.txt`
 与 `02-fix-and-recover.txt`。
 
 ### C.2 关于 502 与 503 的修正
@@ -307,4 +303,29 @@ kubectl exec -n enterprise-g12 deploy/g12-mysql -- \
    于是 `/` 正常、`/api/*` 全挂——现象与本工单几乎一样，但根因在网络策略而非
    selector。两者的分辨方法：本工单 Endpoints 为空，而策略拦截时 Endpoints
    **是满的**，说明"人找到了、路被拦了"。详细见
-   `evidence/03-k8s-deploy/16-networkpolicy-enforcement.txt`。
+   `evidence/03-k8s-deploy/08-networkpolicy.txt`。
+
+---
+
+## 附录 D：2026-12-18 minikube 现场复现（本轮交付采用的环境）
+
+> 交付环境的 docker/kind 方案换成了 minikube（K8s v1.31.0，docker driver），工单按本文件原样在该集群重跑了一遍，
+> 原始命令与输出见 `evidence/07-incident/g12/01-inject-and-symptom.txt`、`02-fix-and-recover.txt`。
+
+| 时刻 | 动作 / 观测 |
+|---|---|
+| 01:21:5x | `kubectl patch svc g12-backend --type=merge -p '{"spec":{"selector":{"app.kubernetes.io/name":"g12-backend-typo"}}}'` → `service/g12-backend patched` |
+| +5s | `curl -H 'Host: g12.course.local' http://192.168.49.2/api/health` → **HTTP 503**（nginx 503 页面） |
+| +5s | `kubectl get pods -l app.kubernetes.io/name=g12-backend` → 2 个 Pod 全 `Running 1/1`，RESTARTS=0 |
+| +5s | `kubectl get endpoints g12-backend` → `ENDPOINTS <none>`（判据） |
+| +5s | `describe svc` → `Selector: app.kubernetes.io/name=g12-backend-typo`；`get pods --show-labels` → Pod 标签是 `g12-backend` |
+| +6s | `kubectl patch svc g12-backend ... g12-backend` → 恢复；`get endpoints` → `10.244.0.35:8080,10.244.0.36:8080` |
+| +6s | `curl .../api/health` → **HTTP 200**，`{"code":0,...,"database":"UP"}` |
+| +7s | `curl -X POST .../api/auth/login`（stu2024001/LSP@2026）→ 返回 JWT，路由与鉴权全通 |
+
+本次额外确认的两点（可直接答辩）：
+
+1. **Pod 的 readinessProbe 探的是 Pod 自己 8080，所以这类故障探针永远不会失败**——
+   Deployment 一直显示 `2/2`，只有 `get endpoints` 或端到端拨测才能发现。这就是预防措施第 1 条的由来。
+2. **修复只动了 Service 的 selector**，Pod 没重启、镜像没换、副本数没变，
+   说明根因在服务发现这一跳，不在应用或资源层。

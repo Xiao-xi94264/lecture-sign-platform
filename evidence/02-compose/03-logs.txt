@@ -1,0 +1,130 @@
+# 三服务日志（docker compose logs，时间戳保留）
+# 采集时间：2026-12-18 01:47:38  执行者：lhg
+# 来源命令：docker compose --profile full logs --tail=60 <service>
+
+## mysql
+Warning: Unable to load '/usr/share/zoneinfo/leapseconds' as time zone. Skipping it.
+Warning: Unable to load '/usr/share/zoneinfo/tzdata.zi' as time zone. Skipping it.
+Warning: Unable to load '/usr/share/zoneinfo/zone.tab' as time zone. Skipping it.
+Warning: Unable to load '/usr/share/zoneinfo/zone1970.tab' as time zone. Skipping it.
+2026-12-18 01:44:52+08:00 [Note] [Entrypoint]: Creating database LectureSignPlatform
+2026-12-18 01:44:52+08:00 [Note] [Entrypoint]: Creating user lsp
+2026-12-18 01:44:52+08:00 [Note] [Entrypoint]: Giving user lsp access to schema LectureSignPlatform
+
+2026-12-18 01:44:52+08:00 [Note] [Entrypoint]: /usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/01-schema.sql
+
+
+2026-12-18 01:44:53+08:00 [Note] [Entrypoint]: /usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/02-seed.sql
+
+
+2026-12-18 01:44:54+08:00 [Note] [Entrypoint]: /usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/03-triggers.sql
+TRIGGER_NAME	EVENT_MANIPULATION	EVENT_OBJECT_TABLE	ACTION_TIMING
+trg_login_log_no_update	UPDATE	login_log	BEFORE
+trg_login_log_no_delete	DELETE	login_log	BEFORE
+trg_operation_log_no_update	UPDATE	operation_log	BEFORE
+trg_operation_log_no_delete	DELETE	operation_log	BEFORE
+trg_registration_capacity_guard	INSERT	registration	BEFORE
+
+
+2026-12-18 01:44:54+08:00 [Note] [Entrypoint]: Stopping temporary server
+2026-12-17T17:44:54.500138Z 16 [System] [MY-013172] [Server] Received SHUTDOWN from user root. Shutting down mysqld (Version: 8.0.40).
+2026-12-17T17:44:56.262168Z 0 [System] [MY-010910] [Server] /usr/sbin/mysqld: Shutdown complete (mysqld 8.0.40)  MySQL Community Server - GPL.
+2026-12-18 01:44:56+08:00 [Note] [Entrypoint]: Temporary server stopped
+
+2026-12-18 01:44:56+08:00 [Note] [Entrypoint]: MySQL init process done. Ready for start up.
+
+2026-12-17T17:44:56.784084Z 0 [Warning] [MY-011068] [Server] The syntax '--skip-host-cache' is deprecated and will be removed in a future release. Please use SET GLOBAL host_cache_size=0 instead.
+2026-12-17T17:44:56.784106Z 0 [Warning] [MY-011070] [Server] 'binlog_format' is deprecated and will be removed in a future release.
+2026-12-17T17:44:56.785302Z 0 [System] [MY-010116] [Server] /usr/sbin/mysqld (mysqld 8.0.40) starting as process 1
+2026-12-17T17:44:56.790557Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-17T17:44:56.955749Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-17T17:44:57.132003Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-17T17:44:57.132037Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-17T17:44:57.134716Z 0 [Warning] [MY-011810] [Server] Insecure configuration for --pid-file: Location '/var/run/mysqld' in the path is accessible to all OS users. Consider choosing a different directory.
+2026-12-17T17:44:57.146310Z 0 [System] [MY-011323] [Server] X Plugin ready for connections. Bind-address: '::' port: 33060, socket: /var/run/mysqld/mysqlx.sock
+2026-12-17T17:44:57.146444Z 0 [System] [MY-010931] [Server] /usr/sbin/mysqld: ready for connections. Version: '8.0.40'  socket: '/var/run/mysqld/mysqld.sock'  port: 3306  MySQL Community Server - GPL.
+
+## backend
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v3.3.5)
+
+2026-12-18 01:45:03.708 INFO  [main] c.l.LectureSignPlatformApplication - Starting LectureSignPlatformApplication v1.0.0 using Java 21.0.13.1 with PID 1 (/app/app.jar started by lsp in /app)
+2026-12-18 01:45:03.710 INFO  [main] c.l.LectureSignPlatformApplication - The following 1 profile is active: "dev"
+2026-12-18 01:45:05.018 INFO  [main] o.s.d.r.c.RepositoryConfigurationDelegate - Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-18 01:45:05.020 INFO  [main] o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-18 01:45:05.062 INFO  [main] o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 29 ms. Found 0 Redis repository interfaces.
+2026-12-18 01:45:06.277 INFO  [main] o.s.b.w.e.tomcat.TomcatWebServer - Tomcat initialized with port 8080 (http)
+2026-12-18 01:45:06.289 INFO  [main] o.a.catalina.core.StandardService - Starting service [Tomcat]
+2026-12-18 01:45:06.290 INFO  [main] o.a.catalina.core.StandardEngine - Starting Servlet engine: [Apache Tomcat/10.1.31]
+2026-12-18 01:45:06.321 INFO  [main] o.a.c.c.C.[.[localhost].[/api] - Initializing Spring embedded WebApplicationContext
+2026-12-18 01:45:06.322 INFO  [main] o.s.b.w.s.c.ServletWebServerApplicationContext - Root WebApplicationContext: initialization completed in 2537 ms
+2026-12-18 01:45:07.206 INFO  [main] c.l.common.util.JwtUtil - JWT 初始化完成，有效期 7200 秒（2.0 小时）
+2026-12-18 01:45:07.973 INFO  [main] o.s.b.w.e.tomcat.TomcatWebServer - Tomcat started on port 8080 (http) with context path '/api'
+2026-12-18 01:45:07.987 INFO  [main] c.l.LectureSignPlatformApplication - Started LectureSignPlatformApplication in 5.326 seconds (process running for 6.762)
+2026-12-18 01:45:11.438 INFO  [http-nio-8080-exec-1] o.a.c.c.C.[.[localhost].[/api] - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-18 01:45:11.439 INFO  [http-nio-8080-exec-1] o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
+2026-12-18 01:45:11.441 INFO  [http-nio-8080-exec-1] o.s.web.servlet.DispatcherServlet - Completed initialization in 2 ms
+2026-12-18 01:45:11.466 INFO  [http-nio-8080-exec-1] com.zaxxer.hikari.HikariDataSource - LspHikariPool - Starting...
+2026-12-18 01:45:11.733 INFO  [http-nio-8080-exec-1] com.zaxxer.hikari.pool.HikariPool - LspHikariPool - Added connection com.mysql.cj.jdbc.ConnectionImpl@581994a0
+2026-12-18 01:45:11.735 INFO  [http-nio-8080-exec-1] com.zaxxer.hikari.HikariDataSource - LspHikariPool - Start completed.
+2026-12-18 01:45:13.010 WARN  [scheduling-1] c.l.common.cache.RedisCacheHelper - [cache] 预热读取失败，回源数据库 key=stats:overview:all:all:all err=Unable to connect to Redis
+2026-12-18 01:45:13.349 WARN  [scheduling-1] c.l.common.cache.RedisCacheHelper - [cache] 预热读取失败，回源数据库 key=stats:attendance-rate:all:all:all:15 err=Unable to connect to Redis
+2026-12-18 01:45:13.410 WARN  [scheduling-1] c.l.common.cache.RedisCacheHelper - [cache] 读取失败，回源数据库 key=stats:visual:status err=Unable to connect to Redis
+2026-12-18 01:45:13.429 WARN  [scheduling-1] c.l.common.cache.RedisCacheHelper - [cache] 读取失败，回源数据库 key=stats:visual:bylecture:v38 err=Unable to connect to Redis
+2026-12-18 01:45:13.470 WARN  [scheduling-1] c.l.common.cache.RedisCacheHelper - [cache] 读取失败，回源数据库 key=stats:visual:venue:v2 err=Unable to connect to Redis
+2026-12-18 01:45:13.544 WARN  [scheduling-1] c.l.common.cache.RedisCacheHelper - [cache] 读取失败，回源数据库 key=stats:visual:hourly err=Unable to connect to Redis
+2026-12-18 01:47:13.561 WARN  [scheduling-1] c.l.common.cache.RedisCacheHelper - [cache] 预热读取失败，回源数据库 key=stats:overview:all:all:all err=Unable to connect to Redis
+2026-12-18 01:47:13.628 WARN  [scheduling-1] c.l.common.cache.RedisCacheHelper - [cache] 预热读取失败，回源数据库 key=stats:attendance-rate:all:all:all:15 err=Unable to connect to Redis
+2026-12-18 01:47:13.688 WARN  [scheduling-1] c.l.common.cache.RedisCacheHelper - [cache] 读取失败，回源数据库 key=stats:visual:status err=Unable to connect to Redis
+2026-12-18 01:47:13.711 WARN  [scheduling-1] c.l.common.cache.RedisCacheHelper - [cache] 读取失败，回源数据库 key=stats:visual:bylecture:v38 err=Unable to connect to Redis
+2026-12-18 01:47:13.755 WARN  [scheduling-1] c.l.common.cache.RedisCacheHelper - [cache] 读取失败，回源数据库 key=stats:visual:venue:v2 err=Unable to connect to Redis
+2026-12-18 01:47:13.819 WARN  [scheduling-1] c.l.common.cache.RedisCacheHelper - [cache] 读取失败，回源数据库 key=stats:visual:hourly err=Unable to connect to Redis
+
+## frontend
+2026/12/17 17:46:57 [notice] 1#1: start worker process 29
+2026/12/17 17:46:57 [notice] 1#1: start worker process 30
+2026/12/17 17:46:57 [notice] 1#1: start worker process 31
+2026/12/17 17:46:57 [notice] 1#1: start worker process 32
+2026/12/17 17:46:57 [notice] 1#1: start worker process 33
+2026/12/17 17:46:57 [notice] 1#1: start worker process 34
+2026/12/17 17:46:57 [notice] 1#1: start worker process 35
+2026/12/17 17:46:57 [notice] 1#1: start worker process 36
+2026/12/17 17:46:57 [notice] 1#1: start worker process 37
+2026/12/17 17:46:57 [notice] 1#1: start worker process 38
+2026/12/17 17:46:57 [notice] 1#1: start worker process 39
+2026/12/17 17:46:57 [notice] 1#1: start worker process 40
+2026/12/17 17:46:57 [notice] 1#1: start worker process 41
+2026/12/17 17:46:57 [notice] 1#1: start worker process 42
+2026/12/17 17:46:57 [notice] 1#1: start worker process 43
+2026/12/17 17:46:57 [notice] 1#1: start worker process 44
+2026/12/17 17:46:57 [notice] 1#1: start worker process 45
+2026/12/17 17:46:57 [notice] 1#1: start worker process 46
+2026/12/17 17:46:57 [notice] 1#1: start worker process 47
+2026/12/17 17:46:57 [notice] 1#1: start worker process 48
+2026/12/17 17:46:57 [notice] 1#1: start worker process 49
+2026/12/17 17:46:57 [notice] 1#1: start worker process 50
+2026/12/17 17:46:57 [notice] 1#1: start worker process 51
+2026/12/17 17:46:57 [notice] 1#1: start worker process 52
+2026/12/17 17:46:57 [notice] 1#1: start worker process 53
+2026/12/17 17:46:57 [notice] 1#1: start worker process 54
+2026/12/17 17:46:57 [notice] 1#1: start worker process 55
+2026/12/17 17:46:57 [notice] 1#1: start worker process 56
+2026/12/17 17:46:57 [notice] 1#1: start worker process 57
+2026/12/17 17:46:57 [notice] 1#1: start worker process 58
+2026/12/17 17:46:57 [notice] 1#1: start worker process 59
+127.0.0.1 - - [17/Dec/2026:17:47:02 +0000] "GET / HTTP/1.1" 200 1116 "-" "Wget" "-"
+127.0.0.1 - - [17/Dec/2026:17:47:17 +0000] "GET / HTTP/1.1" 200 1116 "-" "Wget" "-"
+172.19.0.1 - - [17/Dec/2026:17:47:23 +0000] "GET / HTTP/1.1" 200 1116 "-" "curl/8.23.0" "-"
+172.19.0.1 - - [17/Dec/2026:17:47:23 +0000] "GET /api/health HTTP/1.1" 200 147 "-" "curl/8.23.0" "-"
+172.19.0.1 - - [17/Dec/2026:17:47:23 +0000] "GET /api/health HTTP/1.1" 200 147 "-" "curl/8.23.0" "-"
+127.0.0.1 - - [17/Dec/2026:17:47:32 +0000] "GET / HTTP/1.1" 200 1116 "-" "Wget" "-"
+172.19.0.1 - - [17/Dec/2026:17:47:32 +0000] "GET / HTTP/1.1" 200 1116 "-" "curl/8.23.0" "-"
+172.19.0.1 - - [17/Dec/2026:17:47:32 +0000] "GET /api/health HTTP/1.1" 200 147 "-" "curl/8.23.0" "-"
+172.19.0.1 - - [17/Dec/2026:17:47:32 +0000] "GET /api/health HTTP/1.1" 200 147 "-" "curl/8.23.0" "-"
+

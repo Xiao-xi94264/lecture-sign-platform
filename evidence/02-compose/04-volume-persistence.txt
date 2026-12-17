@@ -1,0 +1,45 @@
+# 具名卷数据持久化：删除并重建 MySQL 容器后数据仍在
+# 采集时间：2026-12-18 02:10:30  执行者：lhg
+# 环境：docker compose --profile full 起的库名 ctts_g12（G12 命名约定），具名卷 g12-mysql-data
+# 来源命令：docker exec g12-mysql mysql -e（compose exec 在本机 Windows 下会卡住 stdin，改用 docker exec 等价命令）
+#           + docker compose rm -sf mysql + docker compose up -d mysql
+# 前提：首次启动由 /docker-entrypoint-initdb.d 自动导入 schema.sql + seed.sql（01→02→03 顺序）
+# ---------------------------------------------------------------
+## [1] 重建前：seed 导入后的关键表行数
+mysql: [Warning] Using a password on the command line interface can be insecure.
+sys_user
+12
+lecture
+10
+venue_seat
+3575
+
+## [2] 写入验证标记表（纯数字，避免字符集干扰）
+mysql: [Warning] Using a password on the command line interface can be insecure.
+v
+20261218
+
+## [3] 删除 MySQL 容器（不加 -v，卷必须保留）
+ Container g12-mysql Stopping 
+ Container g12-mysql Stopped 
+ Container g12-mysql Removing 
+Going to remove g12-mysql
+ Container g12-mysql Removed 
+
+CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES
+
+## [4] 重新创建并启动（数据目录非空，initdb 不再执行）
+ Container g12-mysql Creating 
+ Container g12-mysql Created 
+ Container g12-mysql Starting 
+ Container g12-mysql Started 
+
+## [5] 重建后：标记行仍在、行数不变 → 数据在 g12-mysql-data 卷里而非容器层
+mysql: [Warning] Using a password on the command line interface can be insecure.
+v
+20261218
+venue_seat
+3575
+
+volume=g12-mysql-data driver=local mountpoint=/var/lib/docker/volumes/g12-mysql-data/_data
+

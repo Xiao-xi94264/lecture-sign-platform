@@ -1,4 +1,10 @@
-# evidence/03-k8s-deploy（采集：zjx，2026-12-10）
+# evidence/03-k8s-deploy（采集：lhg，2026-12-18，minikube K8s v1.31.0）
+
+> **2026-12-18 更新（本轮交付版本）**：全部文件均在 namespace `enterprise-g12` 真实采集：
+> 01 集群信息 / 02 dry-run 与 apply / 03 工作负载 / 04 Service+Endpoints（含 Service DNS 解析证据）/ 05 存储（PV/PVC Bound、Recreate）
+> / 06 Ingress 与访问验证 / 07 HPA 与 metrics-server / 08 NetworkPolicy / 09 CronJob+PDB / 10 资源清单与 Secret 脱敏
+> / 11 删 Pod 重建后数据仍在。
+> 旧的 14~19 号文件（含 StatefulSet 时代的 `19-sts-pod-recreate.txt`）已删除，避免与现行 Deployment 形态冲突。
 
 > K8s 真实集群部署证据。**这一份是实跑，不是占位清单**。
 > 集群：Docker Desktop 内置 Kubernetes 4.100（`mode=kind`，单节点 `desktop-control-plane`，v1.36.1）

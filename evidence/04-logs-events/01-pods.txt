@@ -1,0 +1,15 @@
+=========== 证据头部 ===========
+来源命令：kubectl -n enterprise-g12 get pods -o wide
+采集时间：2026-12-18 01:24:50    
+执行者：蓝华贵@blueDell
+上下文：kubectl config current-context = minikube
+=================================
+
+NAME                            READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+g12-backend-58d9f874c6-drltz    1/1     Running   0          4m51s   10.244.0.35   minikube   <none>           <none>
+g12-backend-58d9f874c6-rv629    1/1     Running   0          4m26s   10.244.0.36   minikube   <none>           <none>
+g12-frontend-6ccdb4ddb5-tr2mv   1/1     Running   0          41m     10.244.0.23   minikube   <none>           <none>
+g12-frontend-6ccdb4ddb5-x89hc   1/1     Running   0          41m     10.244.0.22   minikube   <none>           <none>
+g12-mysql-5499b98fdf-nr28p      1/1     Running   0          71s     10.244.0.38   minikube   <none>           <none>
+
+观察结论：5 个 Pod 全部 Ready，g12-backend 2 个副本（HPA minReplicas 2 起效），MySQL 1 副本，前端 2 副本；RESTARTS 为 0，无崩溃循环。

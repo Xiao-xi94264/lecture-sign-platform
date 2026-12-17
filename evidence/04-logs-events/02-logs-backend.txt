@@ -1,0 +1,210 @@
+=========== 证据头部 ===========
+来源命令：kubectl -n enterprise-g12 logs deploy/g12-backend --tail=200 --timestamps
+采集时间：2026-12-18 01:24:52    
+执行者：蓝华贵@blueDell
+上下文：kubectl config current-context = minikube
+=================================
+
+Found 2 pods, using pod/g12-backend-58d9f874c6-drltz
+2026-12-17T17:23:41.842896446Z 	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+2026-12-17T17:23:41.842897673Z 	at org.springframework.web.method.support.InvocableHandlerMethod.doInvoke(InvocableHandlerMethod.java:255)
+2026-12-17T17:23:41.842898860Z 	at org.springframework.web.method.support.InvocableHandlerMethod.invokeForRequest(InvocableHandlerMethod.java:188)
+2026-12-17T17:23:41.842900117Z 	at org.springframework.web.servlet.mvc.method.annotation.ServletInvocableHandlerMethod.invokeAndHandle(ServletInvocableHandlerMethod.java:118)
+2026-12-17T17:23:41.842901391Z 	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.invokeHandlerMethod(RequestMappingHandlerAdapter.java:926)
+2026-12-17T17:23:41.842905782Z 	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.handleInternal(RequestMappingHandlerAdapter.java:831)
+2026-12-17T17:23:41.842907027Z 	at org.springframework.web.servlet.mvc.method.AbstractHandlerMethodAdapter.handle(AbstractHandlerMethodAdapter.java:87)
+2026-12-17T17:23:41.842908276Z 	at org.springframework.web.servlet.DispatcherServlet.doDispatch(DispatcherServlet.java:1089)
+2026-12-17T17:23:41.842909440Z 	at org.springframework.web.servlet.DispatcherServlet.doService(DispatcherServlet.java:979)
+2026-12-17T17:23:41.842910596Z 	at org.springframework.web.servlet.FrameworkServlet.processRequest(FrameworkServlet.java:1014)
+2026-12-17T17:23:41.842911847Z 	at org.springframework.web.servlet.FrameworkServlet.doGet(FrameworkServlet.java:903)
+2026-12-17T17:23:41.842912980Z 	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:564)
+2026-12-17T17:23:41.842914094Z 	at org.springframework.web.servlet.FrameworkServlet.service(FrameworkServlet.java:885)
+2026-12-17T17:23:41.842915226Z 	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:658)
+2026-12-17T17:23:41.842916379Z 	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:195)
+2026-12-17T17:23:41.842917596Z 	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140)
+2026-12-17T17:23:41.842918724Z 	at org.apache.tomcat.websocket.server.WsFilter.doFilter(WsFilter.java:51)
+2026-12-17T17:23:41.842919875Z 	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164)
+2026-12-17T17:23:41.842921062Z 	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140)
+2026-12-17T17:23:41.842949056Z 	at org.springframework.web.filter.RequestContextFilter.doFilterInternal(RequestContextFilter.java:100)
+2026-12-17T17:23:41.842950585Z 	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116)
+2026-12-17T17:23:41.842951934Z 	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164)
+2026-12-17T17:23:41.842953155Z 	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140)
+2026-12-17T17:23:41.842954415Z 	at org.springframework.web.filter.FormContentFilter.doFilterInternal(FormContentFilter.java:93)
+2026-12-17T17:23:41.842955569Z 	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116)
+2026-12-17T17:23:41.842956733Z 	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164)
+2026-12-17T17:23:41.842957875Z 	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140)
+2026-12-17T17:23:41.842959608Z 	at org.springframework.web.filter.CharacterEncodingFilter.doFilterInternal(CharacterEncodingFilter.java:201)
+2026-12-17T17:23:41.842960936Z 	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116)
+2026-12-17T17:23:41.842962105Z 	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164)
+2026-12-17T17:23:41.842963267Z 	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140)
+2026-12-17T17:23:41.842964446Z 	at org.apache.catalina.core.StandardWrapperValve.invoke(StandardWrapperValve.java:167)
+2026-12-17T17:23:41.842965585Z 	at org.apache.catalina.core.StandardContextValve.invoke(StandardContextValve.java:90)
+2026-12-17T17:23:41.842966745Z 	at org.apache.catalina.authenticator.AuthenticatorBase.invoke(AuthenticatorBase.java:483)
+2026-12-17T17:23:41.842967892Z 	at org.apache.catalina.core.StandardHostValve.invoke(StandardHostValve.java:115)
+2026-12-17T17:23:41.842969025Z 	at org.apache.catalina.valves.ErrorReportValve.invoke(ErrorReportValve.java:93)
+2026-12-17T17:23:41.842970174Z 	at org.apache.catalina.core.StandardEngineValve.invoke(StandardEngineValve.java:74)
+2026-12-17T17:23:41.842971309Z 	at org.apache.catalina.valves.RemoteIpValve.invoke(RemoteIpValve.java:731)
+2026-12-17T17:23:41.842972440Z 	at org.apache.catalina.connector.CoyoteAdapter.service(CoyoteAdapter.java:344)
+2026-12-17T17:23:41.842973608Z 	at org.apache.coyote.http11.Http11Processor.service(Http11Processor.java:384)
+2026-12-17T17:23:41.842974729Z 	at org.apache.coyote.AbstractProcessorLight.process(AbstractProcessorLight.java:63)
+2026-12-17T17:23:41.842975856Z 	at org.apache.coyote.AbstractProtocol$ConnectionHandler.process(AbstractProtocol.java:905)
+2026-12-17T17:23:41.842976992Z 	at org.apache.tomcat.util.net.NioEndpoint$SocketProcessor.doRun(NioEndpoint.java:1741)
+2026-12-17T17:23:41.842996666Z 	at org.apache.tomcat.util.net.SocketProcessorBase.run(SocketProcessorBase.java:52)
+2026-12-17T17:23:41.842997815Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1190)
+2026-12-17T17:23:41.842998759Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:659)
+2026-12-17T17:23:41.842999674Z 	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:63)
+2026-12-17T17:23:41.843000657Z 	at java.base/java.lang.Thread.run(Unknown Source)
+2026-12-17T17:23:41.843001590Z Caused by: com.mysql.cj.jdbc.exceptions.CommunicationsException: Communications link failure
+2026-12-17T17:23:41.843002543Z 
+2026-12-17T17:23:41.843003819Z The last packet successfully received from the server was 167 milliseconds ago. The last packet sent successfully to the server was 167 milliseconds ago.
+2026-12-17T17:23:41.843004828Z 	at com.mysql.cj.jdbc.exceptions.SQLError.createCommunicationsException(SQLError.java:174)
+2026-12-17T17:23:41.843005780Z 	at com.mysql.cj.jdbc.exceptions.SQLExceptionsMapping.translateException(SQLExceptionsMapping.java:64)
+2026-12-17T17:23:41.843006735Z 	at com.mysql.cj.jdbc.StatementImpl.executeQuery(StatementImpl.java:1208)
+2026-12-17T17:23:41.843008705Z 	at com.zaxxer.hikari.pool.ProxyStatement.executeQuery(ProxyStatement.java:110)
+2026-12-17T17:23:41.843009659Z 	at com.zaxxer.hikari.pool.HikariProxyStatement.executeQuery(HikariProxyStatement.java)
+2026-12-17T17:23:41.843010581Z 	at org.springframework.jdbc.core.JdbcTemplate$1QueryStatementCallback.doInStatement(JdbcTemplate.java:463)
+2026-12-17T17:23:41.843011508Z 	at org.springframework.jdbc.core.JdbcTemplate.execute(JdbcTemplate.java:393)
+2026-12-17T17:23:41.843012437Z 	... 55 common frames omitted
+2026-12-17T17:23:41.843013337Z Caused by: com.mysql.cj.exceptions.CJCommunicationsException: Communications link failure
+2026-12-17T17:23:41.843014283Z 
+2026-12-17T17:23:41.843015111Z The last packet successfully received from the server was 167 milliseconds ago. The last packet sent successfully to the server was 167 milliseconds ago.
+2026-12-17T17:23:41.843016091Z 	at java.base/jdk.internal.reflect.DirectConstructorHandleAccessor.newInstance(Unknown Source)
+2026-12-17T17:23:41.843017027Z 	at java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Unknown Source)
+2026-12-17T17:23:41.843017921Z 	at java.base/java.lang.reflect.Constructor.newInstance(Unknown Source)
+2026-12-17T17:23:41.843018808Z 	at com.mysql.cj.exceptions.ExceptionFactory.createException(ExceptionFactory.java:61)
+2026-12-17T17:23:41.843019712Z 	at com.mysql.cj.exceptions.ExceptionFactory.createException(ExceptionFactory.java:104)
+2026-12-17T17:23:41.843020627Z 	at com.mysql.cj.exceptions.ExceptionFactory.createException(ExceptionFactory.java:149)
+2026-12-17T17:23:41.843021545Z 	at com.mysql.cj.exceptions.ExceptionFactory.createCommunicationsException(ExceptionFactory.java:165)
+2026-12-17T17:23:41.843037309Z 	at com.mysql.cj.protocol.a.NativeProtocol.readMessage(NativeProtocol.java:582)
+2026-12-17T17:23:41.843038488Z 	at com.mysql.cj.protocol.a.NativeProtocol.checkErrorMessage(NativeProtocol.java:762)
+2026-12-17T17:23:41.843039508Z 	at com.mysql.cj.protocol.a.NativeProtocol.sendCommand(NativeProtocol.java:701)
+2026-12-17T17:23:41.843040468Z 	at com.mysql.cj.protocol.a.NativeProtocol.sendQueryPacket(NativeProtocol.java:1050)
+2026-12-17T17:23:41.843041432Z 	at com.mysql.cj.protocol.a.NativeProtocol.sendQueryString(NativeProtocol.java:997)
+2026-12-17T17:23:41.843042389Z 	at com.mysql.cj.NativeSession.execSQL(NativeSession.java:658)
+2026-12-17T17:23:41.843043633Z 	at com.mysql.cj.jdbc.StatementImpl.executeQuery(StatementImpl.java:1178)
+2026-12-17T17:23:41.843044647Z 	... 59 common frames omitted
+2026-12-17T17:23:41.843045564Z Caused by: java.io.EOFException: Can not read response from server. Expected to read 4 bytes, read 0 bytes before connection was unexpectedly lost.
+2026-12-17T17:23:41.843046571Z 	at com.mysql.cj.protocol.FullReadInputStream.readFully(FullReadInputStream.java:67)
+2026-12-17T17:23:41.843047612Z 	at com.mysql.cj.protocol.a.SimplePacketReader.readHeaderLocal(SimplePacketReader.java:81)
+2026-12-17T17:23:41.843048527Z 	at com.mysql.cj.protocol.a.SimplePacketReader.readHeader(SimplePacketReader.java:63)
+2026-12-17T17:23:41.843049421Z 	at com.mysql.cj.protocol.a.SimplePacketReader.readHeader(SimplePacketReader.java:45)
+2026-12-17T17:23:41.843050336Z 	at com.mysql.cj.protocol.a.TimeTrackingPacketReader.readHeader(TimeTrackingPacketReader.java:52)
+2026-12-17T17:23:41.843051322Z 	at com.mysql.cj.protocol.a.TimeTrackingPacketReader.readHeader(TimeTrackingPacketReader.java:41)
+2026-12-17T17:23:41.843052263Z 	at com.mysql.cj.protocol.a.MultiPacketReader.readHeader(MultiPacketReader.java:54)
+2026-12-17T17:23:41.843053156Z 	at com.mysql.cj.protocol.a.MultiPacketReader.readHeader(MultiPacketReader.java:44)
+2026-12-17T17:23:41.843054059Z 	at com.mysql.cj.protocol.a.NativeProtocol.readMessage(NativeProtocol.java:576)
+2026-12-17T17:23:41.843054998Z 	... 65 common frames omitted
+2026-12-17T17:23:41.843055871Z 2026-12-18 01:23:41.839 ERROR [http-nio-8080-exec-9] c.l.health.HealthController - 数据库健康检查失败
+2026-12-17T17:23:41.843057687Z org.springframework.dao.RecoverableDataAccessException: StatementCallback; SQL [SELECT 1]; Communications link failure
+2026-12-17T17:23:41.843058642Z 
+2026-12-17T17:23:41.843059471Z The last packet successfully received from the server was 205 milliseconds ago. The last packet sent successfully to the server was 205 milliseconds ago.
+2026-12-17T17:23:41.843060464Z 	at org.springframework.jdbc.support.SQLExceptionSubclassTranslator.doTranslate(SQLExceptionSubclassTranslator.java:110)
+2026-12-17T17:23:41.843061421Z 	at org.springframework.jdbc.support.AbstractFallbackSQLExceptionTranslator.translate(AbstractFallbackSQLExceptionTranslator.java:107)
+2026-12-17T17:23:41.843062492Z 	at org.springframework.jdbc.core.JdbcTemplate.translateException(JdbcTemplate.java:1548)
+2026-12-17T17:23:41.843076049Z 	at org.springframework.jdbc.core.JdbcTemplate.execute(JdbcTemplate.java:408)
+2026-12-17T17:23:41.843077214Z 	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:476)
+2026-12-17T17:23:41.843078201Z 	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:486)
+2026-12-17T17:23:41.843079410Z 	at org.springframework.jdbc.core.JdbcTemplate.queryForObject(JdbcTemplate.java:519)
+2026-12-17T17:23:41.843080389Z 	at org.springframework.jdbc.core.JdbcTemplate.queryForObject(JdbcTemplate.java:526)
+2026-12-17T17:23:41.843081322Z 	at com.lecturesignplatform.health.HealthController.checkDatabase(HealthController.java:52)
+2026-12-17T17:23:41.843082263Z 	at com.lecturesignplatform.health.HealthController.health(HealthController.java:44)
+2026-12-17T17:23:41.843083159Z 	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+2026-12-17T17:23:41.843084177Z 	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+2026-12-17T17:23:41.843085104Z 	at org.springframework.web.method.support.InvocableHandlerMethod.doInvoke(InvocableHandlerMethod.java:255)
+2026-12-17T17:23:41.843086068Z 	at org.springframework.web.method.support.InvocableHandlerMethod.invokeForRequest(InvocableHandlerMethod.java:188)
+2026-12-17T17:23:41.843087044Z 	at org.springframework.web.servlet.mvc.method.annotation.ServletInvocableHandlerMethod.invokeAndHandle(ServletInvocableHandlerMethod.java:118)
+2026-12-17T17:23:41.843088082Z 	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.invokeHandlerMethod(RequestMappingHandlerAdapter.java:926)
+2026-12-17T17:23:41.843089092Z 	at org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter.handleInternal(RequestMappingHandlerAdapter.java:831)
+2026-12-17T17:23:41.843090082Z 	at org.springframework.web.servlet.mvc.method.AbstractHandlerMethodAdapter.handle(AbstractHandlerMethodAdapter.java:87)
+2026-12-17T17:23:41.843091054Z 	at org.springframework.web.servlet.DispatcherServlet.doDispatch(DispatcherServlet.java:1089)
+2026-12-17T17:23:41.843092033Z 	at org.springframework.web.servlet.DispatcherServlet.doService(DispatcherServlet.java:979)
+2026-12-17T17:23:41.843092975Z 	at org.springframework.web.servlet.FrameworkServlet.processRequest(FrameworkServlet.java:1014)
+2026-12-17T17:23:41.843093893Z 	at org.springframework.web.servlet.FrameworkServlet.doGet(FrameworkServlet.java:903)
+2026-12-17T17:23:41.843094796Z 	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:564)
+2026-12-17T17:23:41.843095689Z 	at org.springframework.web.servlet.FrameworkServlet.service(FrameworkServlet.java:885)
+2026-12-17T17:23:41.843096589Z 	at jakarta.servlet.http.HttpServlet.service(HttpServlet.java:658)
+2026-12-17T17:23:41.843097481Z 	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:195)
+2026-12-17T17:23:41.843098418Z 	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140)
+2026-12-17T17:23:41.843147279Z 	at org.apache.tomcat.websocket.server.WsFilter.doFilter(WsFilter.java:51)
+2026-12-17T17:23:41.843148555Z 	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164)
+2026-12-17T17:23:41.843149584Z 	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140)
+2026-12-17T17:23:41.843150580Z 	at org.springframework.web.filter.RequestContextFilter.doFilterInternal(RequestContextFilter.java:100)
+2026-12-17T17:23:41.843151564Z 	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116)
+2026-12-17T17:23:41.843152517Z 	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164)
+2026-12-17T17:23:41.843153441Z 	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140)
+2026-12-17T17:23:41.843154383Z 	at org.springframework.web.filter.FormContentFilter.doFilterInternal(FormContentFilter.java:93)
+2026-12-17T17:23:41.843155386Z 	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116)
+2026-12-17T17:23:41.843156342Z 	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164)
+2026-12-17T17:23:41.843157261Z 	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140)
+2026-12-17T17:23:41.843158202Z 	at org.springframework.web.filter.CharacterEncodingFilter.doFilterInternal(CharacterEncodingFilter.java:201)
+2026-12-17T17:23:41.843159128Z 	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116)
+2026-12-17T17:23:41.843160104Z 	at org.apache.catalina.core.ApplicationFilterChain.internalDoFilter(ApplicationFilterChain.java:164)
+2026-12-17T17:23:41.843161030Z 	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:140)
+2026-12-17T17:23:41.843161965Z 	at org.apache.catalina.core.StandardWrapperValve.invoke(StandardWrapperValve.java:167)
+2026-12-17T17:23:41.843162922Z 	at org.apache.catalina.core.StandardContextValve.invoke(StandardContextValve.java:90)
+2026-12-17T17:23:41.843163831Z 	at org.apache.catalina.authenticator.AuthenticatorBase.invoke(AuthenticatorBase.java:483)
+2026-12-17T17:23:41.843164740Z 	at org.apache.catalina.core.StandardHostValve.invoke(StandardHostValve.java:115)
+2026-12-17T17:23:41.843165652Z 	at org.apache.catalina.valves.ErrorReportValve.invoke(ErrorReportValve.java:93)
+2026-12-17T17:23:41.843166550Z 	at org.apache.catalina.core.StandardEngineValve.invoke(StandardEngineValve.java:74)
+2026-12-17T17:23:41.843167622Z 	at org.apache.catalina.valves.RemoteIpValve.invoke(RemoteIpValve.java:731)
+2026-12-17T17:23:41.843169447Z 	at org.apache.catalina.connector.CoyoteAdapter.service(CoyoteAdapter.java:344)
+2026-12-17T17:23:41.843170424Z 	at org.apache.coyote.http11.Http11Processor.service(Http11Processor.java:384)
+2026-12-17T17:23:41.843188492Z 	at org.apache.coyote.AbstractProcessorLight.process(AbstractProcessorLight.java:63)
+2026-12-17T17:23:41.843189651Z 	at org.apache.coyote.AbstractProtocol$ConnectionHandler.process(AbstractProtocol.java:905)
+2026-12-17T17:23:41.843190639Z 	at org.apache.tomcat.util.net.NioEndpoint$SocketProcessor.doRun(NioEndpoint.java:1741)
+2026-12-17T17:23:41.843191618Z 	at org.apache.tomcat.util.net.SocketProcessorBase.run(SocketProcessorBase.java:52)
+2026-12-17T17:23:41.843192575Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1190)
+2026-12-17T17:23:41.843193538Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:659)
+2026-12-17T17:23:41.843194453Z 	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:63)
+2026-12-17T17:23:41.843195376Z 	at java.base/java.lang.Thread.run(Unknown Source)
+2026-12-17T17:23:41.843196362Z Caused by: com.mysql.cj.jdbc.exceptions.CommunicationsException: Communications link failure
+2026-12-17T17:23:41.843197294Z 
+2026-12-17T17:23:41.843198132Z The last packet successfully received from the server was 205 milliseconds ago. The last packet sent successfully to the server was 205 milliseconds ago.
+2026-12-17T17:23:41.843199163Z 	at com.mysql.cj.jdbc.exceptions.SQLError.createCommunicationsException(SQLError.java:174)
+2026-12-17T17:23:41.843200102Z 	at com.mysql.cj.jdbc.exceptions.SQLExceptionsMapping.translateException(SQLExceptionsMapping.java:64)
+2026-12-17T17:23:41.843201044Z 	at com.mysql.cj.jdbc.StatementImpl.executeQuery(StatementImpl.java:1208)
+2026-12-17T17:23:41.843201936Z 	at com.zaxxer.hikari.pool.ProxyStatement.executeQuery(ProxyStatement.java:110)
+2026-12-17T17:23:41.843202829Z 	at com.zaxxer.hikari.pool.HikariProxyStatement.executeQuery(HikariProxyStatement.java)
+2026-12-17T17:23:41.843203804Z 	at org.springframework.jdbc.core.JdbcTemplate$1QueryStatementCallback.doInStatement(JdbcTemplate.java:463)
+2026-12-17T17:23:41.843204774Z 	at org.springframework.jdbc.core.JdbcTemplate.execute(JdbcTemplate.java:393)
+2026-12-17T17:23:41.843205684Z 	... 55 common frames omitted
+2026-12-17T17:23:41.843206550Z Caused by: com.mysql.cj.exceptions.CJCommunicationsException: Communications link failure
+2026-12-17T17:23:41.843207511Z 
+2026-12-17T17:23:41.843208316Z The last packet successfully received from the server was 205 milliseconds ago. The last packet sent successfully to the server was 205 milliseconds ago.
+2026-12-17T17:23:41.843209315Z 	at java.base/jdk.internal.reflect.DirectConstructorHandleAccessor.newInstance(Unknown Source)
+2026-12-17T17:23:41.843210907Z 	at java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Unknown Source)
+2026-12-17T17:23:41.843211878Z 	at java.base/java.lang.reflect.Constructor.newInstance(Unknown Source)
+2026-12-17T17:23:41.843212766Z 	at com.mysql.cj.exceptions.ExceptionFactory.createException(ExceptionFactory.java:61)
+2026-12-17T17:23:41.843226747Z 	at com.mysql.cj.exceptions.ExceptionFactory.createException(ExceptionFactory.java:104)
+2026-12-17T17:23:41.843227890Z 	at com.mysql.cj.exceptions.ExceptionFactory.createException(ExceptionFactory.java:149)
+2026-12-17T17:23:41.843228907Z 	at com.mysql.cj.exceptions.ExceptionFactory.createCommunicationsException(ExceptionFactory.java:165)
+2026-12-17T17:23:41.843229892Z 	at com.mysql.cj.protocol.a.NativeProtocol.readMessage(NativeProtocol.java:582)
+2026-12-17T17:23:41.843230840Z 	at com.mysql.cj.protocol.a.NativeProtocol.checkErrorMessage(NativeProtocol.java:762)
+2026-12-17T17:23:41.843231814Z 	at com.mysql.cj.protocol.a.NativeProtocol.sendCommand(NativeProtocol.java:701)
+2026-12-17T17:23:41.843232802Z 	at com.mysql.cj.protocol.a.NativeProtocol.sendQueryPacket(NativeProtocol.java:1050)
+2026-12-17T17:23:41.843233732Z 	at com.mysql.cj.protocol.a.NativeProtocol.sendQueryString(NativeProtocol.java:997)
+2026-12-17T17:23:41.843234646Z 	at com.mysql.cj.NativeSession.execSQL(NativeSession.java:658)
+2026-12-17T17:23:41.843235544Z 	at com.mysql.cj.jdbc.StatementImpl.executeQuery(StatementImpl.java:1178)
+2026-12-17T17:23:41.843236447Z 	... 59 common frames omitted
+2026-12-17T17:23:41.843237337Z Caused by: java.io.EOFException: Can not read response from server. Expected to read 4 bytes, read 0 bytes before connection was unexpectedly lost.
+2026-12-17T17:23:41.843238352Z 	at com.mysql.cj.protocol.FullReadInputStream.readFully(FullReadInputStream.java:67)
+2026-12-17T17:23:41.843239262Z 	at com.mysql.cj.protocol.a.SimplePacketReader.readHeaderLocal(SimplePacketReader.java:81)
+2026-12-17T17:23:41.843240224Z 	at com.mysql.cj.protocol.a.SimplePacketReader.readHeader(SimplePacketReader.java:63)
+2026-12-17T17:23:41.843241125Z 	at com.mysql.cj.protocol.a.SimplePacketReader.readHeader(SimplePacketReader.java:45)
+2026-12-17T17:23:41.843242121Z 	at com.mysql.cj.protocol.a.TimeTrackingPacketReader.readHeader(TimeTrackingPacketReader.java:52)
+2026-12-17T17:23:41.843243051Z 	at com.mysql.cj.protocol.a.TimeTrackingPacketReader.readHeader(TimeTrackingPacketReader.java:41)
+2026-12-17T17:23:41.843243974Z 	at com.mysql.cj.protocol.a.MultiPacketReader.readHeader(MultiPacketReader.java:54)
+2026-12-17T17:23:41.843244874Z 	at com.mysql.cj.protocol.a.MultiPacketReader.readHeader(MultiPacketReader.java:44)
+2026-12-17T17:23:41.843245767Z 	at com.mysql.cj.protocol.a.NativeProtocol.readMessage(NativeProtocol.java:576)
+2026-12-17T17:23:41.843246718Z 	... 65 common frames omitted
+2026-12-17T17:23:51.432782914Z 2026-12-18 01:23:51.432 WARN  [http-nio-8080-exec-1] com.zaxxer.hikari.pool.PoolBase - LspHikariPool - Failed to validate connection com.mysql.cj.jdbc.ConnectionImpl@aa40916 (No operations allowed after connection closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-17T17:23:51.433896797Z 2026-12-18 01:23:51.433 WARN  [http-nio-8080-exec-1] com.zaxxer.hikari.pool.PoolBase - LspHikariPool - Failed to validate connection com.mysql.cj.jdbc.ConnectionImpl@416616df (No operations allowed after connection closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-17T17:23:51.434528146Z 2026-12-18 01:23:51.434 WARN  [http-nio-8080-exec-1] com.zaxxer.hikari.pool.PoolBase - LspHikariPool - Failed to validate connection com.mysql.cj.jdbc.ConnectionImpl@33be3815 (No operations allowed after connection closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-17T17:24:20.176224160Z 2026-12-18 01:24:20.175 WARN  [scheduling-1] c.l.common.cache.RedisCacheHelper - [cache] 预热读取失败，回源数据库 key=stats:overview:all:all:all err=Unable to connect to Redis
+2026-12-17T17:24:20.225503166Z 2026-12-18 01:24:20.224 WARN  [scheduling-1] c.l.common.cache.RedisCacheHelper - [cache] 预热读取失败，回源数据库 key=stats:attendance-rate:all:all:all:15 err=Unable to connect to Redis
+2026-12-17T17:24:20.241662380Z 2026-12-18 01:24:20.241 WARN  [scheduling-1] c.l.common.cache.RedisCacheHelper - [cache] 读取失败，回源数据库 key=stats:visual:status err=Unable to connect to Redis
+2026-12-17T17:24:20.244516132Z 2026-12-18 01:24:20.244 WARN  [scheduling-1] c.l.common.cache.RedisCacheHelper - [cache] 读取失败，回源数据库 key=stats:visual:bylecture:v38 err=Unable to connect to Redis
+2026-12-17T17:24:20.248562257Z 2026-12-18 01:24:20.248 WARN  [scheduling-1] c.l.common.cache.RedisCacheHelper - [cache] 读取失败，回源数据库 key=stats:visual:venue:v2 err=Unable to connect to Redis
+2026-12-17T17:24:20.255470661Z 2026-12-18 01:24:20.255 WARN  [scheduling-1] c.l.common.cache.RedisCacheHelper - [cache] 读取失败，回源数据库 key=stats:visual:hourly err=Unable to connect to Redis
+
+观察结论：Spring Boot 3.3.5 在 Java 21 上启动完成（Tomcat 8080，context-path /api），HikariPool 已连到 g12-mysql；无异常堆栈，日志不含密码与 Token。

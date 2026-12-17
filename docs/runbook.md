@@ -123,7 +123,7 @@ docker compose up -d mysql
 
 > **首次实测**（2026-12-08，mysql:8.0.40，7 张表阶段）：停删 MySQL 容器（保留具名卷）后重建，
 > 表与种子数据完整保留，行数前后一致（sys_role3 / sys_user10 / lecture10 /
-> registration12 / status_log15 / checkin_record7 / feedback2）。输出见 `evidence/02-compose/05-volume-rebuild.txt`。
+> registration12 / status_log15 / checkin_record7 / feedback2）。输出见 `evidence/02-compose/04-volume-persistence.txt`。
 >
 > **全量复验**（2026-12-10，12 张表阶段，含造数后的 132 万行）：`06-volume-rebuild-full.txt`，
 > 重建前后**逐表行数完全一致**；binlog 六项参数、5 个触发器、`/api/categories` 6 条分类均未丢失。
@@ -198,7 +198,7 @@ Ingress 控制器以 NodePort 暴露（30080 → 80，30443 → 443），两条�
 # 路径一：走 NodePort，不需要改 hosts
 curl -H "Host: g12.course.local" http://127.0.0.1:30080/
 
-# 路径二：端口转发 + Host 头（本项目实测采用，证据 evidence/03-k8s-deploy/15-ingress-access.txt）
+# 路径二：端口转发 + Host 头（本项目实测采用，证据 evidence/03-k8s-deploy/06-ingress-access.txt）
 kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8090:80
 curl -H "Host: g12.course.local" http://127.0.0.1:8090/
 ```
@@ -292,3 +292,31 @@ kubectl -n enterprise-g12 rollout undo deploy/g12-backend --to-revision=1
 | 时间 | 环境 | 检查项 | 观察结果 | 处置 | 记录人 |
 |---|---|---|---|---|---|
 | 待填 | 待填 | 待填 | 待填 | 待填 | lqk |
+
+---
+
+## 5. 2026-12-18 实测环境补充（minikube）
+
+> 本节是最终交付环境的实测结论，与上文 Docker Desktop 内置 K8s（kind）的写法并存；
+> 两套命令只有「镜像怎么进节点」和「Ingress 怎么访问」不同，其余完全一致。
+
+| 项 | 本机实测值 |
+|---|---|
+| 集群 | `minikube v1.34.0`，Kubernetes **v1.31.0**，driver=docker，单节点 `minikube`（IP `192.168.49.2`） |
+| 容器运行时 | 节点内是 **cri-dockerd + docker**（不是 containerd），`ctr -n k8s.io images import` 无效 |
+| 镜像进节点 | `docker save -o x.tar g12-api:v1 g12-web:v1` → `docker cp x.tar minikube:/var/tmp/` → `docker exec minikube docker load -i /var/tmp/x.tar` |
+| Ingress 控制器 | `minikube addons enable ingress` 因访问不了 `registry.k8s.io` 超时；改用 `docker pull k8s.m.daocloud.io/ingress-nginx/controller:v1.11.2`（digest 与官方一致）后重打 tag 载入节点，并把控制器 Deployment 的 image 从 `...@sha256:...` 改成 `...:v1.11.2` 才吃到本地镜像 |
+| Ingress 访问 | `curl -H 'Host: g12.course.local' http://192.168.49.2/...`；hosts 文件加 `192.168.49.2 g12.course.local`（需管理员） |
+| metrics-server | 插件自带，`v1beta1.metrics.k8s.io` 为 True，`kubectl top` 可出数 |
+| 压测方式 | 集群拉不到 busybox 等外部镜像，改用节点内 `curl` 并发：`docker exec -d minikube sh -c 'for i in $(seq 1 24); do ... curl ... & done; wait'` |
+| compose 端口 | 本机 80 与 8081 被其他程序占用，用 `WEB_PORT=18080`：`docker compose --profile full up -d`，访问 `http://127.0.0.1:18080` |
+| compose 库名 | 默认读未入库的 `.env`；要按 G12 约定建库时显式传 `DB_NAME=ctts_g12` |
+| compose exec | 本机 Windows 下 `docker compose exec -T mysql ...` 会卡 stdin，用 `docker exec g12-mysql mysql ...` 等价替代 |
+
+### 5.1 本机踩过的两个坑（答辩会问「你们路上遇到什么」）
+
+1. **`ImagePullBackOff` 不一定是镜像写错**：`g12-api:v1` 明明存在，但 Pod 起不来 ——
+   原因是镜像只在宿主 docker 里、不在 minikube 节点里。判据是 `describe pod` 的 Events
+   显示 `Failed to pull image ... dial tcp ... i/o timeout`（网络不通），而不是 `manifest unknown`（标签错）。
+2. **改了 Deployment 的 replicas 会与 HPA 抢字段**：`11-backend-deploy.yaml` 刻意不写 `replicas`，
+   副本数由 HPA 独占；`kubectl scale` 后 HPA 会在下一个同步周期（≤30s）按指标把副本数拉回，属预期行为。

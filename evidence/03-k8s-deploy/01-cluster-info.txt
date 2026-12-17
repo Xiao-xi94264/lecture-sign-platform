@@ -1,37 +1,23 @@
-采集时间：2026-12-10 00:21:17    
-kubectl  : v1.36.1
+# G12 集群部署证据（minikube v1.34.0 / Kubernetes v1.31.0 / docker driver）
+# 采集时间：2026-12-18 01:23:00  执行者：lhg
+# 全部命令均在 namespace enterprise-g12 下执行，集群为本机 minikube（context=minikube）
+# ---------------------------------------------------------------
+minikube
 
-===== 集群上下文 =====
-docker-desktop
-https://127.0.0.1:9916
+Client Version: v1.36.1
+Warning: version difference between client (1.36) and server (1.31) exceeds the supported minor version skew of +/-1
+Kustomize Version: v5.8.1
+Server Version: v1.31.0
 
-===== 节点 =====
-NAME                    STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION                              CONTAINER-RUNTIME
-desktop-control-plane   Ready    control-plane   12m   v1.36.1   172.20.0.2    <none>        Debian GNU/Linux 13 (trixie)   6.18.58.1-microsoft-standard-WSL2 (amd64)   containerd://2.3.1
+NAME       STATUS   ROLES           AGE   VERSION   INTERNAL-IP    EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION                      CONTAINER-RUNTIME
+minikube   Ready    control-plane   11d   v1.31.0   192.168.49.2   <none>        Ubuntu 22.04.4 LTS   6.18.58.1-microsoft-standard-WSL2   docker://27.2.0
 
-===== 节点容量与已分配 =====
-Capacity:
-  cpu:                16
-  ephemeral-storage:  1055762868Ki
-  hugepages-1Gi:      0
-  hugepages-2Mi:      0
-  memory:             7993216Ki
-  pods:               110
-Allocatable:
-  cpu:                16
-  ephemeral-storage:  1055762868Ki
-  hugepages-1Gi:      0
-  hugepages-2Mi:      0
-  memory:             7993216Ki
-  pods:               110
-System Info:
-Allocated resources:
-  (Total limits may be over 100 percent, i.e., overcommitted.)
-  Resource           Requests      Limits
-  --------           --------      ------
-  cpu                1950m (12%)   4 (25%)
-  memory             2182Mi (27%)  4558Mi (58%)
-  ephemeral-storage  0 (0%)        0 (0%)
-  hugepages-1Gi      0 (0%)        0 (0%)
-  hugepages-2Mi      0 (0%)        0 (0%)
-Events:
+NAME                    STATUS   AGE
+default                 Active   11d
+enterprise-g12          Active   43m
+ingress-nginx           Active   37m
+kube-node-lease         Active   11d
+kube-public             Active   11d
+kube-system             Active   11d
+lecture-sign-platform   Active   11d
+

@@ -1,0 +1,29 @@
+# 采集时间：2026-12-18 01:47:31  执行者：lhg  主机：blueDell
+
+## [1] 三服务启动（mysql → backend → frontend 按 healthcheck 顺序依赖）
+实际启动命令：$env:WEB_PORT=18080; docker compose --profile full up -d   （本机 80 与 8081 被其他程序占用）
+NAME           IMAGE          COMMAND                  SERVICE    CREATED          STATUS                    PORTS
+g12-backend    g12-api:v1     "sh -c 'exec java $J…"   backend    2 minutes ago    Up 2 minutes (healthy)    8080/tcp
+g12-frontend   g12-web:v1     "/docker-entrypoint.…"   frontend   35 seconds ago   Up 34 seconds (healthy)   0.0.0.0:18080->80/tcp, [::]:18080->80/tcp
+g12-mysql      mysql:8.0.40   "docker-entrypoint.s…"   mysql      2 minutes ago    Up 2 minutes (healthy)    3306/tcp, 33060/tcp
+
+## [2] 端口暴露核对：只有 frontend 发布到宿主机（18080->80），backend/mysql 仅容器内网
+80/tcp -> 0.0.0.0:18080
+80/tcp -> [::]:18080
+
+
+
+## [3] 访问验证（前端静态页 200，/api 反代到 backend 且数据库 UP）
+GET /            -> HTTP 200
+
+GET /api/health  -> HTTP 200
+
+{"code":0,"msg":"成功","data":{"service":"lecture-sign-platform-backend","time":"2026-12-18 01:47:32","database":"UP","redis":"DOWN"}}
+
+## [4] 网络与卷
+NETWORK ID     NAME      DRIVER    SCOPE
+57a87fd158e1   g12-net   bridge    local
+
+DRIVER    VOLUME NAME
+local     g12-mysql-data
+

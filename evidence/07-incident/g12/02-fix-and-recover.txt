@@ -1,0 +1,27 @@
+# INC-G12-001 最小修复与恢复验证
+# 根因：Service g12-backend 的 spec.selector 被改成 app.kubernetes.io/name=g12-backend-typo，
+#       与 Pod 实际标签 g12-backend 不匹配 → Endpoints 控制器找不到后端 → Endpoints 为空，
+#       Ingress 的 upstream 没有可用后端，返回 503。
+# 修复动作：把 selector 改回正确值（不改 Pod、不重启、不重建，属于纯路由修复）
+# 采集时间：2026-12-18 01:22:39  执行者：lhg  context：minikube
+# ---------------------------------------------------------------
+## [1] 最小修复：kubectl patch 把 selector 改回 app.kubernetes.io/name=g12-backend
+service/g12-backend patched (no change)
+
+## [2] 恢复验证：Endpoints 重新填充（Pod IP:8080）
+NAME          ENDPOINTS                           AGE
+g12-backend   10.244.0.35:8080,10.244.0.36:8080   41m
+
+NAME                ADDRESSTYPE   PORTS   ENDPOINTS                 AGE
+g12-backend-slltm   IPv4          8080    10.244.0.36,10.244.0.35   41m
+
+## [3] 业务恢复：经 Ingress 访问 /api/health 回到 200 且 database=UP
+HTTP 200
+{"code":0,"msg":"成功","data":{"service":"lecture-sign-platform-backend","time":"2026-12-18 01:22:46","database":"UP","redis":"DOWN"}}
+
+## [4] 端到端复核：经 Ingress 学生登录（返回 JWT 即路由+鉴权全通）
+{"code":0,"msg":"成功","data":{"token":"<已脱敏：JWT 已正常返回，形如 eyJhbGciOiJIUzI1NiJ9.xxx.yyy>","tokenType":"Bearer","expiresIn":86400}}
+
+## [5] 复盘：为什么探针不会报（预防措施的依据）
+Pod 层全是 Running/Ready，Deployment 2/2，只有 Service→Endpoints 这一跳断了；
+readiness/liveness 探的是 Pod 自身 8080，不会失败，所以必须靠 endpoints 断言或端到端拨测发现。

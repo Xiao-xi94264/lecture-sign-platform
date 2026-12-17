@@ -1,94 +1,58 @@
-采集时间：2026-12-10 00:21:30    
+# G12 集群部署证据（minikube / Kubernetes v1.31.0）
+# 采集时间：2026-12-18 01:23:27  执行者：lhg  namespace：enterprise-g12
+# ---------------------------------------------------------------
+## 必交资源清单核对（一条命令列出全部对象）
+NAME                              STATUS   AGE
+namespace/default                 Active   11d
+namespace/enterprise-g12          Active   43m
+namespace/ingress-nginx           Active   38m
+namespace/kube-node-lease         Active   11d
+namespace/kube-public             Active   11d
+namespace/kube-system             Active   11d
+namespace/lecture-sign-platform   Active   11d
 
-===== 命名空间内全部资源类型一览 =====
------ ns
-NAME                    STATUS   AGE
-default                 Active   13m
-ingress-nginx           Active   8m43s
-kube-node-lease         Active   13m
-kube-public             Active   13m
-kube-system             Active   13m
-lecture-sign-platform   Active   12m
-local-path-storage      Active   12m
------ sts
-NAME                          READY   AGE
-lecture-sign-platform-mysql   1/1     12m
------ deploy
-NAME                             READY   UP-TO-DATE   AVAILABLE   AGE
-lecture-sign-platform-backend    1/1     1            1           11m
-lecture-sign-platform-frontend   2/2     2            2           11m
------ pods
-NAME                                              READY   STATUS      RESTARTS   AGE
-archive-manual-txgj9                              0/1     Completed   0          76s
-lecture-sign-platform-backend-57894c4f6b-wbkxg    1/1     Running     0          11m
-lecture-sign-platform-frontend-6fbc944475-bvpm9   1/1     Running     0          11m
-lecture-sign-platform-frontend-6fbc944475-skx5x   1/1     Running     0          11m
-lecture-sign-platform-mysql-0                     1/1     Running     0          12m
------ svc
-NAME                             TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
-lecture-sign-platform-backend    ClusterIP   10.96.160.29    <none>        8080/TCP   11m
-lecture-sign-platform-frontend   ClusterIP   10.96.28.51     <none>        80/TCP     11m
-lecture-sign-platform-mysql      ClusterIP   10.96.181.238   <none>        3306/TCP   11m
------ endpoints
-Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
-NAME                             ENDPOINTS                       AGE
-lecture-sign-platform-backend    10.244.0.9:8080                 11m
-lecture-sign-platform-frontend   10.244.0.10:80,10.244.0.11:80   11m
-lecture-sign-platform-mysql      10.244.0.5:3306                 11m
------ pvc
-NAME                                 STATUS   VOLUME                           CAPACITY   ACCESS MODES   STORAGECLASS                   VOLUMEATTRIBUTESCLASS   AGE
-data-lecture-sign-platform-mysql-0   Bound    lecture-sign-platform-mysql-pv   5Gi        RWO            lecture-sign-platform-manual   <unset>                 12m
------ ingress
-NAME                            CLASS   HOSTS                                ADDRESS         PORTS   AGE
-lecture-sign-platform-ingress   nginx   lecture-sign-platform.course.local   10.96.194.229   80      10m
------ hpa
-NAME                                REFERENCE                                  TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
-lecture-sign-platform-backend-hpa   Deployment/lecture-sign-platform-backend   cpu: 2%/60%   2         4         2          10m
------ networkpolicy
-NAME                          POD-SELECTOR                                            AGE
-allow-backend-from-frontend   app.kubernetes.io/name=lecture-sign-platform-backend    10m
-allow-frontend-from-ingress   app.kubernetes.io/name=lecture-sign-platform-frontend   10m
-allow-mysql-from-backend      app.kubernetes.io/name=lecture-sign-platform-mysql      10m
-default-deny-all              <none>                                                  10m
------ cronjob
-NAME                            SCHEDULE     TIMEZONE        SUSPEND   ACTIVE   LAST SCHEDULE   AGE
-lecture-sign-platform-archive   30 2 * * *   Asia/Shanghai   False     0        <none>          10m
------ job
-NAME             STATUS     COMPLETIONS   DURATION   AGE
-archive-manual   Complete   1/1           3s         78s
------ pdb
-NAME                                MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
-lecture-sign-platform-backend-pdb   1               N/A               0                     10m
+NAME                         DATA   AGE
+configmap/g12-config         7      42m
+configmap/kube-root-ca.crt   1      43m
 
-===== kubectl get all =====
-NAME                                                  READY   STATUS      RESTARTS   AGE
-pod/archive-manual-txgj9                              0/1     Completed   0          78s
-pod/lecture-sign-platform-backend-57894c4f6b-wbkxg    1/1     Running     0          11m
-pod/lecture-sign-platform-frontend-6fbc944475-bvpm9   1/1     Running     0          11m
-pod/lecture-sign-platform-frontend-6fbc944475-skx5x   1/1     Running     0          11m
-pod/lecture-sign-platform-mysql-0                     1/1     Running     0          12m
+NAME                TYPE     DATA   AGE
+secret/g12-secret   Opaque   4      43m
 
-NAME                                     TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
-service/lecture-sign-platform-backend    ClusterIP   10.96.160.29    <none>        8080/TCP   11m
-service/lecture-sign-platform-frontend   ClusterIP   10.96.28.51     <none>        80/TCP     11m
-service/lecture-sign-platform-mysql      ClusterIP   10.96.181.238   <none>        3306/TCP   11m
+NAME                                                        CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS   CLAIM                                                   STORAGECLASS   VOLUMEATTRIBUTESCLASS   REASON   AGE
+persistentvolume/g12-mysql-pv                               5Gi        RWO            Retain           Bound    enterprise-g12/g12-mysql-data                           g12-manual     <unset>                          42m
+persistentvolume/pvc-eb6c8f1a-1d17-44de-8042-473f1b74c83c   5Gi        RWO            Delete           Bound    lecture-sign-platform/lecture-sign-platform-mysql-pvc   standard       <unset>                          11d
 
-NAME                                             READY   UP-TO-DATE   AVAILABLE   AGE
-deployment.apps/lecture-sign-platform-backend    1/1     1            1           11m
-deployment.apps/lecture-sign-platform-frontend   2/2     2            2           11m
+NAME                                   STATUS   VOLUME         CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/g12-mysql-data   Bound    g12-mysql-pv   5Gi        RWO            g12-manual     <unset>                 42m
 
-NAME                                                        DESIRED   CURRENT   READY   AGE
-replicaset.apps/lecture-sign-platform-backend-57894c4f6b    1         1         1       11m
-replicaset.apps/lecture-sign-platform-frontend-6fbc944475   2         2         2       11m
+NAME                           READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/g12-backend    2/2     2            2           42m
+deployment.apps/g12-frontend   2/2     2            2           42m
+deployment.apps/g12-mysql      1/1     1            1           42m
 
-NAME                                           READY   AGE
-statefulset.apps/lecture-sign-platform-mysql   1/1     12m
+NAME                   TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)    AGE
+service/g12-backend    ClusterIP   10.104.116.136   <none>        8080/TCP   42m
+service/g12-frontend   ClusterIP   10.97.177.41     <none>        80/TCP     42m
+service/g12-mysql      ClusterIP   10.110.213.12    <none>        3306/TCP   42m
 
-NAME                                                                    REFERENCE                                  TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
-horizontalpodautoscaler.autoscaling/lecture-sign-platform-backend-hpa   Deployment/lecture-sign-platform-backend   cpu: 2%/60%   2         4         2          10m
+NAME                                    CLASS   HOSTS              ADDRESS        PORTS   AGE
+ingress.networking.k8s.io/g12-ingress   nginx   g12.course.local   192.168.49.2   80      42m
 
-NAME                                          SCHEDULE     TIMEZONE        SUSPEND   ACTIVE   LAST SCHEDULE   AGE
-cronjob.batch/lecture-sign-platform-archive   30 2 * * *   Asia/Shanghai   False     0        <none>          10m
+NAME                                                  REFERENCE                TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/g12-backend-hpa   Deployment/g12-backend   cpu: 5%/60%   2         4         2          42m
 
-NAME                       STATUS     COMPLETIONS   DURATION   AGE
-job.batch/archive-manual   Complete   1/1           3s         78s
+NAME                        SCHEDULE     TIMEZONE        SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+cronjob.batch/g12-archive   30 2 * * *   Asia/Shanghai   False     0        <none>          42m
+
+NAME                                         MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+poddisruptionbudget.policy/g12-backend-pdb   1               N/A               1                     42m
+
+NAME                                                          POD-SELECTOR                          AGE
+networkpolicy.networking.k8s.io/allow-backend-from-frontend   app.kubernetes.io/name=g12-backend    42m
+networkpolicy.networking.k8s.io/allow-frontend-from-ingress   app.kubernetes.io/name=g12-frontend   42m
+networkpolicy.networking.k8s.io/allow-mysql-from-backend      app.kubernetes.io/name=g12-mysql      42m
+networkpolicy.networking.k8s.io/default-deny-all              <none>                                42m
+
+## Secret 只显示键名，不显示值（脱敏）
+error: error parsing jsonpath {.metadata.name}: {range $k,$v := .data}{$k} {end}{"\n"}, unrecognized character in action: U+002C ','
+

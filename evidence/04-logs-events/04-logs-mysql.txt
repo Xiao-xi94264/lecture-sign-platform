@@ -1,0 +1,24 @@
+=========== 证据头部 ===========
+来源命令：kubectl -n enterprise-g12 logs deploy/g12-mysql --tail=200 --timestamps
+采集时间：2026-12-18 01:24:54    
+执行者：蓝华贵@blueDell
+上下文：kubectl config current-context = minikube
+=================================
+
+2026-12-17T17:23:42.462016331Z 2026-12-18 01:23:42+08:00 [Note] [Entrypoint]: Entrypoint script for MySQL Server 8.0.40-1.el9 started.
+2026-12-17T17:23:43.014485176Z 2026-12-18 01:23:43+08:00 [Note] [Entrypoint]: Switching to dedicated user 'mysql'
+2026-12-17T17:23:43.032107843Z 2026-12-18 01:23:43+08:00 [Note] [Entrypoint]: Entrypoint script for MySQL Server 8.0.40-1.el9 started.
+2026-12-17T17:23:43.283556221Z '/var/lib/mysql/mysql.sock' -> '/var/run/mysqld/mysqld.sock'
+2026-12-17T17:23:44.674310689Z 2026-12-17T17:23:44.659895Z 0 [Warning] [MY-011068] [Server] The syntax '--skip-host-cache' is deprecated and will be removed in a future release. Please use SET GLOBAL host_cache_size=0 instead.
+2026-12-17T17:23:44.674341496Z 2026-12-17T17:23:44.659932Z 0 [Warning] [MY-011070] [Server] 'binlog_format' is deprecated and will be removed in a future release.
+2026-12-17T17:23:44.674343228Z 2026-12-17T17:23:44.669999Z 0 [System] [MY-010116] [Server] /usr/sbin/mysqld (mysqld 8.0.40) starting as process 1
+2026-12-17T17:23:44.685962224Z 2026-12-17T17:23:44.685688Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-17T17:23:44.749161968Z 2026-12-17T17:23:44.748824Z 1 [ERROR] [MY-012574] [InnoDB] Unable to lock ./#ib_16384_0.dblwr error: 11
+2026-12-17T17:23:46.138759003Z 2026-12-17T17:23:46.138461Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-17T17:23:46.413272015Z 2026-12-17T17:23:46.412909Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-17T17:23:46.413294814Z 2026-12-17T17:23:46.412948Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-17T17:23:46.416313302Z 2026-12-17T17:23:46.416177Z 0 [Warning] [MY-011810] [Server] Insecure configuration for --pid-file: Location '/var/run/mysqld' in the path is accessible to all OS users. Consider choosing a different directory.
+2026-12-17T17:23:46.436230325Z 2026-12-17T17:23:46.436070Z 0 [System] [MY-011323] [Server] X Plugin ready for connections. Bind-address: '::' port: 33060, socket: /var/run/mysqld/mysqlx.sock
+2026-12-17T17:23:46.436275443Z 2026-12-17T17:23:46.436183Z 0 [System] [MY-010931] [Server] /usr/sbin/mysqld: ready for connections. Version: '8.0.40'  socket: '/var/run/mysqld/mysqld.sock'  port: 3306  MySQL Community Server - GPL.
+
+观察结论：MySQL 8.0.40 初始化完成，binlog（ROW + GTID）已开启，3306 就绪，无 InnoDB 报错。

@@ -1,5 +1,12 @@
 # evidence/02-compose（owner: lqk，zjx 补采 C-2/C-3/C-4 与 C-5 全量复验）
 
+> **2026-12-18 更新（本轮交付版本）**：4 份证据均在 compose 实际运行中采集，且只对外暴露前端端口：
+> - `01-compose-config.txt`：`docker compose --profile full --env-file .env.example config`（示例值渲染，证据中无真实密码）
+> - `02-compose-up-and-ps.txt`：三服务 ps/健康状态、`docker port` 证明只有 frontend 发布端口、`/` 与 `/api/health` 均 200
+> - `03-logs.txt`：mysql / backend / frontend 三份日志（含 "MySQL init process done"、"Tomcat started on port 8080"）
+> - `04-volume-persistence.txt`：写标记 → `docker compose rm -sf mysql` → 重新 up → 标记与座位数不变
+> - 本机 80 / 8081 端口被其他程序占用，实际以 `WEB_PORT=18080` 起前端，说明见 02 号文件头部
+
 > Compose 部署证据。每条证据必须写清：**来源命令 / 页面、采集时间、观察结论**；截图存本目录，命令输出可贴 `.txt`。
 > C-1、C-5 由 lqk 于 2026-12-08 在 VMware 虚拟机采集；C-2、C-3、C-4 由 zjx 于 2026-12-09 在 Windows + Docker Desktop 补采；C-5 由 zjx 于 2026-12-09 23:58 在 12 表 / 132 万行规模下做全量复验。
 

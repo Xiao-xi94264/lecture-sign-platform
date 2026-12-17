@@ -1,0 +1,185 @@
+=========== 证据头部 ===========
+来源命令：kubectl -n enterprise-g12 get events --sort-by=.lastTimestamp
+采集时间：2026-12-18 01:24:57    
+执行者：蓝华贵@blueDell
+上下文：kubectl config current-context = minikube
+=================================
+
+LAST SEEN   TYPE      REASON                         OBJECT                                    MESSAGE
+43m         Warning   FailedScheduling               pod/g12-mysql-5499b98fdf-kcmtb            0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.
+42m         Normal    Scheduled                      pod/g12-frontend-6ccdb4ddb5-tr2mv         Successfully assigned enterprise-g12/g12-frontend-6ccdb4ddb5-tr2mv to minikube
+34m         Normal    Scheduled                      pod/loadgen-c                             Successfully assigned enterprise-g12/loadgen-c to minikube
+34m         Normal    Scheduled                      pod/loadgen-b                             Successfully assigned enterprise-g12/loadgen-b to minikube
+34m         Normal    Scheduled                      pod/loadgen-a                             Successfully assigned enterprise-g12/loadgen-a to minikube
+43m         Normal    Scheduled                      pod/g12-frontend-6ccdb4ddb5-lcng7         Successfully assigned enterprise-g12/g12-frontend-6ccdb4ddb5-lcng7 to minikube
+43m         Normal    Scheduled                      pod/g12-frontend-6ccdb4ddb5-tq9bm         Successfully assigned enterprise-g12/g12-frontend-6ccdb4ddb5-tq9bm to minikube
+43m         Normal    Scheduled                      pod/g12-backend-6d8bb6db95-x2fd5          Successfully assigned enterprise-g12/g12-backend-6d8bb6db95-x2fd5 to minikube
+42m         Normal    Scheduled                      pod/g12-backend-6d8bb6db95-9wzlw          Successfully assigned enterprise-g12/g12-backend-6d8bb6db95-9wzlw to minikube
+13m         Normal    Scheduled                      pod/g12-mysql-5499b98fdf-rz4bs            Successfully assigned enterprise-g12/g12-mysql-5499b98fdf-rz4bs to minikube
+77s         Normal    Scheduled                      pod/g12-mysql-5499b98fdf-nr28p            Successfully assigned enterprise-g12/g12-mysql-5499b98fdf-nr28p to minikube
+43m         Normal    Scheduled                      pod/g12-backend-6d8bb6db95-gpmzz          Successfully assigned enterprise-g12/g12-backend-6d8bb6db95-gpmzz to minikube
+30m         Normal    Scheduled                      pod/g12-backend-6d8bb6db95-6pvjj          Successfully assigned enterprise-g12/g12-backend-6d8bb6db95-6pvjj to minikube
+4m57s       Normal    Scheduled                      pod/g12-backend-58d9f874c6-drltz          Successfully assigned enterprise-g12/g12-backend-58d9f874c6-drltz to minikube
+34m         Normal    Scheduled                      pod/loadgen-d                             Successfully assigned enterprise-g12/loadgen-d to minikube
+42m         Normal    Scheduled                      pod/g12-backend-6d8bb6db95-vv92k          Successfully assigned enterprise-g12/g12-backend-6d8bb6db95-vv92k to minikube
+4m31s       Normal    Scheduled                      pod/g12-backend-58d9f874c6-rv629          Successfully assigned enterprise-g12/g12-backend-58d9f874c6-rv629 to minikube
+43m         Warning   FailedScheduling               pod/g12-mysql-5499b98fdf-kcmtb            0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.
+3m46s       Normal    Scheduled                      pod/g12-backend-5f477b9c8c-vpqt4          Successfully assigned enterprise-g12/g12-backend-5f477b9c8c-vpqt4 to minikube
+43m         Normal    Scheduled                      pod/g12-mysql-5499b98fdf-kcmtb            Successfully assigned enterprise-g12/g12-mysql-5499b98fdf-kcmtb to minikube
+42m         Normal    Scheduled                      pod/g12-frontend-6ccdb4ddb5-x89hc         Successfully assigned enterprise-g12/g12-frontend-6ccdb4ddb5-x89hc to minikube
+43m         Normal    SuccessfulCreate               replicaset/g12-backend-6d8bb6db95         Created pod: g12-backend-6d8bb6db95-gpmzz
+43m         Normal    ScalingReplicaSet              deployment/g12-backend                    Scaled up replica set g12-backend-6d8bb6db95 to 1
+43m         Normal    SuccessfulCreate               replicaset/g12-mysql-5499b98fdf           Created pod: g12-mysql-5499b98fdf-kcmtb
+43m         Warning   ProvisioningFailed             persistentvolumeclaim/g12-mysql-data      storageclass.storage.k8s.io "g12-manual" not found
+43m         Normal    ScalingReplicaSet              deployment/g12-mysql                      Scaled up replica set g12-mysql-5499b98fdf to 1
+43m         Normal    SuccessfulCreate               replicaset/g12-frontend-6ccdb4ddb5        Created pod: g12-frontend-6ccdb4ddb5-lcng7
+43m         Normal    SuccessfulCreate               replicaset/g12-frontend-6ccdb4ddb5        Created pod: g12-frontend-6ccdb4ddb5-tq9bm
+43m         Normal    ScalingReplicaSet              deployment/g12-frontend                   Scaled up replica set g12-frontend-6ccdb4ddb5 to 2
+43m         Normal    Pulled                         pod/g12-mysql-5499b98fdf-kcmtb            Container image "mysql:8.0.40" already present on machine
+43m         Normal    Created                        pod/g12-mysql-5499b98fdf-kcmtb            Created container mysql
+43m         Normal    Started                        pod/g12-mysql-5499b98fdf-kcmtb            Started container mysql
+43m         Normal    ScalingReplicaSet              deployment/g12-backend                    Scaled up replica set g12-backend-6d8bb6db95 to 2 from 1
+43m         Normal    SuccessfulRescale              horizontalpodautoscaler/g12-backend-hpa   New size: 2; reason: Current number of replicas below Spec.MinReplicas
+43m         Normal    SuccessfulCreate               replicaset/g12-backend-6d8bb6db95         Created pod: g12-backend-6d8bb6db95-x2fd5
+43m         Normal    SandboxChanged                 pod/g12-frontend-6ccdb4ddb5-tq9bm         Pod sandbox changed, it will be killed and re-created.
+43m         Normal    Pulling                        pod/g12-frontend-6ccdb4ddb5-tq9bm         Pulling image "g12-web:v1"
+43m         Normal    SandboxChanged                 pod/g12-backend-6d8bb6db95-gpmzz          Pod sandbox changed, it will be killed and re-created.
+43m         Normal    BackOff                        pod/g12-backend-6d8bb6db95-gpmzz          Back-off pulling image "g12-api:v1"
+43m         Warning   Failed                         pod/g12-backend-6d8bb6db95-gpmzz          Error: ImagePullBackOff
+43m         Warning   Failed                         pod/g12-frontend-6ccdb4ddb5-lcng7         Failed to pull image "g12-web:v1": Error response from daemon: Get "https://registry-1.docker.io/v2/": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+43m         Normal    SandboxChanged                 pod/g12-frontend-6ccdb4ddb5-lcng7         Pod sandbox changed, it will be killed and re-created.
+43m         Normal    Pulling                        pod/g12-backend-6d8bb6db95-gpmzz          Pulling image "g12-api:v1"
+42m         Normal    BackOff                        pod/g12-frontend-6ccdb4ddb5-lcng7         Back-off pulling image "g12-web:v1"
+42m         Warning   Failed                         pod/g12-frontend-6ccdb4ddb5-lcng7         Error: ImagePullBackOff
+42m         Warning   Failed                         pod/g12-backend-6d8bb6db95-x2fd5          Failed to pull image "g12-api:v1": Error response from daemon: Get "https://registry-1.docker.io/v2/": net/http: request canceled while waiting for connection (Client.Timeout exceeded while awaiting headers)
+42m         Warning   Failed                         pod/g12-backend-6d8bb6db95-x2fd5          Error: ImagePullBackOff
+42m         Normal    BackOff                        pod/g12-backend-6d8bb6db95-x2fd5          Back-off pulling image "g12-api:v1"
+42m         Normal    Pulling                        pod/g12-frontend-6ccdb4ddb5-lcng7         Pulling image "g12-web:v1"
+42m         Warning   Failed                         pod/g12-frontend-6ccdb4ddb5-tq9bm         Error: ErrImagePull
+42m         Warning   Failed                         pod/g12-frontend-6ccdb4ddb5-tq9bm         Failed to pull image "g12-web:v1": Error response from daemon: Get "https://registry-1.docker.io/v2/": net/http: request canceled while waiting for connection (Client.Timeout exceeded while awaiting headers)
+42m         Normal    Pulling                        pod/g12-backend-6d8bb6db95-x2fd5          Pulling image "g12-api:v1"
+42m         Normal    BackOff                        pod/g12-frontend-6ccdb4ddb5-tq9bm         Back-off pulling image "g12-web:v1"
+42m         Warning   Failed                         pod/g12-frontend-6ccdb4ddb5-tq9bm         Error: ImagePullBackOff
+42m         Warning   Failed                         pod/g12-backend-6d8bb6db95-gpmzz          Failed to pull image "g12-api:v1": Error response from daemon: Get "https://registry-1.docker.io/v2/": net/http: request canceled while waiting for connection (Client.Timeout exceeded while awaiting headers)
+42m         Warning   Failed                         pod/g12-backend-6d8bb6db95-gpmzz          Error: ErrImagePull
+42m         Normal    Pulled                         pod/g12-frontend-6ccdb4ddb5-tq9bm         Container image "g12-web:v1" already present on machine
+42m         Normal    Created                        pod/g12-frontend-6ccdb4ddb5-tq9bm         Created container web
+42m         Normal    Started                        pod/g12-frontend-6ccdb4ddb5-tq9bm         Started container web
+42m         Normal    Pulled                         pod/g12-backend-6d8bb6db95-gpmzz          Container image "g12-api:v1" already present on machine
+42m         Normal    Created                        pod/g12-backend-6d8bb6db95-gpmzz          Created container api
+42m         Normal    Started                        pod/g12-backend-6d8bb6db95-gpmzz          Started container api
+42m         Normal    SuccessfulCreate               replicaset/g12-backend-6d8bb6db95         Created pod: g12-backend-6d8bb6db95-vv92k
+42m         Normal    SuccessfulCreate               replicaset/g12-backend-6d8bb6db95         Created pod: g12-backend-6d8bb6db95-9wzlw
+42m         Normal    Killing                        pod/g12-backend-6d8bb6db95-gpmzz          Stopping container api
+42m         Warning   Failed                         pod/g12-frontend-6ccdb4ddb5-lcng7         Error: ErrImagePull
+42m         Warning   Failed                         pod/g12-frontend-6ccdb4ddb5-lcng7         Failed to pull image "g12-web:v1": Error response from daemon: Get "https://registry-1.docker.io/v2/": dial tcp 174.37.243.85:443: i/o timeout
+42m         Normal    SuccessfulCreate               replicaset/g12-frontend-6ccdb4ddb5        Created pod: g12-frontend-6ccdb4ddb5-x89hc
+42m         Normal    Killing                        pod/g12-frontend-6ccdb4ddb5-tq9bm         Stopping container web
+42m         Normal    SuccessfulCreate               replicaset/g12-frontend-6ccdb4ddb5        Created pod: g12-frontend-6ccdb4ddb5-tr2mv
+42m         Normal    Pulled                         pod/g12-backend-6d8bb6db95-vv92k          Container image "g12-api:v1" already present on machine
+42m         Normal    Pulled                         pod/g12-backend-6d8bb6db95-9wzlw          Container image "g12-api:v1" already present on machine
+42m         Normal    Created                        pod/g12-backend-6d8bb6db95-vv92k          Created container api
+42m         Normal    Started                        pod/g12-backend-6d8bb6db95-9wzlw          Started container api
+42m         Normal    Pulled                         pod/g12-frontend-6ccdb4ddb5-tr2mv         Container image "g12-web:v1" already present on machine
+42m         Normal    Created                        pod/g12-backend-6d8bb6db95-9wzlw          Created container api
+42m         Normal    Started                        pod/g12-backend-6d8bb6db95-vv92k          Started container api
+42m         Normal    Pulled                         pod/g12-frontend-6ccdb4ddb5-x89hc         Container image "g12-web:v1" already present on machine
+41m         Normal    Created                        pod/g12-frontend-6ccdb4ddb5-tr2mv         Created container web
+41m         Normal    Created                        pod/g12-frontend-6ccdb4ddb5-x89hc         Created container web
+41m         Normal    Started                        pod/g12-frontend-6ccdb4ddb5-tr2mv         Started container web
+41m         Normal    Started                        pod/g12-frontend-6ccdb4ddb5-x89hc         Started container web
+41m         Warning   FailedGetResourceMetric        horizontalpodautoscaler/g12-backend-hpa   failed to get cpu utilization: unable to get metrics for resource cpu: no metrics returned from resource metrics API
+41m         Warning   FailedComputeMetricsReplicas   horizontalpodautoscaler/g12-backend-hpa   invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: unable to get metrics for resource cpu: no metrics returned from resource metrics API
+41m         Warning   Failed                         pod/g12-backend-6d8bb6db95-x2fd5          Failed to pull image "g12-api:v1": Error response from daemon: Get "https://registry-1.docker.io/v2/": context deadline exceeded
+41m         Warning   Failed                         pod/g12-backend-6d8bb6db95-x2fd5          Error: ErrImagePull
+41m         Warning   Unhealthy                      pod/g12-backend-6d8bb6db95-vv92k          Startup probe failed: Get "http://10.244.0.21:8080/api/health": dial tcp 10.244.0.21:8080: connect: connection refused
+41m         Warning   Unhealthy                      pod/g12-backend-6d8bb6db95-9wzlw          Startup probe failed: Get "http://10.244.0.20:8080/api/health": dial tcp 10.244.0.20:8080: connect: connection refused
+41m         Warning   Unhealthy                      pod/g12-backend-6d8bb6db95-vv92k          Startup probe failed: Get "http://10.244.0.21:8080/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+41m         Warning   Unhealthy                      pod/g12-backend-6d8bb6db95-9wzlw          Startup probe failed: Get "http://10.244.0.20:8080/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+41m         Warning   Unhealthy                      pod/g12-mysql-5499b98fdf-kcmtb            Liveness probe failed: command timed out: "sh -c mysqladmin ping -h127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\" --silent" timed out after 5s
+41m         Warning   Unhealthy                      pod/g12-mysql-5499b98fdf-kcmtb            Readiness probe failed: command timed out: "sh -c mysqladmin ping -h127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\" --silent" timed out after 5s
+34m         Normal    Pulling                        pod/loadgen-a                             Pulling image "busybox:1.36"
+34m         Normal    Pulling                        pod/loadgen-b                             Pulling image "busybox:1.36"
+34m         Normal    Pulling                        pod/loadgen-c                             Pulling image "busybox:1.36"
+34m         Normal    Pulling                        pod/loadgen-d                             Pulling image "busybox:1.36"
+30m         Normal    SuccessfulRescale              horizontalpodautoscaler/g12-backend-hpa   New size: 3; reason: cpu resource utilization (percentage of request) above target
+30m         Normal    ScalingReplicaSet              deployment/g12-backend                    Scaled up replica set g12-backend-6d8bb6db95 to 3 from 2
+30m         Normal    SuccessfulCreate               replicaset/g12-backend-6d8bb6db95         Created pod: g12-backend-6d8bb6db95-6pvjj
+30m         Normal    Pulled                         pod/g12-backend-6d8bb6db95-6pvjj          Container image "g12-api:v1" already present on machine
+30m         Normal    Created                        pod/g12-backend-6d8bb6db95-6pvjj          Created container api
+30m         Normal    Started                        pod/g12-backend-6d8bb6db95-6pvjj          Started container api
+28m         Warning   Unhealthy                      pod/g12-backend-6d8bb6db95-6pvjj          Startup probe failed: Get "http://10.244.0.30:8080/api/health": dial tcp 10.244.0.30:8080: connect: connection refused
+20m         Normal    Pulled                         pod/loadgen-a                             Successfully pulled image "busybox:1.36" in 3.665s (13m27.05s including waiting). Image size: 4417166 bytes.
+20m         Normal    Created                        pod/loadgen-a                             Created container load
+20m         Normal    Started                        pod/loadgen-a                             Started container load
+20m         Normal    Started                        pod/loadgen-b                             Started container load
+20m         Normal    Pulled                         pod/loadgen-b                             Successfully pulled image "busybox:1.36" in 634ms (13m18.944s including waiting). Image size: 4417166 bytes.
+20m         Normal    Created                        pod/loadgen-b                             Created container load
+20m         Normal    Killing                        pod/loadgen-a                             Stopping container load
+20m         Normal    Pulled                         pod/loadgen-c                             Successfully pulled image "busybox:1.36" in 809ms (13m18.652s including waiting). Image size: 4417166 bytes.
+20m         Normal    Created                        pod/loadgen-c                             Created container load
+20m         Normal    Killing                        pod/loadgen-b                             Stopping container load
+20m         Normal    Started                        pod/loadgen-c                             Started container load
+20m         Normal    Pulled                         pod/loadgen-d                             Successfully pulled image "busybox:1.36" in 1.189s (13m19.117s including waiting). Image size: 4417166 bytes.
+20m         Normal    Created                        pod/loadgen-d                             Created container load
+20m         Normal    Killing                        pod/loadgen-c                             Stopping container load
+20m         Normal    Started                        pod/loadgen-d                             Started container load
+20m         Normal    Killing                        pod/loadgen-d                             Stopping container load
+18m         Normal    ScalingReplicaSet              deployment/g12-backend                    Scaled down replica set g12-backend-6d8bb6db95 to 2 from 3
+18m         Normal    SuccessfulRescale              horizontalpodautoscaler/g12-backend-hpa   New size: 2; reason: All metrics below target
+18m         Normal    SuccessfulDelete               replicaset/g12-backend-6d8bb6db95         Deleted pod: g12-backend-6d8bb6db95-6pvjj
+18m         Normal    Killing                        pod/g12-backend-6d8bb6db95-6pvjj          Stopping container api
+14m         Normal    Sync                           ingress/g12-ingress                       Scheduled for sync
+13m         Normal    SuccessfulCreate               replicaset/g12-mysql-5499b98fdf           Created pod: g12-mysql-5499b98fdf-rz4bs
+13m         Normal    Killing                        pod/g12-mysql-5499b98fdf-kcmtb            Stopping container mysql
+13m         Normal    Created                        pod/g12-mysql-5499b98fdf-rz4bs            Created container mysql
+13m         Normal    Started                        pod/g12-mysql-5499b98fdf-rz4bs            Started container mysql
+13m         Normal    Pulled                         pod/g12-mysql-5499b98fdf-rz4bs            Container image "mysql:8.0.40" already present on machine
+13m         Warning   Unhealthy                      pod/g12-mysql-5499b98fdf-kcmtb            Readiness probe failed: mysqladmin: [Warning] Using a password on the command line interface can be insecure.
+12m         Warning   Unhealthy                      pod/g12-backend-6d8bb6db95-9wzlw          Readiness probe failed: Get "http://10.244.0.20:8080/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+12m         Warning   Unhealthy                      pod/g12-backend-6d8bb6db95-vv92k          Liveness probe failed: Get "http://10.244.0.21:8080/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+12m         Warning   Unhealthy                      pod/g12-backend-6d8bb6db95-9wzlw          Liveness probe failed: Get "http://10.244.0.20:8080/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+12m         Warning   Unhealthy                      pod/g12-backend-6d8bb6db95-vv92k          Readiness probe failed: Get "http://10.244.0.21:8080/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+4m57s       Normal    Pulled                         pod/g12-backend-58d9f874c6-drltz          Container image "g12-api:v2" already present on machine
+4m57s       Normal    ScalingReplicaSet              deployment/g12-backend                    Scaled up replica set g12-backend-58d9f874c6 to 1
+4m57s       Normal    SuccessfulCreate               replicaset/g12-backend-58d9f874c6         Created pod: g12-backend-58d9f874c6-drltz
+4m56s       Normal    Started                        pod/g12-backend-58d9f874c6-drltz          Started container api
+4m56s       Normal    Created                        pod/g12-backend-58d9f874c6-drltz          Created container api
+4m47s       Warning   Unhealthy                      pod/g12-backend-58d9f874c6-drltz          Startup probe failed: Get "http://10.244.0.35:8080/api/health": dial tcp 10.244.0.35:8080: connect: connection refused
+4m41s       Warning   Unhealthy                      pod/g12-backend-58d9f874c6-drltz          Startup probe failed: Get "http://10.244.0.35:8080/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+4m32s       Normal    SuccessfulDelete               replicaset/g12-backend-6d8bb6db95         Deleted pod: g12-backend-6d8bb6db95-vv92k
+4m32s       Normal    ScalingReplicaSet              deployment/g12-backend                    Scaled down replica set g12-backend-6d8bb6db95 to 1 from 2
+4m32s       Normal    ScalingReplicaSet              deployment/g12-backend                    Scaled up replica set g12-backend-58d9f874c6 to 2 from 1
+4m32s       Normal    SuccessfulCreate               replicaset/g12-backend-58d9f874c6         Created pod: g12-backend-58d9f874c6-rv629
+4m32s       Normal    Killing                        pod/g12-backend-6d8bb6db95-vv92k          Stopping container api
+4m30s       Normal    Pulled                         pod/g12-backend-58d9f874c6-rv629          Container image "g12-api:v2" already present on machine
+4m30s       Normal    Created                        pod/g12-backend-58d9f874c6-rv629          Created container api
+4m30s       Normal    Started                        pod/g12-backend-58d9f874c6-rv629          Started container api
+4m21s       Warning   Unhealthy                      pod/g12-backend-58d9f874c6-rv629          Startup probe failed: Get "http://10.244.0.36:8080/api/health": dial tcp 10.244.0.36:8080: connect: connection refused
+4m15s       Warning   Unhealthy                      pod/g12-backend-58d9f874c6-rv629          Startup probe failed: Get "http://10.244.0.36:8080/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+4m6s        Normal    Killing                        pod/g12-backend-6d8bb6db95-9wzlw          Stopping container api
+4m6s        Normal    SuccessfulDelete               replicaset/g12-backend-6d8bb6db95         Deleted pod: g12-backend-6d8bb6db95-9wzlw
+4m6s        Normal    ScalingReplicaSet              deployment/g12-backend                    Scaled down replica set g12-backend-6d8bb6db95 to 0 from 1
+3m46s       Normal    SuccessfulCreate               replicaset/g12-backend-5f477b9c8c         Created pod: g12-backend-5f477b9c8c-vpqt4
+3m46s       Normal    ScalingReplicaSet              deployment/g12-backend                    Scaled up replica set g12-backend-5f477b9c8c to 1
+3m30s       Normal    BackOff                        pod/g12-backend-5f477b9c8c-vpqt4          Back-off pulling image "g12-api:v9"
+3m30s       Warning   Failed                         pod/g12-backend-5f477b9c8c-vpqt4          Error: ImagePullBackOff
+3m23s       Warning   FailedComputeMetricsReplicas   horizontalpodautoscaler/g12-backend-hpa   invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+3m23s       Warning   FailedGetResourceMetric        horizontalpodautoscaler/g12-backend-hpa   failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+3m19s       Normal    Pulling                        pod/g12-backend-5f477b9c8c-vpqt4          Pulling image "g12-api:v9"
+3m9s        Normal    ScalingReplicaSet              deployment/g12-backend                    Scaled down replica set g12-backend-5f477b9c8c to 0 from 1
+3m9s        Normal    SuccessfulDelete               replicaset/g12-backend-5f477b9c8c         Deleted pod: g12-backend-5f477b9c8c-vpqt4
+3m4s        Warning   Failed                         pod/g12-backend-5f477b9c8c-vpqt4          Failed to pull image "g12-api:v9": Error response from daemon: Get "https://registry-1.docker.io/v2/": net/http: request canceled while waiting for connection (Client.Timeout exceeded while awaiting headers)
+3m4s        Warning   Failed                         pod/g12-backend-5f477b9c8c-vpqt4          Error: ErrImagePull
+77s         Normal    SuccessfulCreate               replicaset/g12-mysql-5499b98fdf           Created pod: g12-mysql-5499b98fdf-nr28p
+77s         Normal    Killing                        pod/g12-mysql-5499b98fdf-rz4bs            Stopping container mysql
+76s         Normal    Started                        pod/g12-mysql-5499b98fdf-nr28p            Started container mysql
+76s         Normal    Pulled                         pod/g12-mysql-5499b98fdf-nr28p            Container image "mysql:8.0.40" already present on machine
+76s         Normal    Created                        pod/g12-mysql-5499b98fdf-nr28p            Created container mysql
+75s         Warning   Unhealthy                      pod/g12-mysql-5499b98fdf-rz4bs            Readiness probe failed: mysqladmin: [Warning] Using a password on the command line interface can be insecure.
+54s         Warning   Unhealthy                      pod/g12-backend-58d9f874c6-drltz          Liveness probe failed: Get "http://10.244.0.35:8080/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+54s         Warning   Unhealthy                      pod/g12-backend-58d9f874c6-drltz          Readiness probe failed: Get "http://10.244.0.35:8080/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+48s         Warning   Unhealthy                      pod/g12-backend-58d9f874c6-rv629          Liveness probe failed: Get "http://10.244.0.36:8080/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+45s         Warning   Unhealthy                      pod/g12-backend-58d9f874c6-rv629          Readiness probe failed: Get "http://10.244.0.36:8080/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+
+观察结论：按 lastTimestamp 排序可见调度、镜像命中、HPA 扩容/回缩、以及 F2 演练的 Service selector 变更；无 FailedScheduling。

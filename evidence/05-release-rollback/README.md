@@ -1,5 +1,10 @@
 # evidence/05-release-rollback
 
+> **2026-12-18 更新（本轮交付版本）**：正式证据在 `g12/`，均为 minikube（K8s v1.31.0）真实采集：
+> - `g12/01-rollout-v2.txt`：v1→v2 滚动发布，含变更前/中/后 Pod 与 RS、`rollout status`、`rollout history`、发布后健康接口 200
+> - `g12/02-bad-release-and-undo.txt`：异常发布（`g12-api:v9` 不存在）→ `ImagePullBackOff` + Events → `rollout undo` → 恢复；含"业务未中断"证据（旧副本仍在 Endpoints）
+> - 旧的 `zjx/`、`lqk/` 已移入 `archive-old-naming/`（当时 Namespace 为旧的 lecture-sign-platform）
+
 > 发布 / 异常发布 / 回滚。要求：每人独立跑一遍，答辩会随机让人复述命令序列。
 > 本目录下按人分目录，各交各的。
 

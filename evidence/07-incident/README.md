@@ -1,5 +1,11 @@
 # evidence/07-incident
 
+> **2026-12-18 更新（本轮交付版本）**：工单 INC-G12-001（F2）的正式证据在 `g12/`：
+> - `g12/01-inject-and-symptom.txt`：注入 selector typo → Ingress 侧 **503**、Endpoints `<none>`、Pod 仍 Running
+> - `g12/02-fix-and-recover.txt`：patch 回 selector → Endpoints 恢复、`/api/health` 200、经 Ingress 登录拿到 JWT
+> - 旧的 `zjx/` 已移入 `archive-old-naming/`（旧 Namespace + 旧编号 INC-LSP-001）
+> - 七段式正文见 `docs/incident-record.md`，附录 D 是本轮 minikube 现场时间线
+
 > 故障演练证据。工单见 `docs/incident-record.md`（INC-G12-001｜F2 服务路由故障）。
 > F2 的定义：**Service 的 selector 与 Pod 标签不一致**，导致 Endpoints 为空，
 > 请求无处可去。本项目已按工单在真实集群完整复现并修复。

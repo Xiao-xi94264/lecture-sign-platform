@@ -1,0 +1,87 @@
+# 证据：Backend 从 g12-api:v1 滚动发布到 g12-api:v2
+# 来源命令：kubectl -n enterprise-g12 set image / rollout status / rollout history / get rs
+# 采集时间：2026-12-18 01:20:00  执行者：lhg  context：minikube
+# ---------------------------------------------------------------
+## [1] 变更前：Deployment / ReplicaSet / Pod
+NAME          READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES       SELECTOR
+g12-backend   2/2     2            2           38m   api          g12-api:v1   app.kubernetes.io/name=g12-backend
+
+NAME                      DESIRED   CURRENT   READY   AGE
+g12-backend-6d8bb6db95    2         2         2       38m
+g12-frontend-6ccdb4ddb5   2         2         2       38m
+g12-mysql-5499b98fdf      1         1         1       38m
+
+NAME                           READY   STATUS    RESTARTS   AGE   IP            NODE       NOMINATED NODE   READINESS GATES
+g12-backend-6d8bb6db95-9wzlw   1/1     Running   0          37m   10.244.0.20   minikube   <none>           <none>
+g12-backend-6d8bb6db95-vv92k   1/1     Running   0          37m   10.244.0.21   minikube   <none>           <none>
+
+## [2] 执行发布：kubectl set image deployment/g12-backend api=g12-api:v2
+$ kubectl -n enterprise-g12 set image deployment/g12-backend api=g12-api:v2
+deployment.apps/g12-backend image updated
+
+## [3] 观察滚动：kubectl rollout status（maxSurge=1 / maxUnavailable=0，先起新再摘旧）
+Waiting for deployment "g12-backend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "g12-backend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "g12-backend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "g12-backend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "g12-backend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "g12-backend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "g12-backend" rollout to finish: 1 old replicas are pending termination...
+deployment "g12-backend" successfully rolled out
+
+## [4] 变更后：Pod 与 ReplicaSet（旧 RS 缩到 0，新 RS 接手）
+NAME                           READY   STATUS        RESTARTS   AGE   IP            NODE       NOMINATED NODE   READINESS GATES
+g12-backend-58d9f874c6-drltz   1/1     Running       0          51s   10.244.0.35   minikube   <none>           <none>
+g12-backend-58d9f874c6-rv629   1/1     Running       0          26s   10.244.0.36   minikube   <none>           <none>
+g12-backend-6d8bb6db95-9wzlw   1/1     Terminating   0          37m   10.244.0.20   minikube   <none>           <none>
+
+NAME                      DESIRED   CURRENT   READY   AGE
+g12-backend-58d9f874c6    2         2         2       51s
+g12-backend-6d8bb6db95    0         0         0       39m
+g12-frontend-6ccdb4ddb5   2         2         2       39m
+g12-mysql-5499b98fdf      1         1         1       39m
+
+## [5] 发布历史：kubectl rollout history
+deployment.apps/g12-backend 
+REVISION  CHANGE-CAUSE
+1         <none>
+2         <none>
+
+
+deployment.apps/g12-backend with revision #2
+Pod Template:
+  Labels:	app.kubernetes.io/name=g12-backend
+	app.kubernetes.io/part-of=g12
+	pod-template-hash=58d9f874c6
+  Containers:
+   api:
+    Image:	g12-api:v2
+    Port:	8080/TCP (http)
+    Host Port:	0/TCP (http)
+    Limits:
+      cpu:	1
+      memory:	1Gi
+    Requests:
+      cpu:	250m
+      memory:	512Mi
+    Liveness:	http-get http://:http/api/health delay=40s timeout=3s period=20s #success=1 #failure=3
+    Readiness:	http-get http://:http/api/health delay=10s timeout=3s period=10s #success=1 #failure=3
+    Startup:	http-get http://:http/api/health delay=0s timeout=1s period=5s #success=1 #failure=30
+    Environment Variables from:
+      g12-config	ConfigMap	Optional: false
+      g12-secret	Secret	Optional: false
+    Environment:
+      DB_HOST:	g12-mysql
+      DB_PORT:	3306
+      DB_NAME:	ctts_g12
+      TZ:	Asia/Shanghai
+      JAVA_OPTS:	-XX:MaxRAMPercentage=75.0 -Duser.timezone=Asia/Shanghai
+    Mounts:	<none>
+  Volumes:	<none>
+  Node-Selectors:	<none>
+  Tolerations:	<none>
+
+
+## [6] 服务仍可用：经 Service DNS 访问 /api/health
+{"code":0,"msg":"成功","data":{"service":"lecture-sign-platform-backend","time":"2026-12-18 01:20:53","database":"UP","redis":"DOWN"}}
+

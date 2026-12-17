@@ -1,0 +1,72 @@
+# 证据：一次异常发布（g12-api:v9 不存在的镜像标签）与 kubectl rollout undo 回滚
+# 来源命令：kubectl set image / get pods / describe pod / get events / rollout status / rollout undo / rollout history
+# 采集时间：2026-12-18 01:21:11  执行者：lhg  context：minikube
+# ---------------------------------------------------------------
+## [1] 注入异常发布：把镜像改成仓库里不存在的 g12-api:v9
+deployment.apps/g12-backend image updated
+
+## [2] 观察：rollout status 卡住（新 Pod 永远不 Ready，maxUnavailable=0 保住旧副本继续服务）
+Waiting for deployment "g12-backend" rollout to finish: 1 out of 2 new replicas have been updated...
+error: timed out waiting for the condition
+
+NAME                           READY   STATUS             RESTARTS   AGE    IP            NODE       NOMINATED NODE   READINESS GATES
+g12-backend-58d9f874c6-drltz   1/1     Running            0          106s   10.244.0.35   minikube   <none>           <none>
+g12-backend-58d9f874c6-rv629   1/1     Running            0          81s    10.244.0.36   minikube   <none>           <none>
+g12-backend-5f477b9c8c-vpqt4   0/1     ImagePullBackOff   0          35s    10.244.0.37   minikube   <none>           <none>
+
+## [3] 日志/Events 证据：describe 失败 Pod（Failed to pull image）
+bad pod=g12-backend-5f477b9c8c-vpqt4
+
+    Image:          g12-api:v9
+    State:          Waiting
+      Reason:       ImagePullBackOff
+Events:
+  Type     Reason     Age               From               Message
+  Warning  Failed     19s               kubelet            spec.containers{api}: Failed to pull image "g12-api:v9": Error response from daemon: Get "https://registry-1.docker.io/v2/": net/http: request canceled while waiting for connection (Client.Timeout exceeded while awaiting headers)
+  Warning  Failed     19s               kubelet            spec.containers{api}: Error: ErrImagePull
+  Normal   BackOff    19s               kubelet            spec.containers{api}: Back-off pulling image "g12-api:v9"
+  Warning  Failed     19s               kubelet            spec.containers{api}: Error: ImagePullBackOff
+
+
+## [4] 集群事件（按时间排序，只看 backend）
+
+56s         Normal    Killing                        pod/g12-backend-6d8bb6db95-9wzlw          Stopping container api
+36s         Normal    ScalingReplicaSet              deployment/g12-backend                    Scaled up replica set g12-backend-5f477b9c8c to 1
+36s         Normal    SuccessfulCreate               replicaset/g12-backend-5f477b9c8c         Created pod: g12-backend-5f477b9c8c-vpqt4
+20s         Warning   Failed                         pod/g12-backend-5f477b9c8c-vpqt4          Error: ImagePullBackOff
+20s         Normal    BackOff                        pod/g12-backend-5f477b9c8c-vpqt4          Back-off pulling image "g12-api:v9"
+20s         Warning   Failed                         pod/g12-backend-5f477b9c8c-vpqt4          Error: ErrImagePull
+20s         Warning   Failed                         pod/g12-backend-5f477b9c8c-vpqt4          Failed to pull image "g12-api:v9": Error response from daemon: Get "https://registry-1.docker.io/v2/": net/http: request canceled while waiting for connection (Client.Timeout exceeded while awaiting headers)
+13s         Warning   FailedComputeMetricsReplicas   horizontalpodautoscaler/g12-backend-hpa   invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+13s         Warning   FailedGetResourceMetric        horizontalpodautoscaler/g12-backend-hpa   failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+9s          Normal    Pulling                        pod/g12-backend-5f477b9c8c-vpqt4          Pulling image "g12-api:v9"
+
+
+## [5] 业务影响：Service 仍有 2 个旧副本 Endpoint，业务未中断（发布策略的效果）
+NAME          ENDPOINTS                           AGE
+g12-backend   10.244.0.35:8080,10.244.0.36:8080   40m
+
+{"code":0,"msg":"成功","data":{"service":"lecture-sign-platform-backend","time":"2026-12-18 01:21:48","database":"UP","redis":"DOWN"}}
+
+## [6] 最小修复：kubectl rollout undo 回到上一版（g12-api:v2）
+Warning: resource deployments/g12-backend was previously managed with 'kubectl apply'. Rolling back will not update the kubectl.kubernetes.io/last-applied-configuration annotation, which may cause unexpected behavior on future 'kubectl apply' operations. Consider using 'kubectl apply' with your previous configuration file instead.
+deployment.apps/g12-backend rolled back
+
+deployment "g12-backend" successfully rolled out
+
+## [7] 恢复验证：Pod 全 Ready、镜像回到 v2、历史可追溯
+NAME                           READY   STATUS        RESTARTS   AGE    IP            NODE       NOMINATED NODE   READINESS GATES
+g12-backend-58d9f874c6-drltz   1/1     Running       0          108s   10.244.0.35   minikube   <none>           <none>
+g12-backend-58d9f874c6-rv629   1/1     Running       0          83s    10.244.0.36   minikube   <none>           <none>
+g12-backend-5f477b9c8c-vpqt4   0/1     Terminating   0          37s    10.244.0.37   minikube   <none>           <none>
+
+NAME          READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES       SELECTOR
+g12-backend   2/2     2            2           40m   api          g12-api:v2   app.kubernetes.io/name=g12-backend
+
+deployment.apps/g12-backend 
+REVISION  CHANGE-CAUSE
+1         <none>
+3         <none>
+4         <none>
+
+

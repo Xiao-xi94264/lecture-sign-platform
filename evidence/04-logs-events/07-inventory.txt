@@ -1,0 +1,26 @@
+=========== 证据头部 ===========
+来源命令：kubectl -n enterprise-g12 get deployment,service,endpoints,pvc
+采集时间：2026-12-18 01:24:58    
+执行者：蓝华贵@blueDell
+上下文：kubectl config current-context = minikube
+=================================
+
+NAME                           READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/g12-backend    2/2     2            2           43m
+deployment.apps/g12-frontend   2/2     2            2           43m
+deployment.apps/g12-mysql      1/1     1            1           43m
+
+NAME                   TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)    AGE
+service/g12-backend    ClusterIP   10.104.116.136   <none>        8080/TCP   43m
+service/g12-frontend   ClusterIP   10.97.177.41     <none>        80/TCP     43m
+service/g12-mysql      ClusterIP   10.110.213.12    <none>        3306/TCP   43m
+
+NAME                     ENDPOINTS                           AGE
+endpoints/g12-backend    10.244.0.35:8080,10.244.0.36:8080   43m
+endpoints/g12-frontend   10.244.0.22:80,10.244.0.23:80       43m
+endpoints/g12-mysql      10.244.0.38:3306                    43m
+
+NAME                                   STATUS   VOLUME         CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/g12-mysql-data   Bound    g12-mysql-pv   5Gi        RWO            g12-manual     <unset>                 43m
+
+观察结论：三个 Service 的 Endpoints 均非空，PVC 为 Bound；对象与 k8s/ 目录清单一一对应。

@@ -1,0 +1,14 @@
+=========== 证据头部 ===========
+来源命令：kubectl -n enterprise-g12 logs deploy/g12-backend --previous --tail=50
+采集时间：2026-12-18 01:24:59    
+执行者：蓝华贵@blueDell
+上下文：kubectl config current-context = minikube
+=================================
+
+Found 2 pods, using pod/g12-backend-58d9f874c6-drltz
+Error from server (BadRequest): previous terminated container "api" in pod "g12-backend-58d9f874c6-drltz" not found
+
+观察结论：若上方为 'previous terminated container ... not found'，说明该 Pod 无重启历史，
+不存在上一个容器实例，因此没有 --previous 日志可采集；这不是缺项，原因见本目录 README 第二节。
+
+观察结论：返回 previous terminated container not found，即当前 Pod 无重启历史，故不存在 --previous 日志；这是如实记录，不是漏采。

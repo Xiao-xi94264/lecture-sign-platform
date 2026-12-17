@@ -55,3 +55,4 @@ id	status	capacity	reg	chk
 id	real_name	hex_utf8
 1001	系统管理员	E7B3BBE7BB9FE7AEA1E79086E59198
 1009	赵伟	E8B5B5E4BC9F
+（历史证据：采集于 2026-12-09，库名为项目前身 lecture-sign-platform；2026-12-18 空库重建 ctts_g12 的自洽性结论见 README 5.1 节与 03-k8s-deploy/11-persistence.txt）

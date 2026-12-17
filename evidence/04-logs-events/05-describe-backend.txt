@@ -1,0 +1,139 @@
+=========== 证据头部 ===========
+来源命令：kubectl -n enterprise-g12 describe pod -l app.kubernetes.io/name=g12-backend
+采集时间：2026-12-18 01:24:56    
+执行者：蓝华贵@blueDell
+上下文：kubectl config current-context = minikube
+=================================
+
+Name:             g12-backend-58d9f874c6-drltz
+Namespace:        enterprise-g12
+Priority:         0
+Service Account:  default
+Node:             minikube/192.168.49.2
+Start Time:       Fri, 18 Dec 2026 01:20:01 +0800
+Labels:           app.kubernetes.io/name=g12-backend
+                  app.kubernetes.io/part-of=g12
+                  pod-template-hash=58d9f874c6
+Annotations:      <none>
+Status:           Running
+IP:               10.244.0.35
+IPs:
+  IP:           10.244.0.35
+Controlled By:  ReplicaSet/g12-backend-58d9f874c6
+Containers:
+  api:
+    Container ID:   docker://53fea89c2c24c64757f94cdd25f13da90bc03a3f5f38d6c12d09646586418386
+    Image:          g12-api:v2
+    Image ID:       docker://sha256:91f7bb184c982fe825f7ef9c5c664284936e84082dc3e99df2b7976eaf33a649
+    Port:           8080/TCP (http)
+    Host Port:      0/TCP (http)
+    State:          Running
+      Started:      Fri, 18 Dec 2026 01:20:02 +0800
+    Ready:          True
+    Restart Count:  0
+    Limits:
+      cpu:     1
+      memory:  1Gi
+    Requests:
+      cpu:      250m
+      memory:   512Mi
+    Liveness:   http-get http://:http/api/health delay=40s timeout=3s period=20s #success=1 #failure=3
+    Readiness:  http-get http://:http/api/health delay=10s timeout=3s period=10s #success=1 #failure=3
+    Startup:    http-get http://:http/api/health delay=0s timeout=1s period=5s #success=1 #failure=30
+    Environment Variables from:
+      g12-config  ConfigMap  Optional: false
+      g12-secret  Secret     Optional: false
+    Environment:
+      DB_HOST:    g12-mysql
+      DB_PORT:    3306
+      DB_NAME:    ctts_g12
+      TZ:         Asia/Shanghai
+      JAVA_OPTS:  -XX:MaxRAMPercentage=75.0 -Duser.timezone=Asia/Shanghai
+    Mounts:
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-pfk5n (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       True 
+  ContainersReady             True 
+  PodScheduled                True 
+Volumes:
+  kube-api-access-pfk5n:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Burstable
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+
+
+Name:             g12-backend-58d9f874c6-rv629
+Namespace:        enterprise-g12
+Priority:         0
+Service Account:  default
+Node:             minikube/192.168.49.2
+Start Time:       Fri, 18 Dec 2026 01:20:26 +0800
+Labels:           app.kubernetes.io/name=g12-backend
+                  app.kubernetes.io/part-of=g12
+                  pod-template-hash=58d9f874c6
+Annotations:      <none>
+Status:           Running
+IP:               10.244.0.36
+IPs:
+  IP:           10.244.0.36
+Controlled By:  ReplicaSet/g12-backend-58d9f874c6
+Containers:
+  api:
+    Container ID:   docker://584585c190b42485236094bd5530bf3cddfad2461950cfb9a99d9ecfe23fbb1b
+    Image:          g12-api:v2
+    Image ID:       docker://sha256:91f7bb184c982fe825f7ef9c5c664284936e84082dc3e99df2b7976eaf33a649
+    Port:           8080/TCP (http)
+    Host Port:      0/TCP (http)
+    State:          Running
+      Started:      Fri, 18 Dec 2026 01:20:28 +0800
+    Ready:          True
+    Restart Count:  0
+    Limits:
+      cpu:     1
+      memory:  1Gi
+    Requests:
+      cpu:      250m
+      memory:   512Mi
+    Liveness:   http-get http://:http/api/health delay=40s timeout=3s period=20s #success=1 #failure=3
+    Readiness:  http-get http://:http/api/health delay=10s timeout=3s period=10s #success=1 #failure=3
+    Startup:    http-get http://:http/api/health delay=0s timeout=1s period=5s #success=1 #failure=30
+    Environment Variables from:
+      g12-config  ConfigMap  Optional: false
+      g12-secret  Secret     Optional: false
+    Environment:
+      DB_HOST:    g12-mysql
+      DB_PORT:    3306
+      DB_NAME:    ctts_g12
+      TZ:         Asia/Shanghai
+      JAVA_OPTS:  -XX:MaxRAMPercentage=75.0 -Duser.timezone=Asia/Shanghai
+    Mounts:
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-xxqhs (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       True 
+  ContainersReady             True 
+  PodScheduled                True 
+Volumes:
+  kube-api-access-xxqhs:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Burstable
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+
+观察结论：startup/readiness/liveness 三个探针都指向 /api/health；requests 250m/512Mi、limits 1C/1Gi 生效；环境变量来自 g12-config 与 g12-secret（值不落盘）。

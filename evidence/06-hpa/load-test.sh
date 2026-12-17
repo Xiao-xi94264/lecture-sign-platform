@@ -5,7 +5,7 @@
 # 用法：./load-test.sh [URL] [CONCURRENCY] [REQUESTS]
 set -u
 
-URL="${1:-http://lecture-sign-platform.course.local/api/health}"
+URL="${1:-http://g12.course.local/api/health}"
 CONCURRENCY="${2:-50}"
 REQUESTS="${3:-2000}"
 OUT="$(dirname "$0")/05-load-output.txt"

@@ -379,3 +379,22 @@ kubectl -n enterprise-g12 rollout undo deploy/g12-backend --to-revision=1
 | HPA 一直 `<unknown>` | metrics-server 没装或没就绪。本项目清单 `k8s/addons/metrics-server.yaml` 已带 `--kubelet-insecure-tls`，apply 后等 1–2 分钟再 `kubectl top pods` |
 | `Endpoints` 为空 | Service 的 selector 与 Pod 标签不匹配（本组 F2 演练点），`kubectl get pod --show-labels` 对比 |
 | 中文目录在 `git status` 里显示成 `\350\257...` | 执行 `git config --global core.quotepath false` |
+
+---
+
+## 交付状态（2026-12-18 本轮实测，可作为答辩索引）
+
+| 验收项 | 现状 | 证据 |
+|---|---|---|
+| 镜像多阶段 + 版本标签 | `g12-api:v1`（602MB，maven→JRE21）、`g12-web:v1`（75.7MB，node→nginx），无 latest，Dockerfile 内无密码 | `evidence/01-image/01-images-list.txt` |
+| compose 三服务 | mysql / backend / frontend 全 healthy，**只发布前端端口**（本机用 18080） | `evidence/02-compose/01~04` |
+| compose 数据持久化 | 删 MySQL 容器重建后标记行与 3575 个座位不变 | `evidence/02-compose/04-volume-persistence.txt` |
+| K8s 必交资源 | dry-run 18 个资源通过；PVC `Bound`、三 Service `Endpoints` 非空、Ingress 200、HPA 生效 | `evidence/03-k8s-deploy/01~11` |
+| 空库可复现 | 新库灌 `schema.sql` + `seed.sql`：16 张表全部 ≥10 行（venue_seat 3575） | `README.md` §5.1 |
+| 日志与 Events | 四类输出齐全，`--previous` 无历史的原因如实写明 | `evidence/04-logs-events/01~08` |
+| 发布与回滚 | v1→v2 成功；v9 异常发布 `ImagePullBackOff` 且业务未中断；`rollout undo` 恢复 | `evidence/05-release-rollback/g12/` |
+| HPA | 24 路并发 → 利用率 100%/60% → 副本 2→3（desired 4）→ 回缩 | `evidence/06-hpa/01-hpa-lifecycle.txt` |
+| F2 故障演练 | INC-G12-001：selector 打错 → Endpoints `<none>` → 503；patch 回 → 200 | `evidence/07-incident/g12/`、`docs/incident-record.md` |
+| 命名一致性 | Namespace `enterprise-g12`、服务 `g12-*`、库 `ctts_g12`、Host `g12.course.local`、镜像 `g12-*:v1` | `README.md` §4.1 |
+
+> 环境：minikube v1.34.0 / Kubernetes v1.31.0（docker driver），实测命令与踩坑见 `docs/runbook.md` 第 5 节。

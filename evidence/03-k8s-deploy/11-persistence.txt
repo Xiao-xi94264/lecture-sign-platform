@@ -1,0 +1,27 @@
+# 数据持久化验证：删除 MySQL Pod 后数据仍在（数据在 PV，不在容器层）
+# 来源命令：kubectl exec mysql / delete pod / get pods
+# 采集时间：2026-12-18 01:23:40  执行者：lhg  namespace：enterprise-g12
+# ---------------------------------------------------------------
+## [1] 删除前：Pod 名与三张关键表行数
+pod=g12-mysql-5499b98fdf-rz4bs
+registration	27
+venue_seat	3575
+sys_user	12
+
+## [2] 删除 Pod（Deployment 会重建，RWO PVC 保持绑定）
+pod "g12-mysql-5499b98fdf-rz4bs" deleted from enterprise-g12 namespace
+
+## [3] 重建后的新 Pod（UID/名字已变，证明是全新容器）
+NAME                         READY   STATUS    RESTARTS   AGE   IP            NODE       NOMINATED NODE   READINESS GATES
+g12-mysql-5499b98fdf-nr28p   1/1     Running   0          59s   10.244.0.38   minikube   <none>           <none>
+
+new pod=g12-mysql-5499b98fdf-nr28p
+## [4] 重建后：行数完全一致 → 数据落在 hostPath PV，容器重建不丢
+registration	27
+venue_seat	3575
+sys_user	12
+
+## [5] 卷仍 Bound 到同一个 PV
+NAME             STATUS   VOLUME         CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+g12-mysql-data   Bound    g12-mysql-pv   5Gi        RWO            g12-manual     <unset>                 43m
+

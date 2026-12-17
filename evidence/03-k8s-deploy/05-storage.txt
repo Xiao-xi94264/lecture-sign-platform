@@ -1,32 +1,31 @@
-采集时间：2026-12-10 00:21:24    
+# G12 集群部署证据（minikube v1.34.0 / Kubernetes v1.31.0 / docker driver）
+# 采集时间：2026-12-18 01:23:14  执行者：lhg
+# 全部命令均在 namespace enterprise-g12 下执行
+# ---------------------------------------------------------------
+## PV（静态卷 g12-mysql-pv，RWO，Retain，hostPath）
+NAME                                       CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS   CLAIM                                                   STORAGECLASS   VOLUMEATTRIBUTESCLASS   REASON   AGE
+g12-mysql-pv                               5Gi        RWO            Retain           Bound    enterprise-g12/g12-mysql-data                           g12-manual     <unset>                          42m
+pvc-eb6c8f1a-1d17-44de-8042-473f1b74c83c   5Gi        RWO            Delete           Bound    lecture-sign-platform/lecture-sign-platform-mysql-pvc   standard       <unset>                          11d
 
-===== PersistentVolume（静态 PV，Retain） =====
-NAME                             CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS   CLAIM                                                      STORAGECLASS                   VOLUMEATTRIBUTESCLASS   REASON   AGE
-lecture-sign-platform-mysql-pv   5Gi        RWO            Retain           Bound    lecture-sign-platform/data-lecture-sign-platform-mysql-0   lecture-sign-platform-manual   <unset>                          12m
+## PVC（必须 Bound）
+NAME             STATUS   VOLUME         CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+g12-mysql-data   Bound    g12-mysql-pv   5Gi        RWO            g12-manual     <unset>                 42m
 
-===== PersistentVolumeClaim（由 volumeClaimTemplates 生成） =====
-NAME                                 STATUS   VOLUME                           CAPACITY   ACCESS MODES   STORAGECLASS                   VOLUMEATTRIBUTESCLASS   AGE
-data-lecture-sign-platform-mysql-0   Bound    lecture-sign-platform-mysql-pv   5Gi        RWO            lecture-sign-platform-manual   <unset>                 11m
+## PVC 绑定明细
 
-===== PV ↔ PVC 绑定关系 =====
-lecture-sign-platform-mysql-pv  →  claim: lecture-sign-platform/data-lecture-sign-platform-mysql-0  status=Bound
-
-===== PVC 详情（卷名、容量、storageClass） =====
-Name:          data-lecture-sign-platform-mysql-0
-Namespace:     lecture-sign-platform
-StorageClass:  lecture-sign-platform-manual
+StorageClass:  g12-manual
 Status:        Bound
-Volume:        lecture-sign-platform-mysql-pv
-Labels:        app.kubernetes.io/name=lecture-sign-platform-mysql
-               app.kubernetes.io/part-of=lecture-sign-platform
-Annotations:   pv.kubernetes.io/bind-completed: yes
-               pv.kubernetes.io/bound-by-controller: yes
-Finalizers:    [kubernetes.io/pvc-protection]
+Volume:        g12-mysql-pv
 Capacity:      5Gi
 Access Modes:  RWO
 VolumeMode:    Filesystem
-Used By:       lecture-sign-platform-mysql-0
-Events:        <none>
+Used By:       g12-mysql-5499b98fdf-rz4bs
+  Warning  ProvisioningFailed  42m   persistentvolume-controller  storageclass.storage.k8s.io "g12-manual" not found
 
-===== Node 上 hostPath 目录的实际属主 =====
-stat: cannot statx 'D:/App-Dowload/WorkBuddy/versions/5.12.3/resources/vendor/PortableGit/data/lecture-sign-platform/mysql': No such file or directory
+
+## 为什么策略必须是 Recreate：现行策略确认
+strategy=Recreate
+replicas=1
+volume=g12-mysql-data
+
+## 删 Pod 重建后的数据留存（详见 06-persistence）

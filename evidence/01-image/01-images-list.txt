@@ -1,35 +1,33 @@
-====================================================================
-I-1  镜像清单与体积（双镜像按合并后代码重建）
-====================================================================
-采集时间：2026-12-09 16:11
-仓库版本：efd2a57（feat/zjx-m2-closeout）
-来源命令：
-    docker images | grep lsp
-    docker image inspect lsp-api:v1 --format '{{.Config.User}} {{.Config.Entrypoint}}'
-    docker image inspect lsp-web:v1 --format '{{.Config.Entrypoint}}'
+# G12 镜像清单（多阶段构建产物，版本标签 v1，不使用 latest）
+# 采集时间：2026-12-18 01:25:45  执行者：lhg  主机：blueDell
+# 来源命令：docker images / docker inspect（只看 RepoDigests 与尺寸）
+# ---------------------------------------------------------------
+g12-api:v1  ID=38378490385c  size=602MB  created=46 minutes ago
+g12-web:v1  ID=f284ecc7170a  size=75.7MB  created=48 minutes ago
 
---------------------------------------------------------------------
-一、镜像清单
---------------------------------------------------------------------
-REPOSITORY                                           TAG                  IMAGE ID       CREATED             SIZE
-lsp-web                                              v1                   17d28cdd9ad3   About an hour ago   75.5MB
-lsp-api                                              v1                   127927ec0b0e   About an hour ago   542MB
+## 基础镜像与运行用户（后端 JRE 21 / 前端 Nginx alpine）
+api  base-image-layers=10  user=lsp  entrypoint=[sh -c exec java $JAVA_OPTS -jar /app/app.jar]  workdir=/app
 
---------------------------------------------------------------------
-二、关键配置
---------------------------------------------------------------------
-lsp-api:v1  User=lsp
-lsp-api:v1  Entrypoint=[sh -c exec java $JAVA_OPTS -jar /app/app.jar]
-lsp-api:v1  Healthcheck=[CMD-SHELL curl -fsS http://127.0.0.1:8080/api/health || exit 1]
-lsp-api:v1  BaseOS=ubuntu
-lsp-web:v1  Entrypoint=[/docker-entrypoint.sh]
-lsp-web:v1  Healthcheck=[CMD-SHELL wget -qO- http://127.0.0.1/healthz || exit 1]
+web  base-image-layers=11  user=  cmd=[nginx -g daemon off;]
 
---------------------------------------------------------------------
-三、观察结论
---------------------------------------------------------------------
-1. 后端镜像 542MB：多阶段构建，build 阶段 maven:3.9.9-eclipse-temurin-17 编译，
-   run 阶段 eclipse-temurin:17.0.13_11-jre-jammy，仅保留 JRE + jar。
-2. 前端镜像 75.5MB：node:22 构建 dist，nginx:alpine 托管，体积来自 nginx 基础层。
-3. 后端以非 root（uid/gid 1001）运行，入口为 sh -c 'exec java $JAVA_OPTS -jar /app/app.jar'，
-   用 exec 保证 java 成为 1 号进程，SIGTERM 能直达 JVM 触发优雅停机。
+## 多阶段构建证据：历史里能看到 maven 构建层与最终运行层分离（后端）
+
+ENTRYPOINT ["sh" "-c" "exec java $JAVA_OPTS -jar /app/app.jar"]
+COPY /build/target/lecture-sign-platform-backend.jar /app/app.jar # buildkit
+ENTRYPOINT ["/__cacert_entrypoint.sh"]
+COPY --chmod=755 entrypoint.sh /__cacert_entrypoint.sh # buildkit
+RUN /bin/sh -c set -eux;     ARCH="$(dpkg --print-architecture)";     case "${ARCH}" in        amd64)          ESUM='18f44fab9065217f3ba61d0eef8a7b5f3c3713aa7293001b0d4ac10ede3850f0';          BINARY_URL='https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_x64_linux_hotspot_21.0.13.1_2.tar.gz';          ;;        arm64)          ESUM='52bc58323d9266538a6361a3cf8365fc1186dd9510d7f33f623681c4aabb7e72';          BINARY_URL='https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_aarch64_linux_hotspot_21.0.13.1_2.tar.gz';          ;;        ppc64el)          ESUM='7fbeba1a2ba03533657bf16655e642de7b32c1bf074a3e2eb406f7cfc0f29a14';          BINARY_URL='https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_ppc64le_linux_hotspot_21.0.13.1_2.tar.gz';          ;;        s390x)          ESUM='bd196e3e017243173ad9a4fcf54abb5da91ebc9fca960578b1451dc6a3d6c48c';          BINARY_URL='https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_s390x_linux_hotspot_21.0.13.1_2.tar.gz';          ;;        *)          echo "Unsupported arch: ${ARCH}";          exit 1;          ;;     esac;     wget --progress=dot:giga -O /tmp/openjdk.tar.gz ${BINARY_URL};     wget --progress=dot:giga -O /tmp/openjdk.tar.gz.sig ${BINARY_URL}.sig;     export GNUPGHOME="$(mktemp -d)";     gpg --batch --keyserver keyserver.ubuntu.com --recv-keys 3B04D753C9050D9A5D343F39843C48A565F8F04B;     gpg --batch --verify /tmp/openjdk.tar.gz.sig /tmp/openjdk.tar.gz;     rm -rf "${GNUPGHOME}" /tmp/openjdk.tar.gz.sig;     echo "${ESUM} */tmp/openjdk.tar.gz" | sha256sum -c -;     mkdir -p "$JAVA_HOME";     tar --extract         --file /tmp/openjdk.tar.gz         --directory "$JAVA_HOME"         --strip-components 1         --no-same-owner     ;     rm -f /tmp/openjdk.tar.gz;     find "$JAVA_HOME/lib" -name '*.so' -exec dirname '{}' ';' | sort -u > /etc/ld.so.conf.d/docker-openjdk.conf;     ldconfig;     java -Xshare:dump; # buildkit
+
+
+## 前端同理（node 构建 → nginx 运行）
+
+CMD ["nginx" "-g" "daemon off;"]
+COPY /app/dist /usr/share/nginx/html # buildkit
+COPY nginx.conf /etc/nginx/conf.d/default.conf # buildkit
+RUN /bin/sh -c rm -rf /usr/share/nginx/html/* # buildkit
+RUN /bin/sh -c set -x     && apkArch="$(cat /etc/apk/arch)"     && nginxPackages="         nginx=${NGINX_VERSION}-r${PKG_RELEASE}         nginx-module-xslt=${NGINX_VERSION}-r${DYNPKG_RELEASE}         nginx-module-geoip=${NGINX_VERSION}-r${DYNPKG_RELEASE}         nginx-module-image-filter=${NGINX_VERSION}-r${DYNPKG_RELEASE}         nginx-module-njs=${NGINX_VERSION}.${NJS_VERSION}-r${NJS_RELEASE}     "     && apk add --no-cache --virtual .checksum-deps         openssl     && case "$apkArch" in         x86_64|aarch64)             apk add -X "https://nginx.org/packages/mainline/alpine/v$(egrep -o '^[0-9]+\.[0-9]+' /etc/alpine-release)/main" --no-cache $nginxPackages             ;;         *)             set -x             && tempDir="$(mktemp -d)"             && chown nobody:nobody $tempDir             && apk add --no-cache --virtual .build-deps                 gcc                 libc-dev                 make                 openssl-dev                 pcre2-dev                 zlib-dev                 linux-headers                 libxslt-dev                 gd-dev                 geoip-dev                 libedit-dev                 bash                 alpine-sdk                 findutils                 curl             && su nobody -s /bin/sh -c "                 export HOME=${tempDir}                 && cd ${tempDir}                 && curl -f -L -O https://github.com/nginx/pkg-oss/archive/${NGINX_VERSION}-${PKG_RELEASE}.tar.gz                 && PKGOSSCHECKSUM=\"5617feecfb441cd972b9ac51a2fd78384a3d2bde2f399163be0746d44ec8f7d8c47234af4f6b0012667c3d0446cced521f55f8f71254415e3766c2e3802bf960 *${NGINX_VERSION}-${PKG_RELEASE}.tar.gz\"                 && if [ \"\$(openssl sha512 -r ${NGINX_VERSION}-${PKG_RELEASE}.tar.gz)\" = \"\$PKGOSSCHECKSUM\" ]; then                     echo \"pkg-oss tarball checksum verification succeeded!\";                 else                     echo \"pkg-oss tarball checksum verification failed!\";                     exit 1;                 fi                 && tar xzvf ${NGINX_VERSION}-${PKG_RELEASE}.tar.gz                 && cd pkg-oss-${NGINX_VERSION}-${PKG_RELEASE}                 && cd alpine                 && make module-geoip module-image-filter module-njs module-xslt                 && apk index --allow-untrusted -o ${tempDir}/packages/alpine/${apkArch}/APKINDEX.tar.gz ${tempDir}/packages/alpine/${apkArch}/*.apk                 && abuild-sign -k ${tempDir}/.abuild/abuild-key.rsa ${tempDir}/packages/alpine/${apkArch}/APKINDEX.tar.gz                 "             && cp ${tempDir}/.abuild/abuild-key.rsa.pub /etc/apk/keys/             && apk del --no-network .build-deps             && apk add -X ${tempDir}/packages/alpine/ --no-cache $nginxPackages             ;;     esac     && apk del --no-network .checksum-deps     && if [ -n "$tempDir" ]; then rm -rf "$tempDir"; fi     && if [ -f "/etc/apk/keys/abuild-key.rsa.pub" ]; then rm -f /etc/apk/keys/abuild-key.rsa.pub; fi     && apk add --no-cache curl ca-certificates # buildkit
+CMD ["nginx" "-g" "daemon off;"]
+COPY 30-tune-worker-processes.sh /docker-entrypoint.d # buildkit
+COPY 20-envsubst-on-templates.sh /docker-entrypoint.d # buildkit
+
+
