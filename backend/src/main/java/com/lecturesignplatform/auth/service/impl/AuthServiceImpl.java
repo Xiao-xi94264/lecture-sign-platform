@@ -78,23 +78,24 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public UserVO register(RegisterDTO dto) {
-        // 查重必须用"含已删除"的 count：uk_username 不含 deleted 列，
-        // 用 BaseMapper 的查询会自动过滤 deleted=0，把已注销的同名账号当成"没人用"
-        if (userMapper.countByUsernameIncludeDeleted(dto.getUsername()) > 0) {
-            throw new BizException(ResultCode.USERNAME_DUPLICATE);
-        }
-        if (StringUtils.hasText(dto.getStudentNo())
-                && userMapper.countByStudentNoIncludeDeleted(dto.getStudentNo()) > 0) {
+        String studentNo = dto.getStudentNo().trim();
+
+        // 学号既是登录名又是学号，两个唯一键都要查：
+        // uk_username 与 uk_student_no 都不含 deleted 列，所以查重必须用"含已删除"的 count，
+        // 否则注销过的学号会被判为"没人用"，插入时撞唯一键，前端只看到"系统繁忙"
+        if (userMapper.countByUsernameIncludeDeleted(studentNo) > 0
+                || userMapper.countByStudentNoIncludeDeleted(studentNo) > 0) {
             throw new BizException(ResultCode.STUDENT_NO_DUPLICATE);
         }
 
         User user = new User();
-        user.setUsername(dto.getUsername());
+        // 学号即登录名：管理员核对时不需要再问"你的用户名是什么"，也避免同一个人注册出两个名字
+        user.setUsername(studentNo);
         user.setPassword(passwordEncoder.encode(dto.getPassword()));
         user.setRealName(dto.getRealName());
         // 角色固定为学生，不接受请求体传值，否则等于开放"注册成管理员"
         user.setRoleCode(Role.STUDENT.getCode());
-        user.setStudentNo(dto.getStudentNo());
+        user.setStudentNo(studentNo);
         user.setCollege(dto.getCollege());
         user.setClassName(dto.getClassName());
         user.setPhone(StringUtils.hasText(dto.getPhone()) ? dto.getPhone() : null);
@@ -102,7 +103,7 @@ public class AuthServiceImpl implements AuthService {
         user.setStatus(STATUS_ENABLED);
         userMapper.insert(user);
 
-        log.info("新用户注册 id={} username={}", user.getId(), user.getUsername());
+        log.info("新用户注册 id={} studentNo={}", user.getId(), studentNo);
         return UserVO.of(user);
     }
 

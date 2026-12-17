@@ -40,6 +40,8 @@ public enum ResultCode {
     USER_NOT_FOUND(10005, "用户不存在"),
     USERNAME_DUPLICATE(10006, "用户名已存在"),
     STUDENT_NO_DUPLICATE(10007, "该学号已被注册"),
+    PASSWORD_RESET_PENDING(10008, "已有待审核的重置申请，请等待管理员处理"),
+    PASSWORD_RESET_HANDLED(10009, "该申请已处理，请勿重复操作"),
     LECTURE_NOT_FOUND(11001, "讲座不存在"),
     LECTURE_STATUS_ILLEGAL(11002, "当前讲座状态不允许该操作"),
     LECTURE_TIME_CONFLICT(11003, "讲座时间与已有安排冲突"),
