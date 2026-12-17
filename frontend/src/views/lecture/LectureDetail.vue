@@ -111,12 +111,16 @@
         </div>
       </el-card>
 
-      <!-- 主办方 / 管理员视角：报名名单与候补入口（lqk 的候补页支持 ?lectureId=） -->
+      <!-- 主办方 / 管理员视角：直达签到核销（主办方）或报名与候补（管理员） -->
       <el-card v-if="canOperateLecture" shadow="never" class="section">
-        <template #header><span class="section-title">报名管理</span></template>
+        <template #header><span class="section-title">报名与签到</span></template>
         <div class="apply-row">
-          <el-button type="primary" plain @click="goWaitlist">进入报名管理</el-button>
-          <span class="sub">查看报名名单、候补队列、审核与名额转正</span>
+          <el-button type="primary" plain @click="goManageRegistrations">
+            {{ isAdmin ? '进入报名管理' : '开始签到' }}
+          </el-button>
+          <span class="sub">
+            {{ isAdmin ? '查看报名名单、候补队列、审核与名额转正' : '看报名名单，现场核销签到、标记听讲、处理未签到' }}
+          </span>
         </div>
       </el-card>
 
@@ -160,8 +164,8 @@ import { useUserStore } from '@/stores/user'
  * 三处跨域契约必须与 lqk 保持一致，改动前先对一下：
  *  1. 学生是否已报名没有专门接口，用 `GET /registrations/mine?lectureId=` 反查，
  *     并且要排除 CANCELLED —— 取消掉的记录还在库里，不过滤会显示成"已报名"；
- *  2. 报名管理入口跳 `/waitlist?lectureId=xxx`，lqk 的 WaitlistManage 已按这个
- *     query 参数接（他页面里写明"从讲座详情跳过来时带 ?lectureId=xxx"）；
+ *  2. 报名管理入口按角色分流：主办方跳 `/checkin?lectureId=xxx`（签到核销页，选中本场直接出名单），
+ *     管理员跳 `/waitlist?lectureId=xxx`（报名与候补总表）；两个页面都按 query 参数自动选中讲座；
  *  3. 签到码由后端按角色裁剪，前端只判断 signCode 是否存在，不自己判断角色。
  */
 
@@ -177,6 +181,7 @@ const error = ref(false)
 const errorText = ref('')
 
 const isStudent = computed(() => Number(userStore.roleCode) === 1)
+const isAdmin = computed(() => Number(userStore.roleCode) === 3)
 const canOperateLecture = computed(() =>
   canOperate(userStore.roleCode, userStore.userId, lecture.value)
 )
@@ -356,7 +361,18 @@ const copySignCode = async () => {
 /* ---------------- 导航 ---------------- */
 
 const goList = () => router.push('/lectures')
-const goWaitlist = () => router.push({ path: '/waitlist', query: { lectureId: id.value } })
+
+/**
+ * 报名管理入口按角色分流：
+ *  - 主办方 → /checkin（签到核销页，选中本场后直接出名单，可核销/听讲/未签到取消/候补转正）；
+ *    /waitlist 只对管理员开放（roles=[3]），主办方点过去会被守卫弹回首页，所以不能共用。
+ *  - 管理员 → /waitlist（跨讲座的候补与报名总表）。
+ */
+const goManageRegistrations = () =>
+  router.push({
+    path: isAdmin.value ? '/waitlist' : '/checkin',
+    query: { lectureId: id.value }
+  })
 const goMyRegistration = () => router.push(`/registrations/${myRegistration.value.id}`)
 
 /** 后端统一 `yyyy-MM-dd HH:mm:ss`，展示层只裁到分钟 */

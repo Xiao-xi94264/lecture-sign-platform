@@ -20,8 +20,9 @@ export default [
     path: '/waitlist',
     name: 'WaitlistManage',
     component: () => import('@/views/registration/WaitlistManage.vue'),
-    // 候补队列是「跨讲座」的全局视图（要挑讲座才能看），主办方只需要看自己那几场的到场率，
-    // 候补转正在签到核销里也能做，所以这里只留给管理员。
-    meta: { title: '候补与名额', group: '报名', icon: 'Sort', roles: [3] }
+    // 「报名与候补」：跨讲座的候补队列 + 报名总表（审核 / 未签到取消），只给管理员。
+    // 主办方自己的名单/核销/听讲在「签到核销」页按讲座看（/checkin?lectureId=），
+    // 那里一个页面就能完成，不需要看跨讲座的总表，也不该给他这个菜单。
+    meta: { title: '报名与候补', group: '报名', icon: 'Sort', roles: [3] }
   }
 ]

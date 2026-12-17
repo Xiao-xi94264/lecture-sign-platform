@@ -220,7 +220,7 @@ const studentEntries = [
  */
 const teacherEntries = [
   { path: '/lectures', title: '发起讲座', desc: '新建讲座、改时间、发布或截止', icon: Calendar },
-  { path: '/checkin', title: '开始签到', desc: '按签到码核销、批量签到', icon: Checked },
+  { path: '/checkin', title: '开始签到', desc: '选讲座看名单，核销签到 / 标记听讲 / 处理未签到', icon: Checked },
   { path: '/stats', title: '我的讲座出勤', desc: '报名/签到/到场率，只看自己名下', icon: DataAnalysis },
   { path: '/feedbacks', title: '我的评价', desc: '听众对我名下讲座的评分与评语', icon: ChatDotRound },
   { path: '/routes', title: '场地路线', desc: '检查疏散与洗手间路线是否畅通', icon: Guide }
@@ -232,7 +232,7 @@ const adminEntries = [
   { path: '/stats', title: '数据统计', desc: '饼图/条形图的全局视图', icon: DataAnalysis },
   { path: '/feedbacks', title: '评价管理', desc: '全站评价内容与评分', icon: ChatDotRound },
   { path: '/query', title: '按人检索', desc: '学号查参加、工号查举办', icon: Search },
-  { path: '/waitlist', title: '候补与名额', desc: '跨讲座的候补队列', icon: Sort },
+  { path: '/waitlist', title: '报名与候补', desc: '跨讲座的候补队列与报名总表', icon: Sort },
   { path: '/routes', title: '场地路线', desc: '安全进出与洗手间路线', icon: Guide }
 ]
 

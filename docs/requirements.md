@@ -189,6 +189,9 @@
 > 写链路已打通：`RegistrationReadPort` / `RegistrationTransitionPort` 的实现类落在 `registration/support/`，
 > 2026-12-09 全链路实测「报名 → 自助签到 → 标记听讲 → 提交评价」四步均 `code=0`，`status=EVALUATED`，
 > `status_log` 四条完整。证据见 `evidence/m2-e2e-checkin.md`。
+>
+> 2026-12-17 页面改造：签到核销页不再手填讲座 ID / 报名记录 ID，改为主办方「选讲座 → 报名名单（核销签到 / 标记听讲 / 未签到取消 / 候补转正）→ 本场签到流水」三步点选；学生端从「我的报名」下拉里选讲座再填签到码。
+> 报名列表的 `userName` 经新增的 `UserNamePort`（auth 域实现）批量回填，不再显示 `用户 #ID`。
 
 ### 4.5 评价（owner: lqk）
 
@@ -328,8 +331,8 @@ WAITLISTED ──转正──▶ REGISTERED ──签到──▶ CHECKED_IN ─
 | 讲座表单 | `views/lecture/LectureForm.vue` | 2/3 | ✅ 弹窗组件，非独立路由 |
 | 我的报名 | `views/registration/MyRegistration.vue` | 1/2/3 | ✅ |
 | 报名详情 | `views/registration/RegistrationDetail.vue` | 1/2/3 | ✅ |
-| 候补与名额管理 | `views/registration/WaitlistManage.vue` | 2/3 | ✅ |
-| 签到核销 | `views/checkin/Checkin.vue` | 1/2/3 | ✅ |
+| 报名与候补管理 | `views/registration/WaitlistManage.vue` | 3 | ✅ 管理员跨讲座视角 |
+| 签到核销 | `views/checkin/Checkin.vue` | 1/2/3 | ✅ 学生自助签到；主办方「选讲座 → 名单核销/听讲/未签到」三步式 |
 | 统计 | `views/stats/Stats.vue` | 2/3 | ✅ |
 | 我的评价 | `views/feedback/FeedbackMine.vue` | 1/2/3 | ✅ 三端各有可见范围 |
 | 按人检索 | `views/query/DataQuery.vue` | 3 | ✅ 学号查参加、工号查举办 |
@@ -355,9 +358,9 @@ WAITLISTED ──转正──▶ REGISTERED ──签到──▶ CHECKED_IN ─
 | `/home` | Home | 工作台 / 概览 / `[1,2,3]` | zjx |
 | `/lectures` | LectureList | 讲座列表 / 讲座 / `[1,2,3]` | zjx |
 | `/lectures/:id` | LectureDetail | 讲座详情 / 讲座 / `hidden` | zjx |
-| `/registrations` | MyRegistration | 我的报名 / 报名 / `[1,2,3]` | lhg |
-| `/registrations/:id` | RegistrationDetail | 报名详情 / `hidden` | lhg |
-| `/waitlist` | WaitlistManage | 候补与名额 / 报名 / `[2,3]` | lhg |
+| `/registrations` | MyRegistration | 我的报名 / 报名 / `[1]` | lhg |
+| `/registrations/:id` | RegistrationDetail | 报名详情 / `hidden` / `[1,2,3]` | lhg |
+| `/waitlist` | WaitlistManage | 报名与候补 / 报名 / `[3]` | lhg |
 | `/checkin` | Checkin | 签到核销 / 签到 / `[1,2,3]` | lqk |
 | `/stats` | Stats | 数据统计 / 统计 / `[2,3]` | lqk |
 | `/feedbacks` | FeedbackMine | 我的评价 / 评价 / `[1,2,3]` | lqk |

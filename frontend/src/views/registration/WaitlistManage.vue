@@ -15,7 +15,7 @@
       </div>
 
       <el-tabs v-model="activeTab" @tab-change="reload">
-        <el-tab-pane label="候补队列" name="waitlist">
+        <el-tab-pane label="候补队列（转正）" name="waitlist">
           <el-alert
             type="info"
             :closable="false"
@@ -47,7 +47,14 @@
           </PaginationTable>
         </el-tab-pane>
 
-        <el-tab-pane label="全部报名" name="all">
+        <el-tab-pane label="报名名单（审核 / 未签到取消）" name="all">
+          <el-alert
+            type="info"
+            :closable="false"
+            show-icon
+            title="这里处理异常分支：审核报名、未签到取消。现场核销签到、标记听讲请到「签到核销」页选讲座后操作。"
+            style="margin-bottom: 12px"
+          />
           <PaginationTable
             v-model:page="allQuery.page"
             v-model:page-size="allQuery.pageSize"
@@ -111,7 +118,7 @@ import {
 } from '@/api/registration'
 
 /**
- * 候补与名额管理（lhg）
+ * 报名与候补管理（lhg）
  * 两个视图：候补队列（负责转正）与全部报名（负责审核 / 未签到取消）。
  * 名额判断全部在后端：转正前会再查一次剩余名额，满了返回 20005，前端不做"看起来放得下"的猜测。
  */

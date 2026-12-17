@@ -22,6 +22,7 @@ import com.lecturesignplatform.common.result.PageVO;
 import com.lecturesignplatform.common.result.ResultCode;
 import com.lecturesignplatform.registration.support.LectureBrief;
 import com.lecturesignplatform.registration.support.LectureQueryPort;
+import com.lecturesignplatform.registration.support.UserNamePort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
@@ -31,6 +32,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -43,9 +46,8 @@ import java.util.Set;
  * <p>端口未接通时 {@code ObjectProvider#getIfAvailable()} 为 null，写链路抛 40002 业务提示，
  * 不抛 NPE、不返回 500；接通后业务规则与错误码分支即生效。</p>
  *
- * <p>学生昵称：签到表只存 {@code registration_id}，昵称需经报名/用户端口回填；
- * 用户只读端口尚未就绪，列表 {@code userName} 暂留空。按 {@code userId} 过滤已接通——
- * 经报名只读端口把用户映射成报名单 ID 后再下推 {@code IN} 条件。</p>
+ * <p>学生姓名：签到表只存 {@code registration_id}，列表的 {@code userName} 经报名只读端口
+ * 映射出 {@code userId} 后，再由 auth 域实现的 {@link UserNamePort} 批量回填（2026-12-17 接通）。</p>
  *
  * @author lqk
  */
@@ -61,6 +63,8 @@ public class CheckinRecordService {
     private final ObjectProvider<RegistrationReadPort> registrationReadPortProvider;
     private final ObjectProvider<RegistrationTransitionPort> registrationTransitionPortProvider;
     private final ObjectProvider<LectureQueryPort> lectureQueryPortProvider;
+    /** 姓名端口（auth 域实现）；未接通时列表 userName 留空，不阻断签到列表本身 */
+    private final ObjectProvider<UserNamePort> userNamePortProvider;
 
     /**
      * 签到记录分页，可按讲座过滤，按签到时间倒序。
@@ -95,7 +99,55 @@ public class CheckinRecordService {
         for (CheckinRecord record : page.getRecords()) {
             records.add(toVO(record));
         }
+        fillUserNames(records, page.getRecords());
         return PageVO.of(records, page.getTotal(), query.safePage(), query.safePageSize());
+    }
+
+    /**
+     * 回填签到流水的学生姓名：签到记录只有 registrationId，没有 userId，也没有姓名。
+     * 先经 {@link RegistrationReadPort#mapByIds} 批量拿报名摘要得到 userId，
+     * 再用 auth 域实现的 {@link UserNamePort} 一次 IN 查回姓名——两步都是批量的，不会 N+1。
+     * 任一端口未接通时静默跳过，前端有「—」兜底。
+     */
+    private void fillUserNames(List<CheckinRecordVO> records, List<CheckinRecord> entities) {
+        if (records.isEmpty()) {
+            return;
+        }
+        UserNamePort namePort = userNamePortProvider.getIfAvailable();
+        RegistrationReadPort readPort = registrationReadPortProvider.getIfAvailable();
+        if (namePort == null || readPort == null) {
+            return;
+        }
+        List<Long> registrationIds = entities.stream()
+                .map(CheckinRecord::getRegistrationId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (registrationIds.isEmpty()) {
+            return;
+        }
+        Map<Long, RegistrationBrief> briefs = readPort.mapByIds(registrationIds);
+        if (briefs == null || briefs.isEmpty()) {
+            return;
+        }
+        List<Long> userIds = briefs.values().stream()
+                .map(RegistrationBrief::userId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (userIds.isEmpty()) {
+            return;
+        }
+        Map<Long, String> names = namePort.findRealNames(userIds);
+        if (names == null || names.isEmpty()) {
+            return;
+        }
+        for (CheckinRecordVO vo : records) {
+            RegistrationBrief brief = briefs.get(vo.getRegistrationId());
+            if (brief != null && brief.userId() != null) {
+                vo.setUserName(names.get(brief.userId()));
+            }
+        }
     }
 
     /**

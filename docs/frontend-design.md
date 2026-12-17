@@ -103,7 +103,7 @@ const businessRoutes = Object.values(
 | `/lectures/:id` | LectureDetail | 讲座详情（hidden） | 1,2,3 | zjx |
 | `/registrations` | MyRegistration | 我的报名 / 报名 | 1,2,3 | lhg |
 | `/registrations/:id` | RegistrationDetail | 报名详情（hidden） | 1,2,3 | lhg |
-| `/waitlist` | WaitlistManage | 候补与名额 / 报名 | 2,3 | lhg |
+| `/waitlist` | WaitlistManage | 报名与候补 / 报名 | 3 | lhg |
 | `/checkin` | Checkin | 签到核销 / 签到 | 1,2,3 | lqk |
 | `/stats` | Stats | 数据统计 / 统计 | 2,3 | lqk |
 | `/profile` | Profile | 个人中心 / 账号（hidden） | 1,2,3 | lqk |

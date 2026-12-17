@@ -19,6 +19,7 @@ import com.lecturesignplatform.registration.support.CurrentUserResolver;
 import com.lecturesignplatform.registration.support.LectureBrief;
 import com.lecturesignplatform.registration.support.LectureQueryPort;
 import com.lecturesignplatform.registration.support.RegistrationErrorCodes;
+import com.lecturesignplatform.registration.support.UserNamePort;
 import com.lecturesignplatform.registration.vo.RegistrationDetailVO;
 import com.lecturesignplatform.registration.vo.RegistrationVO;
 import com.lecturesignplatform.registration.vo.StatusLogVO;
@@ -69,6 +70,8 @@ public class RegistrationService {
     private final RedisLock redisLock;
     /** 用 ObjectProvider 拿 lecture 端口：对方还没实现时不会启动失败，自动退回 mock */
     private final ObjectProvider<LectureQueryPort> lectureQueryPortProvider;
+    /** 同样用 ObjectProvider：auth 域的姓名端口没实现时列表只是不显示姓名，不影响启动 */
+    private final ObjectProvider<UserNamePort> userNamePortProvider;
 
     private final LectureQueryPort fallbackPort = new com.lecturesignplatform.registration.support.FallbackLectureQueryPort();
 
@@ -442,7 +445,37 @@ public class RegistrationService {
         for (Registration registration : records) {
             list.add(toVO(registration, briefs.get(registration.getLectureId()), waitlistAhead(registration)));
         }
+        fillUserNames(list);
         return PageVO.of(list, page.getTotal(), query.safePage(), query.safePageSize());
+    }
+
+    /**
+     * 回填真实姓名：走 {@link UserNamePort}（auth 域实现），不在报名域直接查 sys_user。
+     * 端口未实现时静默跳过，{@code userName} 保持 null，前端有「用户 #ID」兜底。
+     */
+    private void fillUserNames(List<RegistrationVO> list) {
+        UserNamePort port = userNamePortProvider.getIfAvailable();
+        if (port == null || list.isEmpty()) {
+            return;
+        }
+        List<Long> userIds = list.stream()
+                .map(RegistrationVO::getUserId)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .toList();
+        if (userIds.isEmpty()) {
+            return;
+        }
+        Map<Long, String> names = port.findRealNames(userIds);
+        if (names == null || names.isEmpty()) {
+            return;
+        }
+        for (RegistrationVO vo : list) {
+            String name = names.get(vo.getUserId());
+            if (name != null) {
+                vo.setUserName(name);
+            }
+        }
     }
 
     private RegistrationVO toVO(Registration registration, LectureBrief lecture, Integer waitlistAhead) {
