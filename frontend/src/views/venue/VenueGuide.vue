@@ -90,23 +90,40 @@
             <rect x="26" y="12" width="48" height="9" rx="2" class="map-stage" />
             <text x="50" y="18.2" class="map-stage-text">讲台 / 屏幕</text>
 
-            <!-- 座位区示意：三块区域，只是位置参照，不复刻真实排布 -->
-            <g class="map-zones">
-              <rect x="24" y="28" width="52" height="14" rx="2" />
+            <!-- 座位区示意：没算具体座位时只画三块区域作方位参照 -->
+            <g v-if="!seatRoute" class="map-zones">
+              <rect x="24" y="30" width="52" height="14" rx="2" />
               <rect x="24" y="46" width="52" height="18" rx="2" />
-              <rect x="24" y="68" width="52" height="12" rx="2" />
+              <rect x="24" y="66" width="52" height="16" rx="2" />
             </g>
-            <text x="50" y="36.5" class="map-zone-text">前区</text>
-            <text x="50" y="56.5" class="map-zone-text">中区</text>
-            <text x="50" y="75.5" class="map-zone-text">后区</text>
+            <g v-if="!seatRoute">
+              <text x="50" y="38.5" class="map-zone-text">前区</text>
+              <text x="50" y="56.5" class="map-zone-text">中区</text>
+              <text x="50" y="75.5" class="map-zone-text">后区</text>
+            </g>
 
-            <!-- 门：左上门/右下门/正门，仅作方位参照 -->
-            <g class="map-doors">
-              <rect x="4" y="80" width="4" height="10" rx="1" />
-              <rect x="92" y="78" width="4" height="12" rx="1" />
+            <!-- 算具体座位时画真实排布：rows × cols 个座位格，红点落在自己那一格上 -->
+            <g v-if="seatRoute" class="map-seat-grid">
+              <rect
+                v-for="cell in seatCells"
+                :key="cell.key"
+                :x="cell.x"
+                :y="cell.y"
+                :width="cell.w"
+                :height="cell.h"
+                rx="0.6"
+              />
             </g>
-            <text x="9" y="98" class="map-door-text">西门 / 正门</text>
-            <text x="70" y="98" class="map-door-text">东门 / 后门</text>
+
+            <!-- 门：西门/东门在左右墙上（y≈70），正门在后墙中间（y=92） -->
+            <g class="map-doors">
+              <rect x="4" y="64" width="4" height="12" rx="1" />
+              <rect x="92" y="64" width="4" height="12" rx="1" />
+              <rect x="46" y="90" width="8" height="4" rx="1" />
+            </g>
+            <text x="12" y="61" class="map-door-text">西门</text>
+            <text x="88" y="61" class="map-door-text">东门</text>
+            <text x="50" y="98.5" class="map-door-text">正门</text>
 
             <!-- 场地级路线（未指定座位时显示） -->
             <template v-if="!seatRoute">
@@ -230,7 +247,7 @@ import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Position } from '@element-plus/icons-vue'
 import EmptyState from '@/components/EmptyState.vue'
-import { getLectureVenue, getSeatRoute, getVenueRoutes, listVenues } from '@/api/venue'
+import { getLectureVenue, getSeatRoute, getVenue, getVenueRoutes, listVenues } from '@/api/venue'
 import { getMyRegistrations } from '@/api/registration'
 
 /**
@@ -264,6 +281,8 @@ const routeLectureId = ref(null)
 const seatNoInput = ref('')
 const seatRoute = ref(null)
 const seatRouteLoading = ref(false)
+/** 座位级模式下当前讲座所在场地（含 gridRows / gridCols，用来画真实座位网格） */
+const currentVenue = ref(null)
 
 const seatLines = computed(() =>
   seatRoute.value ? [seatRoute.value.entry, seatRoute.value.exit] : []
@@ -278,6 +297,43 @@ const seatPoint = computed(() => {
 const currentVenueName = computed(
   () => venues.value.find((item) => item.id === venueId.value)?.name || ''
 )
+
+/**
+ * 当前场地的真实排布（行×列），和后端 seatRoute 用的是同一套坐标常量：
+ * 座位区 x 24~76、y 30~82，讲台在上方，门在左右墙 y≈70 和后墙中间 y=92。
+ */
+const SEAT_LEFT = 24
+const SEAT_WIDTH = 52
+const SEAT_TOP = 30
+const SEAT_HEIGHT = 52
+
+const currentGrid = computed(() => {
+  // 座位级模式下场地可能不在下拉列表里（列表只给空闲教室），所以另存一份当前场地
+  const venue =
+    (seatRoute.value ? currentVenue.value : null) ||
+    venues.value.find((item) => item.id === venueId.value)
+  return { rows: Number(venue?.gridRows) || 0, cols: Number(venue?.gridCols) || 0 }
+})
+
+const seatCells = computed(() => {
+  const { rows, cols } = currentGrid.value
+  if (!rows || !cols) return []
+  const w = SEAT_WIDTH / cols
+  const h = SEAT_HEIGHT / rows
+  const cells = []
+  for (let r = 1; r <= rows; r += 1) {
+    for (let c = 1; c <= cols; c += 1) {
+      cells.push({
+        key: `${r}-${c}`,
+        x: (SEAT_LEFT + (c - 1) * w + 0.25).toFixed(2),
+        y: (SEAT_TOP + (r - 1) * h + 0.25).toFixed(2),
+        w: (w - 0.5).toFixed(2),
+        h: (h - 0.5).toFixed(2)
+      })
+    }
+  }
+  return cells
+})
 
 const shownRoutes = computed(() =>
   routes.value.filter((item) => visibleTypes.value.includes(item.routeType))
@@ -329,6 +385,12 @@ async function loadSeatRoute() {
     // 地图上的场地跟着讲座走，否则会出现"座位标记落在另一个场地的图上"
     const venue = await getLectureVenue(routeLectureId.value)
     if (venue) {
+      currentVenue.value =
+        venues.value.find((item) => item.id === venue.id) || (await getVenue(venue.id))
+      // 场地若不在下拉里（非空闲教室也可以有历史讲座），临时补进选项，避免选择框显示空白
+      if (currentVenue.value && !venues.value.some((item) => item.id === currentVenue.value.id)) {
+        venues.value = [...venues.value, currentVenue.value]
+      }
       venueId.value = venue.id
       routes.value = await getVenueRoutes(venue.id)
     }
@@ -341,6 +403,7 @@ async function loadSeatRoute() {
 
 function clearSeatRoute() {
   seatRoute.value = null
+  currentVenue.value = null
 }
 
 async function init() {
@@ -423,6 +486,12 @@ onMounted(init)
 
 .map-doors rect {
   fill: #a9c4e6;
+}
+
+.map-seat-grid rect {
+  fill: #eef3fb;
+  stroke: #dbe5f3;
+  stroke-width: 0.2;
 }
 
 .map-door-text {
