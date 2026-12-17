@@ -317,11 +317,11 @@ WAITLISTED ──转正──▶ REGISTERED ──签到──▶ CHECKED_IN ─
 
 ## 8 页面、路由与菜单
 
-### 8.1 页面清单（12 个视图文件 = 11 个路由页面 + 1 个弹窗组件）
+### 8.1 页面清单（19 个视图文件 = 18 个路由页面 + 1 个弹窗组件）
 
 | 页面 | 文件 | 可见角色 | 状态 |
 |---|---|---|---|
-| 登录 | `views/Login.vue` | 公开 | ✅ |
+| 登录（含注册 / 忘记密码） | `views/Login.vue` | 公开 | ✅ |
 | 工作台 | `views/Home.vue` | 1/2/3 | ✅ |
 | 讲座列表 | `views/lecture/LectureList.vue` | 1/2/3 | ✅ |
 | 讲座详情 | `views/lecture/LectureDetail.vue` | 1/2/3 | ✅ |
@@ -331,11 +331,19 @@ WAITLISTED ──转正──▶ REGISTERED ──签到──▶ CHECKED_IN ─
 | 候补与名额管理 | `views/registration/WaitlistManage.vue` | 2/3 | ✅ |
 | 签到核销 | `views/checkin/Checkin.vue` | 1/2/3 | ✅ |
 | 统计 | `views/stats/Stats.vue` | 2/3 | ✅ |
+| 我的评价 | `views/feedback/FeedbackMine.vue` | 1/2/3 | ✅ 三端各有可见范围 |
+| 按人检索 | `views/query/DataQuery.vue` | 3 | ✅ 学号查参加、工号查举办 |
+| 场地管理 | `views/venue/VenueList.vue` | 3 | ✅ |
+| 座位查看 | `views/venue/SeatViewer.vue` | 3 | ✅ 只读，管理员不选座 |
+| 选座位 | `views/venue/SeatPicker.vue` | 1 | ✅ 已占座位不可选 |
+| 场地路线 | `views/venue/VenueGuide.vue` | 1/2/3 | ✅ 按所持座位计算出入口 |
+| 密码重置审核 | `views/admin/PasswordReset.vue` | 3 | ✅ 审核通过后置初始密码 |
 | 个人中心 | `views/profile/Profile.vue` | 1/2/3 | ✅ 含修改密码 |
 | 404 | `views/NotFound.vue` | 公开 | ✅ |
 
 > 讲座表单不是独立页面：它由讲座列表（新建/编辑）与讲座详情（编辑）以 `v-model` 方式调起，
-> 因此不占路由。评价同样不建独立页面，以 `components/FeedbackPanel.vue` 挂在讲座详情页。
+> 因此不占路由。评价同样不建独立填写页，以 `components/FeedbackPanel.vue` 挂在讲座详情页；
+> `FeedbackMine.vue` 只是"查看我收到的评价 / 我写过的评价"的列表页。
 
 ### 8.2 路由表
 
@@ -352,6 +360,13 @@ WAITLISTED ──转正──▶ REGISTERED ──签到──▶ CHECKED_IN ─
 | `/waitlist` | WaitlistManage | 候补与名额 / 报名 / `[2,3]` | lhg |
 | `/checkin` | Checkin | 签到核销 / 签到 / `[1,2,3]` | lqk |
 | `/stats` | Stats | 数据统计 / 统计 / `[2,3]` | lqk |
+| `/feedbacks` | FeedbackMine | 我的评价 / 评价 / `[1,2,3]` | lqk |
+| `/query` | DataQuery | 按人检索 / 数据 / `[3]` | zjx |
+| `/venues` | VenueList | 场地管理 / 场地与座位 / `[3]` | lhg |
+| `/venue-seats` | SeatViewer | 座位查看 / 场地与座位 / `[3]` | lhg |
+| `/seats` | SeatPicker | 选座位 / 场地与座位 / `[1]` | lhg |
+| `/routes` | VenueGuide | 场地路线 / 场地与座位 / `[1,2,3]` | lhg |
+| `/admin/password-resets` | PasswordReset | 密码重置审核 / 系统管理 / `[3]` | zjx |
 | `/profile` | Profile | 个人中心 / 账号 / `hidden` | lqk |
 | `/:pathMatch(.*)*` | NotFound | 页面不存在 / `public: true` | zjx |
 
@@ -359,7 +374,7 @@ WAITLISTED ──转正──▶ REGISTERED ──签到──▶ CHECKED_IN ─
 > 这不是美观问题：报名页已有 `router.push('/lectures/' + lectureId)` 的跳转，
 > 前端路由若改成 `/lecture/detail/:id`，两处必然对不上，留下死链。
 
-### 8.3 复用组件（7 个）
+### 8.3 复用组件（8 个）
 
 | 组件 | owner | 契约 |
 |---|---|---|
@@ -367,6 +382,7 @@ WAITLISTED ──转正──▶ REGISTERED ──签到──▶ CHECKED_IN ─
 | `StatusTag.vue` | zjx | 按业务状态映射颜色，`kind` 切换讲座状态（数字码）与报名状态（枚举名）两套字典 |
 | `PaginationTable.vue` | lhg | 分页表格，**具名插槽**渲染列；错误态整体替换为 `el-result` + 重试 |
 | `FormDialog.vue` | lhg | 新增/编辑复用，`mode` 控制标题，提交中禁止关闭 |
+| `SeatMapBoard.vue` | lhg | 座位图渲染，按 `venue_seat.rowNo/colNo` 定位、按区域的 `zoneGap` 留白；只读/可选/只选三种模式 |
 | `StatCard.vue` | lqk | 统计卡片（数值 + 环比），无 emit |
 | `EmptyState.vue` | lqk | 空数据 / 加载中 / 错误三态占位 |
 | `FeedbackPanel.vue` | lqk | 讲座评价面板，自包含列表与提交表单，挂在讲座详情页 |
@@ -390,16 +406,19 @@ WAITLISTED ──转正──▶ REGISTERED ──签到──▶ CHECKED_IN ─
 | 前缀 | `server.servlet.context-path = /api`，后端映射路径**不重复写 `/api`** |
 | 响应体 | `Result<T>{code, msg, data}`，成功 `code = 0` |
 | 分页响应 | `PageVO<T>{records, total, page, pageSize}`；入参 `page`（从 1 起）、`pageSize`（默认 10，上限 100） |
-| 鉴权 | 请求头 `Authorization: Bearer <token>`；白名单：`/auth/login`、`/auth/register`、`/health`、`/doc.html`、`/v3/api-docs`、静态资源、`/error` |
+| 鉴权 | 请求头 `Authorization: Bearer <token>`；白名单：`/auth/login`、`/auth/register`、`/auth/password-reset`、`/auth/password-reset/latest`、`/health`、`/doc.html`、`/v3/api-docs`、静态资源、`/error` |
 | 主键 | `BIGINT` 雪花，JSON 中为字符串 |
 | 时间 | `DATETIME`，JSON `yyyy-MM-dd HH:mm:ss` |
 | 文档 | Knife4j：`http://localhost:8080/api/doc.html` |
 
-### 9.2 接口清单（共 37 个）
+### 9.2 接口清单（共 66 个）
 
-> **导出快照**：`docs/api-doc/openapi.json`（2026-12-10 00:52 导出，27 个路径 / 37 个操作），与本清单逐项一致；首页截图见 `docs/api-doc/screenshots/01-knife4j-home.png`。接口定义以代码注解为准，本节如有出入以代码为准并回改本节。
+> **导出快照**：`docs/api-doc/openapi.json`（2026-12-10 00:52 导出，27 个路径 / 37 个操作）为**旧快照**：
+> 之后新增了场地（12）、座位（4）、路线、按人检索（3）、可视化统计（4）、忘记密码（5）、我的评价（1），
+> 现共 **66 个操作**，以代码注解 `@(Get|Post|Put|Patch|Delete)Mapping` 的统计为准。
+> 本节如有出入以代码为准并回改本节；导出快照需在环境起来后重新导出才会同步。
 
-**账号与权限（zjx，8 个）**
+**账号与权限（zjx，13 个）**
 
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
@@ -409,6 +428,11 @@ WAITLISTED ──转正──▶ REGISTERED ──签到──▶ CHECKED_IN ─
 | PUT | `/auth/me` | 登录 | 修改本人资料 |
 | PUT | `/auth/password` | 登录 | 修改密码 |
 | POST | `/auth/logout` | 登录 | 退出（前端清 token） |
+| POST | `/auth/password-reset` | 公开 | 学生提交忘记密码申请（学号 + 说明），落 `password_reset_request` 待审 |
+| GET | `/auth/password-reset/latest` | 公开 | 查本人最近一次申请的状态，供登录页提示"处理中 / 已重置 / 被驳回" |
+| GET | `/users/password-resets` | 管理员 | 申请分页（按状态筛选），管理员改密的工作台入口 |
+| POST | `/users/password-resets/{id}/approve` | 管理员 | 通过：把账号密码重置为初始密码并把申请置为已处理 |
+| POST | `/users/password-resets/{id}/reject` | 管理员 | 驳回并记录理由，学生侧可见 |
 | GET | `/users` | 管理员 | 用户分页（关键字 / 角色 / 状态） |
 | PATCH | `/users/{id}/status` | 管理员 | 启用 / 禁用 |
 
@@ -459,9 +483,48 @@ WAITLISTED ──转正──▶ REGISTERED ──签到──▶ CHECKED_IN ─
 | PATCH | `/registrations/{id}/attended` | 主办方 / 管理员 | 标记已听讲 |
 | POST | `/feedbacks` | 登录 | 提交评价 |
 | GET | `/feedbacks` | 登录 | 讲座评价列表（分页） |
+| GET | `/feedbacks/mine` | 登录 | 我的评价：学生看自己写过的，主办方看自己讲座收到的 |
 | GET | `/stats/attendance-rate` | 主办方 / 管理员 | 到场率 |
 | GET | `/stats/lectures/{id}` | 主办方 / 管理员 | 单场统计 |
 | GET | `/stats/overview` | 主办方 / 管理员 | 总览统计 |
+
+**场地 / 座位 / 路线（lhg，16 个）**
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| GET | `/venues` | 登录 | 场地列表；**主办方只能拿到 `status=1`（空闲）的场地**，这是"老师只能选未使用教室"的落点 |
+| GET | `/venues/{id}` | 登录 | 场地详情（含 `gridRows/gridCols`），路线页靠它兜底拿网格信息 |
+| POST | `/venues` | 管理员 | 新建场地 |
+| PUT | `/venues/{id}` | 管理员 | 编辑场地（容量、行列、区域留白） |
+| PATCH | `/venues/{id}/status` | 仅管理员 | 三态切换：1 空闲 / 2 使用中 / 3 检修中。**主办方调用直接 40004** |
+| DELETE | `/venues/{id}` | 管理员 | 删除场地 |
+| GET | `/venues/{id}/seats` | 登录 | 某场地座位图。返回每个座位的 `status`（1 可选 / 0 停用）与 `occupied`（是否已被本场讲座的某张报名单占走）。**已占座位不是靠改 `venue_seat.status` 实现的**，而是查 `registration.seat_no`，否则同一教室换了讲座就永远选不动了 |
+| GET | `/lectures/{lectureId}/seats` | 登录 | 某讲座的座位视图，与 `venue_seat` 现有占位合并 |
+| POST | `/lectures/{lectureId}/seats` | 学生 | 选座：**先 `UPDATE ... WHERE status=0` 抢占，再回读**，影响行数为 0 说明已被抢，返回 `40001` + "手慢了，座位 A-12 刚被其他同学选走"，不会两个学生拿到同一个座位 |
+| POST | `/lectures/{lectureId}/seats/random` | 学生 | 随机分配一个仍空闲的座位 |
+| DELETE | `/lectures/{lectureId}/seats` | 学生 | 释放本人座位 |
+| GET | `/venues/{id}/routes` | 登录 | 场地级路线（疏散 / 洗手间） |
+| GET | `/venues/lectures/{lectureId}/routes` | 登录 | 讲座级路线，未绑定座位时给出场地通用路线 |
+| GET | `/venues/lectures/{lectureId}/seat-route` | 登录 | **按本人座位计算的入场 / 出场路线**：起点固定为最近的门，经座位行通道到座位；出场走反向最近的出口。不同座位结果不同 |
+| PUT | `/venues/lectures/{lectureId}` | 主办方 / 管理员 | 讲座绑定场地 |
+| GET | `/venues/lectures/{lectureId}` | 登录 | 查讲座已绑定的场地 |
+
+**按人检索（zjx，3 个）**
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| GET | `/query/student-lectures` | 管理员 | 学号 → 该生参加过哪些讲座（报名 / 签到 / 评价三态合并） |
+| GET | `/query/organizer-lectures` | 管理员 | 工号 → 该主办方办过哪些讲座及其到场率 |
+| GET | `/query/users` | 管理员 | 按姓名 / 学号 / 工号模糊检索用户 |
+
+**可视化统计（lqk，4 个）**
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| GET | `/stats/visual/status-distribution` | 主办方 / 管理员 | 报名状态分布（饼图） |
+| GET | `/stats/visual/checkin-by-lecture` | 主办方 / 管理员 | 单讲座签到趋势（折线） |
+| GET | `/stats/visual/venue-usage` | 主办方 / 管理员 | 场地使用率（柱状）：已用场次 / 总场次 |
+| GET | `/stats/visual/checkin-hourly` | 主办方 / 管理员 | 按小时签到分布，用来定位"开场前 10 分钟挤兑" |
 
 **运维（zjx，1 个）**：`GET /health`（公开，供探针）
 

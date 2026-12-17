@@ -171,8 +171,7 @@ import {
   Search,
   Sort,
   Guide,
-  ChatDotRound,
-  User
+  ChatDotRound
 } from '@element-plus/icons-vue'
 import StatCard from '@/components/StatCard.vue'
 import StatusTag from '@/components/StatusTag.vue'

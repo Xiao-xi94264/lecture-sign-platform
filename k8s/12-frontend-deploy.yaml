@@ -14,12 +14,22 @@ spec:
   selector:
     matchLabels:
       app.kubernetes.io/name: lecture-sign-platform-frontend
+  # 前端是纯静态资源，新旧 Pod 同时存在没有副作用（打的是同一份 dist），
+  # 所以采用 maxSurge=1 / maxUnavailable=1：发布更快，且始终至少 1 个 Pod 在线。
+  # 后端之所以用 maxUnavailable=0，是因为后端有在途事务，少一个副本会放大数据库连接压力。
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 1
   template:
     metadata:
       labels:
         app.kubernetes.io/name: lecture-sign-platform-frontend
         app.kubernetes.io/part-of: lecture-sign-platform
     spec:
+      # Nginx 收到 SIGTERM 会给 worker 发 SIGQUIT，排空在途连接通常 <1s，5s 足够
+      terminationGracePeriodSeconds: 10
       containers:
         - name: web
           image: lsp-web:v1

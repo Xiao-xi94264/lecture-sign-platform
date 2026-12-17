@@ -111,7 +111,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Guide, MagicStick, Refresh, RefreshLeft } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
