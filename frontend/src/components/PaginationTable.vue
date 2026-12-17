@@ -71,7 +71,7 @@
  *  2. 分页、加载态、空态、错误态四件事收敛在这里，页面只关心数据；
  *  3. 页码变化只 emit 事件、不自己改值，父组件持有真正状态（单向数据流，便于回填查询条件）。
  */
-const props = defineProps({
+defineProps({
   /** 表格数据 */
   data: { type: Array, default: () => [] },
   /** 列配置：{ prop, label, width, minWidth, align, slot, tooltip, fixed } */

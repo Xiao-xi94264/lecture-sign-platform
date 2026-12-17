@@ -202,7 +202,9 @@ request.js → stores/user.js → api/auth.js → request.js
 
 ## 6 页面清单
 
-12 个视图文件 = 11 个路由页面 + 1 个弹窗组件（`LectureForm.vue`）。
+19 个视图文件 = 18 个路由页面 + 1 个弹窗组件（`LectureForm.vue`），复用组件 8 个。
+前端结构也做了 lint 约束：`eslint.config.js`（ESLint 9 flat config，`js.configs.recommended` + `pluginVue flat/essential`）、`.prettierrc.json`（单引号 / 无分号 / 100 列）、根目录 `.editorconfig`，
+`npm run lint` 当前 **0 error 0 warning**，`npm run build` 正常产出。
 
 ### 6.1 公共页（zjx）
 

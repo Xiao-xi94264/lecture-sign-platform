@@ -3,7 +3,7 @@
 > 对应评分项：**B1 需求与数据库设计（8 分）**。
 > 本文档描述库表结构、索引设计与其支撑的查询，所有内容与 `database/modules/` 下的 DDL 一一对应，不写"计划中的设计"当既成事实。
 > 主笔：lqk；`01`/`04` 分片与「7 表 → 12 表」的扩写由 zjx 完成、`02` 分片由 lhg 补充，表结构以 `database/modules/` 下分片 SQL 为准。
-> 最近校订：2026-12-10（按 `schema.sql` 的 12 张表与 1,327,097 行造数实测值核对）。
+> 最近校订：2026-12-17（补入 `05` 场地/座位/路线、`09` 忘记密码申请，共 **16 张业务表**；数据量仍以 1,327,097 行造数实测值为准）。
 
 ## 0. 当前状态
 
@@ -13,15 +13,19 @@
 | `02_lhg_registration.sql` | `registration`、`status_log` | ✅ 已定稿并入库 |
 | `03_lqk_checkin_feedback.sql` | `checkin_record`、`feedback` | ✅ 已定稿并入库 |
 | `04_zjx_audit_notify.sql` | `login_log`、`operation_log`、`notification`、`lecture_material` | ✅ 2026-12-09 新增并入库 |
+| `05_venue_seat_route.sql` | `venue`、`venue_seat`、`venue_route`（另给 `lecture` 加 `venue_id`、给 `registration` 加 `seat_no/seat_assign_type`） | ✅ 2026-12-10 新增并入库 |
+| `06_role_query_venue_expand.sql` | 不改表，补 `venue_seat.position_desc`、索引与查询视图 | ✅ |
+| `07_bigdata_metadata.sql` / `08_db_features.sql` | 造数元数据与数据库特性演示（`dl_a`/`dl_b`/`t_binlog_demo` 等） | ✅ 演示用，不属于业务表 |
+| `09_password_reset.sql` | `password_reset_request` | ✅ 2026-12-17 新增并入库 |
 
-**已建 12 张表**，总装顺序固定为 `01 → 02 → 03 → 04`（依赖关系见 `database/schema.sql` 头部注释）。第 3~12 节按表给出字段定义、索引与设计决策。
+**已建 16 张业务表**，总装顺序固定为 `01 → 09`（依赖关系见 `database/schema.sql` 头部注释）。第 3~13 节按表给出字段定义、索引与设计决策，第 15 节补 `05`/`09` 分片的四张新表。
 
 **数据量（两层，不要混淆）**：
 
 | 层次 | 用途 | 规模 |
 |---|---|---|
-| `seed.sql` 种子 | 演示环境与答辩现场，30 秒拉起 | 12 表合计约 100 行 |
-| `data-gen/bulk-100w.sql` 造数 | 索引优化 / 深分页 / 主从复制实验 | 12 表合计 **1,327,097 行** |
+| `seed.sql` 种子 | 演示环境与答辩现场，30 秒拉起 | 业务表合计约百行量级 |
+| `data-gen/bulk-100w.sql` 造数 | 索引优化 / 深分页 / 主从复制实验 | 主要业务表合计 **1,327,097 行**（另有报名 142 万、签到 104 万等扩展批次） |
 
 `sys_role` 为角色字典，按业务实际只有 3 条（学生 / 主办方 / 管理员），不硬凑假角色以免污染 `Role` 枚举与前端 `meta.roles`；老师要求的"每表 ≥10 条"由种子数据里的 `sys_user`（10 条）、`lecture`（10 条）、`registration`（12 条）承担。造数脚本**不挂进 initdb**（`compose.yaml` 刻意未挂载），否则"演示环境 30 秒起来"会变成"等 2 分钟"。
 
@@ -521,7 +525,74 @@ lecture  1 ──< lecture_material lecture_id：物理外键 ON DELETE CASCADE
 - 没有给 `registration.status` 单独建索引：它永远和 `user_id` 或 `lecture_id` 一起出现在 `WHERE` 里，单独索引会被复合索引覆盖。
 - `sys_user.student_no` 的唯一键同时承担了"按学号查询"的索引职责。
 
-## 14. 变更记录
+## 14. 场地、座位、路线与密码申请（`05` / `09` 分片）
+
+这四张表是 2026-12-10 之后加的，不在最初 12 表里，但同样是"有接口真在读写的表"，不是凑数表。
+
+### 14.1 `venue` —— 场地（教室 / 讲堂 / 报告厅）
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `id` | BIGINT | 雪花主键 |
+| `name` / `building` / `floor` / `room_no` | — | 名称与物理位置，`floor` 用于路线算"上下楼" |
+| `type` | TINYINT | 1 教室 / 2 讲堂 / 3 报告厅 |
+| `capacity` | INT | 可容纳人数 |
+| `grid_rows` / `grid_cols` | INT | 座位图的行列数，**与 `capacity` 可以不等**：报告厅可能只开放部分区域线上选座 |
+| `facilities` | VARCHAR(200) | 投影 / 音响 / 无障碍通道，逗号分隔 |
+| `status` | TINYINT | **1 空闲 / 2 使用中 / 3 检修中**（三态，2026-12-16 由两态扩成三态） |
+
+索引：`idx_status_capacity(status, capacity)`（主办方挑教室时"只看空闲 + 按容量挑"是一条索引走完）、`idx_type`。
+
+**权限落在查询条件上，不靠前端藏按钮**：主办方只拿到 `status=1` 的场地；`PATCH /venues/{id}/status` 在服务层判 `UserContext.isAdmin()`，主办方调用直接 40004。只有管理员能改状态，这是需求里明确的一条。
+
+### 14.2 `venue_seat` —— 座位（选座图）
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `venue_id` | BIGINT | 物理外键 → `venue.id`（`ON DELETE CASCADE`） |
+| `seat_no` | VARCHAR(10) | 座位号，如 `A1` / `B12` |
+| `row_no` / `col_no` | INT | 行列坐标，前端按它定位 |
+| `zone` | VARCHAR(10) | 前区 / 中区 / 后区，由行号推导，座位图按区留白 |
+| `seat_type` | TINYINT | 1 普通 / 2 靠过道 / 3 无障碍 |
+| `status` | TINYINT | **1 可选 / 0 停用**（不是"已选"） |
+| `position_desc` | VARCHAR(30) | `06` 分片补的"A 区 12 排 13 列"，给路线文案用 |
+
+唯一键 `uk_venue_seat(venue_id, seat_no)`：并发选座时数据库兜底，同一场地不会出现两个同号座位。
+
+**关键设计：座位"被占用"不写在这张表上。** 占位事实落在 `registration.seat_no`，配唯一键 `uk_lecture_seat(lecture_id, seat_no)`。理由很直接——`venue_seat` 是场地级静态数据，同一间教室上午有讲座、下午有另一场，如果把"已选"写回 `venue_seat.status`，第二场就永远选不动了。放在报名单上，天然按 `lecture_id` 隔离。
+
+选座的并发做法是**先条件更新、再看影响行数**（`UPDATE … WHERE status=0` 或撞 `uk_lecture_seat`），而不是"先查再插"：后者在 20 并发下必然出现两个学生都以为自己选上了。
+
+### 14.3 `venue_route` —— 场地路线
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `venue_id` | BIGINT | 物理外键 → `venue.id` |
+| `route_type` | VARCHAR(16) | `ENTRY` 入场 / `SEAT` 入座 / `EXIT` 退场 / `EMERGENCY` 疏散 / `TOILET` 洗手间 |
+| `name` / `direction` | VARCHAR | 路线名与文字指引（给不看图的人） |
+| `path_json` | VARCHAR(500) | 折线坐标 `"x1,y1;x2,y2;…"`，画布 0~100 归一化 |
+| `color` / `sort` / `status` | — | 展示用 |
+
+索引 `idx_venue_type(venue_id, route_type, sort)`。
+
+**为什么坐标存字符串而不存 GIS 几何类型**：前端用 SVG 直连这些点画线，不依赖任何地图服务，离线也能演示；换 MySQL 版本也不用迁数据类型。代价是不能做空间索引，但路线是"按场地 + 类型"整取，本来就不需要空间查询。
+
+**按座位的个性化路线不入库**：`GET /venues/lectures/{lectureId}/seat-route` 里"从我这张座位最近的门进去"是运行时算的——由座位 `row_no/col_no` 与门的坐标推出入口与转向点，不同座位结果不同。入库会变成"每个座位 × 每场讲座"组合爆炸，且改一次门的位置就得全量重算。
+
+### 14.4 `password_reset_request` —— 忘记密码申请单
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `student_no` / `real_name` | VARCHAR | 学号即登录名，姓名供管理员核对 |
+| `contact` / `reason` | VARCHAR | 联系方式与申请说明 |
+| `status` | TINYINT | 0 待审核 / 1 已重置 / 2 已拒绝 |
+| `remark` / `handler_id` / `handle_time` | — | 处理备注、处理人、处理时间，留审计痕迹 |
+
+索引：`idx_status_create(status, create_time)`（管理员按状态取待办，按时间排序）、`idx_student_status(student_no, status)`（查重：同一学号不能有两条待处理）。
+
+**为什么不做"学生自助改密"**：只要知道学号就能改别人的密码，等于把账号体系送人。所以通道是"提交申请 → 管理员核验 → 重置为初始密码"。**这张表不做逻辑删除**——它是一条审计凭证，管理员点错了也要留痕。
+
+## 15. 变更记录
 
 | 日期 | 变更 | 影响 |
 |---|---|---|
@@ -531,3 +602,6 @@ lecture  1 ──< lecture_material lecture_id：物理外键 ON DELETE CASCADE
 | 2026-12-09 | 新增 `04` 分片：`login_log`、`operation_log`、`notification`、`lecture_material`；`01` 分片新增 `lecture_category`；`lecture` 加 `category_id` 物理外键 | 7 表 → **12 表**；接口 33 → 37；造数后 12 表合计 1,327,097 行 |
 | 2026-12-09 | 触发器补齐到 5 个（4 个审计不可变守卫 + 1 个名额兜底守卫） | 直连 INSERT 超卖被引擎层拦截，见 evidence/02 场景 B |
 | 2026-12-09 | `02` 分片补 `idx_lecture_applied`、`idx_applied_at` 两条索引 | 深分页与候补队首查询优化，见 evidence/01 场景 6、7c |
+| 2026-12-10 | 新增 `05` 分片：`venue`、`venue_seat`、`venue_route`；`lecture` 加 `venue_id`，`registration` 加 `seat_no`/`seat_assign_type` + `uk_lecture_seat` | 12 表 → **15 表**；讲座可按教室选座，路线按座位个性化 |
+| 2026-12-16 | `venue.status` 由两态扩为三态（1 空闲 / 2 使用中 / 3 检修中），仅管理员可改 | 主办方选教室只剩 `status=1`，`PATCH /venues/{id}/status` 加管理员判定 |
+| 2026-12-17 | 新增 `09` 分片：`password_reset_request` | 15 表 → **16 表**；登录页忘记密码走"申请 + 管理员重置"，不开放自助改密 |
