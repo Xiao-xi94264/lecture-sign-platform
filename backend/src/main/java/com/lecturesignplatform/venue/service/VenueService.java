@@ -54,6 +54,25 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class VenueService {
 
+    // ---- 路线示意图的坐标常量（0~100 画布，y 向下，讲台在上方）----
+    /** 座位区左边界 / 宽度 */
+    private static final double SEAT_LEFT = 24;
+    private static final double SEAT_WIDTH = 52;
+    /** 座位区上边界（讲台下方留出的过道）/ 高度 */
+    private static final double SEAT_TOP = 30;
+    private static final double SEAT_HEIGHT = 52;
+    /** 左右两条纵向过道的 x 坐标 */
+    private static final double AISLE_LEFT = 20;
+    private static final double AISLE_RIGHT = 80;
+    /** 侧门开在左右墙上，y 坐标；门宽 6 */
+    private static final double DOOR_WEST_X = 6;
+    private static final double DOOR_EAST_X = 94;
+    private static final double DOOR_SIDE_Y = 70;
+    /** 正门开在后墙中间（y=92 是墙），出场点落到墙外一点 */
+    private static final double DOOR_MAIN_Y = 92;
+    /** 后排横向通道 */
+    private static final double BACK_CORRIDOR_Y = 86;
+
     private final VenueMapper venueMapper;
     private final VenueSeatMapper venueSeatMapper;
     private final VenueRouteMapper venueRouteMapper;
@@ -353,12 +372,19 @@ public class VenueService {
      * 某个座位专属的入场 / 出场路线。
      *
      * <p><b>为什么不是查表：</b>一张场地路线图只能画"大门在哪"，画不出
-     * 「A 区 3 排 5 列」和「C 区 18 排 25 列」的差别。这里按座位行列现算：
-     * 入场走离自己最近的那侧门 + 那一侧过道；出场换到另一侧过道并从正门离开，
-     * 两侧人流方向相反，散场时不会在过道里对撞。</p>
+     * 「A 区 3 排 5 列」和「C 区 18 排 25 列」的差别。这里按座位行列现算。</p>
      *
-     * <p>坐标与前端 SVG 同一套 0~100 画布：房间 6~94，讲台在上方，座位区 24~76，
-     * 侧门在 y≈84，正门在下边 y≈93。</p>
+     * <p><b>坐标（与前端 SVG 完全同一套 0~100 画布，y 向下）：</b></p>
+     * <ul>
+     *   <li>房间 6~94 × 8~92，讲台在<b>最上面</b>（y 12~21），观众席在讲台下方；</li>
+     *   <li>座位区 x 24~76、y 30~82，座位中心按行列等分；</li>
+     *   <li>西门 (6,70)、东门 (94,70) 开在左右墙上，正门 (50,92) 开在后墙中间；</li>
+     *   <li>左右过道 x=20 / x=80，后排横向通道 y=86。</li>
+     * </ul>
+     *
+     * <p><b>规则（每个座位都不一样）：</b>入场只走自己这半边的侧门和过道；
+     * 出场走对侧过道，前中区的座位从对侧侧门走，后 1/3 的座位直接走正门——
+     * 进出方向相反，散场不会在过道里对撞。</p>
      */
     public SeatRouteVO seatRoute(Long lectureId, String seatNo) {
         Lecture lecture = lectureMapper.selectById(lectureId);
@@ -380,15 +406,24 @@ public class VenueService {
 
         int rows = venue.getGridRows() == null || venue.getGridRows() <= 0 ? 1 : venue.getGridRows();
         int cols = venue.getGridCols() == null || venue.getGridCols() <= 0 ? 1 : venue.getGridCols();
-        double seatX = 24 + (seat.getColNo() - 0.5) * (52.0 / cols);
-        double seatY = 28 + (seat.getRowNo() - 0.5) * (52.0 / rows);
 
-        // 座位在左半边 → 入场走西门 + 左侧过道；右半边同理。出场换另一侧，单向通行。
+        // 座位中心点：座位区分成 rows × cols 个格子，取格子中心
+        double seatX = SEAT_LEFT + (seat.getColNo() - 0.5) * (SEAT_WIDTH / cols);
+        double rowH = SEAT_HEIGHT / rows;
+        double seatY = SEAT_TOP + (seat.getRowNo() - 0.5) * rowH;
+        // 本排前排的空隙：人是从"本排前面那道缝"横向走到过道，而不是从座位里穿过去
+        double gapY = SEAT_TOP + (seat.getRowNo() - 1) * rowH;
+
+        // 入场：左半边走西门+左过道，右半边走东门+右过道
         boolean leftSide = seat.getColNo() <= cols / 2.0;
-        double inAisle = leftSide ? 20 : 80;
-        double outAisle = leftSide ? 80 : 20;
-        double inDoorX = leftSide ? 8 : 92;
+        double inAisle = leftSide ? AISLE_LEFT : AISLE_RIGHT;
+        double outAisle = leftSide ? AISLE_RIGHT : AISLE_LEFT;
+        double inDoorX = leftSide ? DOOR_WEST_X : DOOR_EAST_X;
         String inDoorName = leftSide ? "西门" : "东门";
+        // 后 1/3 的座位散场直接走正门：离后墙最近，不用横穿整间教室
+        boolean backThird = seat.getRowNo() > rows * 2.0 / 3.0;
+        String outDoorName = backThird ? "正门" : (leftSide ? "东门" : "西门");
+
         String zoneName = seat.getZone() == null ? "中" : seat.getZone();
         String zoneText = zoneName + "区";
 
@@ -401,11 +436,12 @@ public class VenueService {
         vo.setRowNo(seat.getRowNo());
         vo.setColNo(seat.getColNo());
 
-        // 入场：侧门 → 本侧过道 → 走到自己的排 → 进列
+        // 入场：侧门 → 本侧过道 → 走到自己那一排前面的缝 → 横移到自己的列 → 后撤一步入座
         List<SeatRouteVO.Point> entryPoints = List.of(
-                new SeatRouteVO.Point(inDoorX, 84),
-                new SeatRouteVO.Point(inAisle, 84),
-                new SeatRouteVO.Point(inAisle, seatY),
+                new SeatRouteVO.Point(inDoorX, DOOR_SIDE_Y),
+                new SeatRouteVO.Point(inAisle, DOOR_SIDE_Y),
+                new SeatRouteVO.Point(inAisle, gapY),
+                new SeatRouteVO.Point(seatX, gapY),
                 new SeatRouteVO.Point(seatX, seatY));
         SeatRouteVO.RouteLine entry = new SeatRouteVO.RouteLine();
         entry.setName("入场路线");
@@ -417,21 +453,33 @@ public class VenueService {
                 inDoorName, leftSide ? "左" : "右", seat.getRowNo(), seat.getColNo(),
                 vo.getPositionDesc()));
 
-        // 出场：座位 → 对侧过道 → 后排横穿 → 正门
-        List<SeatRouteVO.Point> exitPoints = List.of(
-                new SeatRouteVO.Point(seatX, seatY),
-                new SeatRouteVO.Point(outAisle, seatY),
-                new SeatRouteVO.Point(outAisle, 88),
-                new SeatRouteVO.Point(50, 88),
-                new SeatRouteVO.Point(50, 93));
+        // 出场：先横移到对侧过道，再按"后 1/3 走正门 / 其余走对侧门"离场
+        List<SeatRouteVO.Point> exitPoints;
+        if (backThird) {
+            exitPoints = List.of(
+                    new SeatRouteVO.Point(seatX, seatY),
+                    new SeatRouteVO.Point(seatX, gapY),
+                    new SeatRouteVO.Point(outAisle, gapY),
+                    new SeatRouteVO.Point(outAisle, BACK_CORRIDOR_Y),
+                    new SeatRouteVO.Point(50, BACK_CORRIDOR_Y),
+                    new SeatRouteVO.Point(50, DOOR_MAIN_Y));
+        } else {
+            exitPoints = List.of(
+                    new SeatRouteVO.Point(seatX, seatY),
+                    new SeatRouteVO.Point(seatX, gapY),
+                    new SeatRouteVO.Point(outAisle, gapY),
+                    new SeatRouteVO.Point(outAisle, DOOR_SIDE_Y),
+                    new SeatRouteVO.Point(leftSide ? DOOR_EAST_X : DOOR_WEST_X, DOOR_SIDE_Y));
+        }
         SeatRouteVO.RouteLine exit = new SeatRouteVO.RouteLine();
         exit.setName("出场路线");
-        exit.setDoorName("正门");
+        exit.setDoorName(outDoorName);
         exit.setColor("#67C23A");
         exit.setPoints(exitPoints);
         exit.setDistanceMeters(round1(length(exitPoints) * 0.3));
-        exit.setDirection(String.format("散场后从%s起身 → 沿%s侧过道向后 → 经正门离场（与入场走反方向，避免人流对冲）",
-                vo.getPositionDesc(), leftSide ? "右" : "左"));
+        exit.setDirection(String.format("散场后从%s起身 → 沿%s侧过道%s → 从%s离场（和入场方向相反，不会对撞）",
+                vo.getPositionDesc(), leftSide ? "右" : "左",
+                backThird ? "向后走到后墙" : "向侧门走", outDoorName));
 
         vo.setEntry(entry);
         vo.setExit(exit);
