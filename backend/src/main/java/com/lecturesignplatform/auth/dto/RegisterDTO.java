@@ -8,21 +8,24 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
- * 自助注册入参。
+ * 学生自助注册入参：<b>学号即登录名</b>，自己设置密码。
  *
- * <p><b>这里故意没有 roleCode 字段。</b>注册接口对学生开放，如果允许请求体指定角色，
- * 任何人改一个 JSON 字段就能注册成管理员——这是最典型的垂直提权漏洞。
- * 服务端固定写入 {@code Role.STUDENT}；主办方与管理员账号只能由管理员在后台调
- * {@code /api/users} 相关接口创建。</p>
+ * <p><b>为什么去掉 username：</b>之前让学生自己想一个登录名，结果同一批人里既有
+ * {@code stu2024001} 又有 {@code wangyi}，管理员在后台对不上人。改成学号做登录名后，
+ * "报名单上的学号"和"登录账号"是同一个字符串，核对只需要看一处。</p>
+ *
+ * <p><b>依然没有 roleCode 字段：</b>注册接口对学生开放，请求体一旦能指定角色，
+ * 改一个 JSON 字段就能注册成管理员——最典型的垂直提权。角色固定写死为学生；
+ * 主办方与管理员账号只能由管理员在后台创建。</p>
  */
 @Data
 @Schema(description = "注册入参")
 public class RegisterDTO {
 
-    @Schema(description = "登录名，4-20 位字母数字下划线", example = "stu2024099")
-    @NotBlank(message = "请输入用户名")
-    @Pattern(regexp = "^[a-zA-Z0-9_]{4,20}$", message = "用户名须为 4-20 位字母、数字或下划线")
-    private String username;
+    @Schema(description = "学号，同时作为登录名，7-20 位数字", example = "2400770080")
+    @NotBlank(message = "请输入学号")
+    @Pattern(regexp = "^[0-9]{7,20}$", message = "学号须为 7-20 位数字")
+    private String studentNo;
 
     @Schema(description = "明文密码，6-32 位", example = "Abc@123456")
     @NotBlank(message = "请输入密码")
@@ -33,11 +36,6 @@ public class RegisterDTO {
     @NotBlank(message = "请输入真实姓名")
     @Size(max = 50, message = "姓名过长")
     private String realName;
-
-    @Schema(description = "学号，7-20 位数字", example = "2024099")
-    @NotBlank(message = "请输入学号")
-    @Pattern(regexp = "^[0-9]{7,20}$", message = "学号须为 7-20 位数字")
-    private String studentNo;
 
     @Schema(description = "学院", example = "计算机科学与技术学院")
     @Size(max = 100, message = "学院名称过长")

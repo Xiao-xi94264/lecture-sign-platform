@@ -55,6 +55,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 .excludePathPatterns(
                         "/auth/login",
                         "/auth/register",
+                        "/auth/password-reset",
+                        "/auth/password-reset/**",
                         "/health",
                         "/health/**",
                         "/doc.html",
