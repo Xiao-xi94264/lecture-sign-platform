@@ -54,9 +54,8 @@
         </el-form-item>
         <el-form-item>
           <el-button type="primary" :icon="Position" :loading="seatRouteLoading" @click="loadSeatRoute">
-            算我的进出场路线
+            算出当前选择路线
           </el-button>
-          <el-button v-if="seatRoute" text @click="clearSeatRoute">看全部路线</el-button>
         </el-form-item>
       </el-form>
 
@@ -445,11 +444,6 @@ async function onVenueChange() {
   seatRoute.value = null
   currentVenue.value = null
   await loadRoutes()
-}
-
-function clearSeatRoute() {
-  seatRoute.value = null
-  currentVenue.value = null
 }
 
 async function init() {
