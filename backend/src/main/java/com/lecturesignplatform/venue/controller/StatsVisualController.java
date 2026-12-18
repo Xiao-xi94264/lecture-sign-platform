@@ -28,7 +28,7 @@ public class StatsVisualController {
 
     private final StatsVisualService statsVisualService;
 
-    @Operation(summary = "报名状态分布", description = "饼图数据：每种报名状态多少人")
+    @Operation(summary = "报名状态分布", description = "饼图数据：各报名状态当前人数，互斥不叠加（REGISTERED 展示为「待签到」，非报名总数）")
     @GetMapping("/status-distribution")
     public Result<List<Map<String, Object>>> statusDistribution() {
         return Result.ok(statsVisualService.statusDistribution());

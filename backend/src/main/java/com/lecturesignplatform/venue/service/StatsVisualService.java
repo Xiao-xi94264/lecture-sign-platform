@@ -40,7 +40,8 @@ public class StatsVisualService {
     /** 图表缓存 60 秒：统计口径是"分钟级"就够，百万级聚合没必要每次点都全表算一遍 */
     private static final Duration CACHE_TTL = Duration.ofSeconds(60);
 
-    private static final String KEY_STATUS = "stats:visual:status";
+    /** 状态分布口径/名称变更后换 key，避免命中旧缓存里仍叫「已报名」的数据 */
+    private static final String KEY_STATUS = "stats:visual:status:v2";
     private static final String KEY_BY_LECTURE = "stats:visual:bylecture:v3";
     private static final String KEY_VENUE = "stats:visual:venue:v2";
     private static final String KEY_HOURLY = "stats:visual:hourly";
@@ -58,15 +59,25 @@ public class StatsVisualService {
             "('REGISTERED','CHECKED_IN','ATTENDED','EVALUATED','NO_SHOW','ARCHIVED')";
 
     /**
-     * 报名状态分布（饼图）：每种状态多少人。
+     * 报名状态分布（饼图）：按报名单<b>当前所处状态</b>统计人数，各状态互斥，每张报名单只计一次。
      *
-     * <p>学生端不需要，教师端看这个能立刻判断"我的讲座有多少人只是点了报名却没来"。</p>
+     * <p>2026-12-18 修正：原先把 REGISTERED 直接命名为「已报名」，和「已签到」并排展示时
+     * 很容易被理解成"报名总人数"，看起来像 已报名 ≠ 已签到 + 未到场 的口径矛盾。
+     * 实际上这里没有任何累计口径：REGISTERED 仅指"已占名额但还没签到"的那部分人
+     * （讲座未开始或刚开始还没核销），已签到 / 已听讲 / 已评价 / 已归档 的人都不再计入它。
+     * 因此把该标签改为「待签到」，与其它状态一样只描述当前阶段。</p>
      */
     public List<Map<String, Object>> statusDistribution() {
         requireManager();
         return cache.getOrLoad(KEY_STATUS, CACHE_TTL,
                 new TypeReference<List<Map<String, Object>>>() { }, this::statusDistributionFromDb);
     }
+
+    /** 饼图切片展示顺序：按报名生命周期推进排列，避免 GROUP BY 的字母序把语义打乱 */
+    private static final List<String> STATUS_ORDER = List.of(
+            "REGISTERED", "CHECKED_IN", "ATTENDED", "EVALUATED", "ARCHIVED",
+            "NO_SHOW", "CANCELLED", "WAITLISTED"
+    );
 
     private List<Map<String, Object>> statusDistributionFromDb() {
         String sql = """
@@ -75,17 +86,30 @@ public class StatsVisualService {
                  WHERE deleted = 0
                  GROUP BY status
                 """;
-        List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql);
-        List<Map<String, Object>> result = new ArrayList<>(rows.size());
-        for (Map<String, Object> row : rows) {
-            String code = String.valueOf(row.get("status"));
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("code", code);
-            item.put("name", statusName(code));
-            item.put("value", ((Number) row.get("cnt")).longValue());
-            result.add(item);
+        Map<String, Long> counts = new LinkedHashMap<>();
+        for (Map<String, Object> row : jdbcTemplate.queryForList(sql)) {
+            counts.put(String.valueOf(row.get("status")), ((Number) row.get("cnt")).longValue());
+        }
+        List<Map<String, Object>> result = new ArrayList<>(counts.size());
+        for (String code : STATUS_ORDER) {
+            Long cnt = counts.remove(code);
+            if (cnt != null) {
+                result.add(statusItem(code, cnt));
+            }
+        }
+        // 防御：将来若新增了枚举值但没补进 STATUS_ORDER，也不要把它从图里漏掉
+        for (Map.Entry<String, Long> rest : counts.entrySet()) {
+            result.add(statusItem(rest.getKey(), rest.getValue()));
         }
         return result;
+    }
+
+    private Map<String, Object> statusItem(String code, long cnt) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("code", code);
+        item.put("name", statusName(code));
+        item.put("value", cnt);
+        return item;
     }
 
     /**
@@ -273,7 +297,8 @@ public class StatsVisualService {
 
     private String statusName(String code) {
         return switch (code) {
-            case "REGISTERED" -> "已报名";
+            // 注意：REGISTERED 只表示「当前停在已报名、还没签到」，不是报名总人数
+            case "REGISTERED" -> "待签到";
             case "WAITLISTED" -> "候补中";
             case "CHECKED_IN" -> "已签到";
             case "ATTENDED" -> "已听讲";
