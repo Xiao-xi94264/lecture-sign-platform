@@ -274,13 +274,11 @@ const SEAT_WIDTH = 52
 const SEAT_TOP = 30
 const SEAT_HEIGHT = 52
 
-/** 座位级模式下"显示"里没有独立的「入座」，入场路线本身就走到座位，合并叫「入场入座」 */
+/** "显示"里没有独立的「入座」，入场路线本身就走到座位，始终合并叫「入场入座」 */
 const displayTypes = computed(() =>
-  seatRoute.value
-    ? routeTypes
-        .filter((item) => item.value !== 'SEAT')
-        .map((item) => (item.value === 'ENTRY' ? { ...item, label: '入场入座' } : item))
-    : routeTypes
+  routeTypes
+    .filter((item) => item.value !== 'SEAT')
+    .map((item) => (item.value === 'ENTRY' ? { ...item, label: '入场入座' } : item))
 )
 
 /** 座位级路线：按勾选的显示类型过滤，每条都来自后端按当前座位实时计算的结果 */
