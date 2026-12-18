@@ -93,8 +93,8 @@ public class VenueController {
         return Result.ok(venueService.seatMap(id, lectureId));
     }
 
-    @Operation(summary = "某个座位的进出场路线",
-            description = "按座位行列实时计算：入场走离座位最近的侧门与本侧过道，出场换另一侧过道从正门离场")
+    @Operation(summary = "某个座位的全部专属路线",
+            description = "按所选座位的行列实时计算入场入座 / 退场 / 紧急疏散 / 洗手间四条路线；端点固定为所选座位和一扇门，沿过道与排间空隙走，不横穿其他座位")
     @GetMapping("/lectures/{lectureId}/seat-route")
     public Result<SeatRouteVO> seatRoute(@PathVariable Long lectureId,
                                          @Parameter(description = "座位号，如 A1 / B12")

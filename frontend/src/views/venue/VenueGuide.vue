@@ -12,7 +12,7 @@
     <el-card shadow="never" class="picker-bar">
       <el-form :inline="true" @submit.prevent>
         <el-form-item label="场地">
-          <el-select v-model="venueId" filterable placeholder="选择场地" style="width: 240px" @change="loadRoutes">
+          <el-select v-model="venueId" filterable placeholder="选择场地" style="width: 240px" @change="onVenueChange">
             <el-option
               v-for="venue in venues"
               :key="venue.id"
@@ -23,7 +23,7 @@
         </el-form-item>
         <el-form-item label="显示">
           <el-checkbox-group v-model="visibleTypes">
-            <el-checkbox-button v-for="type in routeTypes" :key="type.value" :value="type.value">
+            <el-checkbox-button v-for="type in displayTypes" :key="type.value" :value="type.value">
               {{ type.label }}
             </el-checkbox-button>
           </el-checkbox-group>
@@ -102,7 +102,7 @@
               <text x="50" y="75.5" class="map-zone-text">后区</text>
             </g>
 
-            <!-- 算具体座位时画真实排布：rows × cols 个座位格，红点落在自己那一格上 -->
+            <!-- 算具体座位时画真实排布：rows × cols 个座位格（行间留缝走过道），所选座位高亮 -->
             <g v-if="seatRoute" class="map-seat-grid">
               <rect
                 v-for="cell in seatCells"
@@ -112,6 +112,7 @@
                 :width="cell.w"
                 :height="cell.h"
                 rx="0.6"
+                :class="{ selected: cell.selected }"
               />
             </g>
 
@@ -125,78 +126,59 @@
             <text x="88" y="61" class="map-door-text">东门</text>
             <text x="50" y="98.5" class="map-door-text">正门</text>
 
-            <!-- 场地级路线（未指定座位时显示） -->
-            <template v-if="!seatRoute">
-              <g v-for="route in shownRoutes" :key="route.id">
+            <!-- 所选座位：外圈高亮 + 整格高亮，和普通座位一眼区分 -->
+            <rect
+              v-if="selectedCell"
+              :x="selectedCell.x - 0.35"
+              :y="selectedCell.y - 0.35"
+              :width="Number(selectedCell.w) + 0.7"
+              :height="Number(selectedCell.h) + 0.7"
+              rx="0.8"
+              class="map-seat-halo"
+            />
+
+            <!-- 场地级路线不再凭空画折线：没有具体座位时端点没有意义，路线只按所选座位计算 -->
+
+            <!-- 座位级路线：每条都从所选座位出发或到达座位，另一端落在门上；只走过道与排间空隙 -->
+            <g v-if="seatRoute">
+              <g v-for="line in seatLines" :key="line.routeType">
                 <polyline
-                  :points="toPoints(route)"
+                  :points="toPointsOf(line.points)"
                   fill="none"
-                  :stroke="route.color"
-                  stroke-width="1.6"
+                  :stroke="line.color"
+                  stroke-width="0.55"
                   stroke-linecap="round"
                   stroke-linejoin="round"
-                  stroke-dasharray="3 2"
-                  class="route-line"
+                  :stroke-dasharray="dashOf(line)"
                 />
+                <!-- 门这一端的端点标记 -->
                 <circle
-                  :cx="route.points[0].x"
-                  :cy="route.points[0].y"
-                  r="1.6"
-                  :fill="route.color"
-                  class="route-start"
-                />
-                <circle
-                  :cx="route.points[route.points.length - 1].x"
-                  :cy="route.points[route.points.length - 1].y"
-                  r="2.4"
-                  fill="#fff"
-                  :stroke="route.color"
-                  stroke-width="1.4"
+                  :cx="doorEndOf(line).x"
+                  :cy="doorEndOf(line).y"
+                  r="0.9"
+                  :fill="line.color"
+                  stroke="#fff"
+                  stroke-width="0.22"
                 />
               </g>
-            </template>
-
-            <!-- 座位级路线：入场蓝、出场绿，红点是这个座位 -->
-            <g v-if="seatRoute">
-              <polyline
-                :points="toPointsOf(seatRoute.entry.points)"
-                fill="none"
-                stroke="#409EFF"
-                stroke-width="2.2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-              <polyline
-                :points="toPointsOf(seatRoute.exit.points)"
-                fill="none"
-                stroke="#67C23A"
-                stroke-width="2.2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-dasharray="4 2"
-              />
-              <circle
-                :cx="seatRoute.entry.points[0].x"
-                :cy="seatRoute.entry.points[0].y"
-                r="1.8"
-                fill="#409EFF"
-              />
-              <circle :cx="seatPoint.x" :cy="seatPoint.y" r="2.6" fill="#F56C6C" stroke="#fff" stroke-width="0.8" />
-              <text :x="seatPoint.x" :y="seatPoint.y - 4" class="map-seat-text">{{ seatRoute.seatNo }}</text>
+              <!-- 所选座位：高亮格 + 红点 + 座位号 -->
+              <circle :cx="seatPoint.x" :cy="seatPoint.y" r="0.7" fill="#F56C6C" stroke="#fff" stroke-width="0.25" />
+              <text :x="seatPoint.x" :y="seatPoint.y - 2.2" class="map-seat-text">{{ seatRoute.seatNo }}</text>
             </g>
           </svg>
 
           <div class="legend">
             <template v-if="seatRoute">
-              <span><i class="dot" style="background: #409EFF" />入场路线</span>
-              <span><i class="dot" style="background: #67C23A" />出场路线</span>
-              <span class="text-muted">红点＝{{ seatRoute.seatNo }} 这个座位</span>
-            </template>
-            <template v-else>
-              <span v-for="type in routeTypes" :key="type.value">
+              <span v-for="type in displayTypes" :key="type.value">
                 <i class="dot" :style="{ background: type.color }" />{{ type.label }}
               </span>
-              <span class="text-muted">实心点＝起点，空心圈＝终点</span>
+              <span class="text-muted">{{ seatRoute.seatNo }} 已高亮；每条路线两端分别是所选座位和门</span>
+            </template>
+            <template v-else>
+              <span v-for="type in displayTypes" :key="type.value">
+                <i class="dot" :style="{ background: type.color }" />{{ type.label }}
+              </span>
+              <span class="text-muted">输入座位号后，按该座位计算路线（端点：座位 ↔ 门）</span>
             </template>
           </div>
         </el-card>
@@ -204,7 +186,7 @@
 
       <el-col :xs="24" :lg="9">
         <template v-if="seatRoute">
-          <el-card v-for="line in seatLines" :key="line.name" shadow="never" class="route-card">
+          <el-card v-for="line in seatLines" :key="line.routeType" shadow="never" class="route-card">
             <div class="route-head">
               <span class="route-color" :style="{ background: line.color }" />
               <div>
@@ -215,11 +197,12 @@
             <p class="route-direction">{{ line.direction }}</p>
             <p class="route-distance">约 {{ line.distanceMeters }} 米</p>
           </el-card>
+          <el-empty v-if="!seatLines.length" description="当前筛选下没有路线" />
           <el-alert
             type="info"
             :closable="false"
             show-icon
-            title="入场与出场走不同的过道：散场时两侧人流方向相反，不会在过道里对撞。"
+            title="路线全部按所选座位实时计算：端点为所选座位与门，只走过道和排间空隙，不横穿其他座位；入场与退场走相反一侧过道，不会对撞。"
           />
         </template>
 
@@ -254,10 +237,9 @@ import { getMyRegistrations } from '@/api/registration'
  * 场地路线页（三种角色都能看）。
  *
  * 两条链路：
- * 1. 场地级：库里存好的入场/入场/退场/疏散/洗手间折线，回答"这栋楼有几个门"；
- * 2. 座位级：按我的座位号实时算出来的进出场折线，回答"我这个座位该怎么走"。
- *    同一个门进、同一条过道出，但 A 区和 C 区、3 列和 25 列的走法完全不同，
- *    所以这一层不查表，全部由后端按行列算。
+ * 1. 场地级：库里存好的文字指引，回答"这栋楼的门和疏散/洗手间在哪"；
+ * 2. 座位级：按所选座位（如 B3）实时算出的入场入座 / 退场 / 紧急疏散 / 洗手间路线，
+ *    每条路线两端固定为「所选座位」与「一扇门」，沿过道和排间空隙走，不横穿其他座位。
  */
 const routeTypes = [
   { value: 'ENTRY', label: '入场', color: '#409EFF' },
@@ -284,20 +266,6 @@ const seatRouteLoading = ref(false)
 /** 座位级模式下当前讲座所在场地（含 gridRows / gridCols，用来画真实座位网格） */
 const currentVenue = ref(null)
 
-const seatLines = computed(() =>
-  seatRoute.value ? [seatRoute.value.entry, seatRoute.value.exit] : []
-)
-
-/** 座位在图上的落点＝入场折线的终点 */
-const seatPoint = computed(() => {
-  const points = seatRoute.value?.entry?.points || []
-  return points.length ? points[points.length - 1] : { x: 0, y: 0 }
-})
-
-const currentVenueName = computed(
-  () => venues.value.find((item) => item.id === venueId.value)?.name || ''
-)
-
 /**
  * 当前场地的真实排布（行×列），和后端 seatRoute 用的是同一套坐标常量：
  * 座位区 x 24~76、y 30~82，讲台在上方，门在左右墙 y≈70 和后墙中间 y=92。
@@ -306,6 +274,47 @@ const SEAT_LEFT = 24
 const SEAT_WIDTH = 52
 const SEAT_TOP = 30
 const SEAT_HEIGHT = 52
+
+/** 座位级模式下"显示"里没有独立的「入座」，入场路线本身就走到座位，合并叫「入场入座」 */
+const displayTypes = computed(() =>
+  seatRoute.value
+    ? routeTypes
+        .filter((item) => item.value !== 'SEAT')
+        .map((item) => (item.value === 'ENTRY' ? { ...item, label: '入场入座' } : item))
+    : routeTypes
+)
+
+/** 座位级路线：按勾选的显示类型过滤，每条都来自后端按当前座位实时计算的结果 */
+const seatLines = computed(() => {
+  const data = seatRoute.value
+  if (!data) return []
+  const all = data.routes?.length
+    ? data.routes
+    : [
+        data.entry ? { ...data.entry, routeType: 'ENTRY' } : null,
+        data.exit ? { ...data.exit, routeType: 'EXIT' } : null
+      ].filter(Boolean)
+  return all.filter((line) => visibleTypes.value.includes(line.routeType))
+})
+
+/** 所选座位在图上的落点：与后端同一个格子中心公式，和座位格高亮严格对齐 */
+const seatPoint = computed(() => {
+  const data = seatRoute.value
+  if (!data) return { x: 0, y: 0 }
+  const { rows, cols } = currentGrid.value
+  if (data.rowNo && data.colNo && rows && cols) {
+    return {
+      x: SEAT_LEFT + (data.colNo - 0.5) * (SEAT_WIDTH / cols),
+      y: SEAT_TOP + (data.rowNo - 0.5) * (SEAT_HEIGHT / rows)
+    }
+  }
+  const points = data.entry?.points || []
+  return points.length ? points[points.length - 1] : { x: 0, y: 0 }
+})
+
+const currentVenueName = computed(
+  () => venues.value.find((item) => item.id === venueId.value)?.name || ''
+)
 
 const currentGrid = computed(() => {
   // 座位级模式下场地可能不在下拉列表里（列表只给空闲教室），所以另存一份当前场地
@@ -318,33 +327,62 @@ const currentGrid = computed(() => {
 const seatCells = computed(() => {
   const { rows, cols } = currentGrid.value
   if (!rows || !cols) return []
-  const w = SEAT_WIDTH / cols
-  const h = SEAT_HEIGHT / rows
+  const slotW = SEAT_WIDTH / cols
+  const slotH = SEAT_HEIGHT / rows
+  // 行与行之间留出明显的缝（路线只走缝里，不压到座位），列之间留细缝区分座位
+  const padX = slotW * 0.15
+  const padY = slotH * 0.16
+  const selected = seatRoute.value
   const cells = []
   for (let r = 1; r <= rows; r += 1) {
     for (let c = 1; c <= cols; c += 1) {
       cells.push({
         key: `${r}-${c}`,
-        x: (SEAT_LEFT + (c - 1) * w + 0.25).toFixed(2),
-        y: (SEAT_TOP + (r - 1) * h + 0.25).toFixed(2),
-        w: (w - 0.5).toFixed(2),
-        h: (h - 0.5).toFixed(2)
+        x: (SEAT_LEFT + (c - 1) * slotW + padX).toFixed(2),
+        y: (SEAT_TOP + (r - 1) * slotH + padY).toFixed(2),
+        w: (slotW - padX * 2).toFixed(2),
+        h: (slotH - padY * 2).toFixed(2),
+        selected: Boolean(selected && selected.rowNo === r && selected.colNo === c)
       })
     }
   }
   return cells
 })
 
+const selectedCell = computed(() => seatCells.value.find((cell) => cell.selected) || null)
+
 const shownRoutes = computed(() =>
   routes.value.filter((item) => visibleTypes.value.includes(item.routeType))
 )
 
-function toPoints(item) {
-  return item.points.map((point) => `${point.x},${point.y}`).join(' ')
-}
-
 function toPointsOf(points) {
   return (points || []).map((point) => `${point.x},${point.y}`).join(' ')
+}
+
+/** 不同路线用不同虚线样式区分，入场是实线 */
+function dashOf(line) {
+  switch (line.routeType) {
+    case 'EXIT':
+      return '3 1.6'
+    case 'EMERGENCY':
+      return '1.8 1.2'
+    case 'TOILET':
+      return '0.9 1.4'
+    default:
+      return undefined
+  }
+}
+
+/** 路线两端分别是座位和门，取离座位远的那一端作为门端点画标记 */
+function doorEndOf(line) {
+  const points = line.points || []
+  if (!points.length) return { x: 0, y: 0 }
+  const first = points[0]
+  const last = points[points.length - 1]
+  const seat = seatPoint.value
+  const dFirst = (first.x - seat.x) ** 2 + (first.y - seat.y) ** 2
+  const dLast = (last.x - seat.x) ** 2 + (last.y - seat.y) ** 2
+  return dFirst >= dLast ? first : last
 }
 
 async function loadRoutes() {
@@ -381,8 +419,8 @@ async function loadSeatRoute() {
   }
   seatRouteLoading.value = true
   try {
-    seatRoute.value = await getSeatRoute(routeLectureId.value, seatNoInput.value.trim().toUpperCase())
-    // 地图上的场地跟着讲座走，否则会出现"座位标记落在另一个场地的图上"
+    const data = await getSeatRoute(routeLectureId.value, seatNoInput.value.trim().toUpperCase())
+    // 地图上的场地先跟着讲座切好，再落 seatRoute，避免座位格/高亮用错场地的行列数
     const venue = await getLectureVenue(routeLectureId.value)
     if (venue) {
       currentVenue.value =
@@ -394,11 +432,19 @@ async function loadSeatRoute() {
       venueId.value = venue.id
       routes.value = await getVenueRoutes(venue.id)
     }
+    seatRoute.value = data
   } catch {
     seatRoute.value = null
   } finally {
     seatRouteLoading.value = false
   }
+}
+
+/** 手动切换场地时，之前按另一个场地座位算的路线必须清掉，避免图和场地对不上 */
+async function onVenueChange() {
+  seatRoute.value = null
+  currentVenue.value = null
+  await loadRoutes()
 }
 
 function clearSeatRoute() {
@@ -494,20 +540,24 @@ onMounted(init)
   stroke-width: 0.2;
 }
 
+/* 所选座位整格高亮 + 外圈，配红点与座位号标签 */
+.map-seat-grid rect.selected {
+  fill: #ffb3b3;
+  stroke: #f56c6c;
+  stroke-width: 0.6;
+}
+
+.map-seat-halo {
+  fill: rgba(245, 108, 108, 0.14);
+  stroke: #f56c6c;
+  stroke-width: 0.35;
+  pointer-events: none;
+}
+
 .map-door-text {
   font-size: 2.8px;
   fill: #93a1b5;
   text-anchor: middle;
-}
-
-.route-line {
-  animation: dash 18s linear infinite;
-}
-
-@keyframes dash {
-  to {
-    stroke-dashoffset: -60;
-  }
 }
 
 .legend {
@@ -565,9 +615,12 @@ onMounted(init)
 }
 
 .map-seat-text {
-  font-size: 3px;
-  font-weight: 600;
-  fill: #f56c6c;
+  font-size: 2.6px;
+  font-weight: 700;
+  fill: #c0392b;
   text-anchor: middle;
+  paint-order: stroke;
+  stroke: #ffffff;
+  stroke-width: 0.6px;
 }
 </style>

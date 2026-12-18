@@ -26,17 +26,26 @@ public class SeatRouteVO {
     private Integer rowNo;
     private Integer colNo;
 
-    /** 入场路线 */
+    /** 入场路线（兼容旧字段，等同 routes 中的 ENTRY） */
     private RouteLine entry;
 
-    /** 出场路线 */
+    /** 出场路线（兼容旧字段，等同 routes 中的 EXIT） */
     private RouteLine exit;
+
+    /**
+     * 按该座位实时算出的全部路线：入场入座 / 退场 / 紧急疏散 / 洗手间。
+     * 每条路线的两端固定为「所选座位」与「一扇门」，中途只走过道/排间空隙，不跨过其他座位。
+     */
+    private List<RouteLine> routes;
 
     /** 一条折线 + 一句人话指引 */
     @Data
     public static class RouteLine {
 
-        /** 入场路线 / 出场路线 */
+        /** ENTRY / EXIT / EMERGENCY / TOILET */
+        private String routeType;
+
+        /** 入场入座路线 / 退场路线 / 紧急疏散路线 / 洗手间路线 */
         private String name;
 
         /** 走哪个门：西门 / 东门 / 正门 */

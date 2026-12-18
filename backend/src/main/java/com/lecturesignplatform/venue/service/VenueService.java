@@ -29,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -382,9 +383,10 @@ public class VenueService {
      *   <li>左右过道 x=20 / x=80，后排横向通道 y=86。</li>
      * </ul>
      *
-     * <p><b>规则（每个座位都不一样）：</b>入场只走自己这半边的侧门和过道；
-     * 出场走对侧过道，前中区的座位从对侧侧门走，后 1/3 的座位直接走正门——
-     * 进出方向相反，散场不会在过道里对撞。</p>
+     * <p><b>规则（每个座位都不一样）：</b>入场入座走本侧最近侧门与本侧过道；退场走对侧过道，
+     * 后 1/3 的座位直接走正门；紧急疏散在西门/东门/正门里取实际路径最短的一扇；洗手间走最近侧门。
+     * 四条路线的两端固定为「所选座位」和「一扇门」，中途只走侧过道、排间空隙和后墙通道，
+     * 不横穿其他座位；进出方向相反，散场不会在过道里对撞。</p>
      */
     public SeatRouteVO seatRoute(Long lectureId, String seatNo) {
         Lecture lecture = lectureMapper.selectById(lectureId);
@@ -411,79 +413,131 @@ public class VenueService {
         double seatX = SEAT_LEFT + (seat.getColNo() - 0.5) * (SEAT_WIDTH / cols);
         double rowH = SEAT_HEIGHT / rows;
         double seatY = SEAT_TOP + (seat.getRowNo() - 0.5) * rowH;
-        // 本排前排的空隙：人是从"本排前面那道缝"横向走到过道，而不是从座位里穿过去
+        // 本排正前方的排间空隙中心线：横向去自己那一列只走这条缝，不横穿座位
         double gapY = SEAT_TOP + (seat.getRowNo() - 1) * rowH;
 
-        // 入场：左半边走西门+左过道，右半边走东门+右过道
-        boolean leftSide = seat.getColNo() <= cols / 2.0;
-        double inAisle = leftSide ? AISLE_LEFT : AISLE_RIGHT;
-        double outAisle = leftSide ? AISLE_RIGHT : AISLE_LEFT;
-        double inDoorX = leftSide ? DOOR_WEST_X : DOOR_EAST_X;
-        String inDoorName = leftSide ? "西门" : "东门";
-        // 后 1/3 的座位散场直接走正门：离后墙最近，不用横穿整间教室
-        boolean backThird = seat.getRowNo() > rows * 2.0 / 3.0;
-        String outDoorName = backThird ? "正门" : (leftSide ? "东门" : "西门");
-
+        boolean leftSide = seatX <= 50;
+        double nearAisle = leftSide ? AISLE_LEFT : AISLE_RIGHT;
+        String nearSideText = leftSide ? "左" : "右";
         String zoneName = seat.getZone() == null ? "中" : seat.getZone();
-        String zoneText = zoneName + "区";
+        String positionDesc = seat.getPositionDesc() != null
+                ? seat.getPositionDesc()
+                : zoneName + "区" + seat.getRowNo() + "排" + seat.getColNo() + "列";
+
+        // 路线文字说明全部由本座位实际路径生成，不再拼接场地级旧文案（避免"路线走西门、文字说出东门"这类矛盾）
 
         SeatRouteVO vo = new SeatRouteVO();
         vo.setSeatNo(seat.getSeatNo());
-        vo.setPositionDesc(seat.getPositionDesc() != null
-                ? seat.getPositionDesc()
-                : zoneText + seat.getRowNo() + "排" + seat.getColNo() + "列");
+        vo.setPositionDesc(positionDesc);
         vo.setZone(zoneName);
         vo.setRowNo(seat.getRowNo());
         vo.setColNo(seat.getColNo());
 
-        // 入场：侧门 → 本侧过道 → 走到自己那一排前面的缝 → 横移到自己的列 → 后撤一步入座
-        List<SeatRouteVO.Point> entryPoints = List.of(
-                new SeatRouteVO.Point(inDoorX, DOOR_SIDE_Y),
-                new SeatRouteVO.Point(inAisle, DOOR_SIDE_Y),
-                new SeatRouteVO.Point(inAisle, gapY),
-                new SeatRouteVO.Point(seatX, gapY),
-                new SeatRouteVO.Point(seatX, seatY));
-        SeatRouteVO.RouteLine entry = new SeatRouteVO.RouteLine();
-        entry.setName("入场路线");
-        entry.setDoorName(inDoorName);
-        entry.setColor("#409EFF");
-        entry.setPoints(entryPoints);
-        entry.setDistanceMeters(round1(length(entryPoints) * 0.3));
-        entry.setDirection(String.format("从%s进入 → 沿%s侧过道走到第 %d 排 → 第 %d 列入座（%s）",
-                inDoorName, leftSide ? "左" : "右", seat.getRowNo(), seat.getColNo(),
-                vo.getPositionDesc()));
+        // 1) 入场入座：最近侧门 → 本侧过道 → 本排排间空隙 → 自己的列 → 入座（起点门、终点座位）
+        double inDoorX = leftSide ? DOOR_WEST_X : DOOR_EAST_X;
+        String inDoorName = leftSide ? "西门" : "东门";
+        List<SeatRouteVO.Point> entryPoints = sideDoorPath(seatX, seatY, gapY, nearAisle, inDoorX);
+        Collections.reverse(entryPoints);
+        SeatRouteVO.RouteLine entry = line("ENTRY", "入场入座路线", inDoorName, "#409EFF", entryPoints,
+                String.format("从%s进入 → 沿%s侧过道走到第 %d 排 → 沿排间空隙走到第 %d 列入座（%s）",
+                        inDoorName, nearSideText, seat.getRowNo(), seat.getColNo(), positionDesc));
 
-        // 出场：先横移到对侧过道，再按"后 1/3 走正门 / 其余走对侧门"离场
+        // 2) 退场：与入场反向分流；后 1/3 的座位直接走正门，其余走对侧门（起点座位、终点门）
+        double outAisle = leftSide ? AISLE_RIGHT : AISLE_LEFT;
+        boolean backThird = seat.getRowNo() > rows * 2.0 / 3.0;
+        String outDoorName;
         List<SeatRouteVO.Point> exitPoints;
+        String exitDirection;
         if (backThird) {
-            exitPoints = List.of(
-                    new SeatRouteVO.Point(seatX, seatY),
-                    new SeatRouteVO.Point(seatX, gapY),
-                    new SeatRouteVO.Point(outAisle, gapY),
-                    new SeatRouteVO.Point(outAisle, BACK_CORRIDOR_Y),
-                    new SeatRouteVO.Point(50, BACK_CORRIDOR_Y),
-                    new SeatRouteVO.Point(50, DOOR_MAIN_Y));
+            outDoorName = "正门";
+            exitPoints = mainDoorPath(seatX, seatY, gapY, outAisle);
+            exitDirection = String.format("散场后从座位起身 → 沿%s侧过道向后走到后墙通道 → 从正门离场（与入场方向相反，不会对撞）",
+                    leftSide ? "右" : "左");
         } else {
-            exitPoints = List.of(
-                    new SeatRouteVO.Point(seatX, seatY),
-                    new SeatRouteVO.Point(seatX, gapY),
-                    new SeatRouteVO.Point(outAisle, gapY),
-                    new SeatRouteVO.Point(outAisle, DOOR_SIDE_Y),
-                    new SeatRouteVO.Point(leftSide ? DOOR_EAST_X : DOOR_WEST_X, DOOR_SIDE_Y));
+            double outDoorX = leftSide ? DOOR_EAST_X : DOOR_WEST_X;
+            outDoorName = leftSide ? "东门" : "西门";
+            exitPoints = sideDoorPath(seatX, seatY, gapY, outAisle, outDoorX);
+            exitDirection = String.format("散场后从座位起身 → 沿%s侧过道走到%s离场（与入场方向相反，不会对撞）",
+                    leftSide ? "右" : "左", outDoorName);
         }
-        SeatRouteVO.RouteLine exit = new SeatRouteVO.RouteLine();
-        exit.setName("出场路线");
-        exit.setDoorName(outDoorName);
-        exit.setColor("#67C23A");
-        exit.setPoints(exitPoints);
-        exit.setDistanceMeters(round1(length(exitPoints) * 0.3));
-        exit.setDirection(String.format("散场后从%s起身 → 沿%s侧过道%s → 从%s离场（和入场方向相反，不会对撞）",
-                vo.getPositionDesc(), leftSide ? "右" : "左",
-                backThird ? "向后走到后墙" : "向侧门走", outDoorName));
+        SeatRouteVO.RouteLine exit = line("EXIT", "退场路线", outDoorName, "#67C23A", exitPoints, exitDirection);
+
+        // 3) 紧急疏散：在西门 / 东门 / 正门里按实际折线长度选最近的一扇（起点座位、终点门）
+        List<SeatRouteVO.Point> westPath = sideDoorPath(seatX, seatY, gapY, AISLE_LEFT, DOOR_WEST_X);
+        List<SeatRouteVO.Point> eastPath = sideDoorPath(seatX, seatY, gapY, AISLE_RIGHT, DOOR_EAST_X);
+        List<SeatRouteVO.Point> mainPath = mainDoorPath(seatX, seatY, gapY, nearAisle);
+        String emergencyDoor;
+        String emergencySide;
+        List<SeatRouteVO.Point> emergencyPoints;
+        if (length(westPath) <= length(eastPath) && length(westPath) <= length(mainPath)) {
+            emergencyDoor = "西门";
+            emergencySide = "左";
+            emergencyPoints = westPath;
+        } else if (length(eastPath) <= length(mainPath)) {
+            emergencyDoor = "东门";
+            emergencySide = "右";
+            emergencyPoints = eastPath;
+        } else {
+            emergencyDoor = "正门";
+            emergencySide = nearSideText;
+            emergencyPoints = mainPath;
+        }
+        String emergencyDirection = String.format("从座位起身 → 沿%s侧过道走到%s（本座位到%s最近），按现场疏散指示撤离",
+                emergencySide, emergencyDoor, emergencyDoor);
+        SeatRouteVO.RouteLine emergency = line("EMERGENCY", "紧急疏散路线", emergencyDoor, "#F56C6C",
+                emergencyPoints, emergencyDirection);
+
+        // 4) 洗手间：从座位沿最近侧过道走到同侧门，出门后沿走廊去同层洗手间（起点座位、终点门）
+        String toiletDoor = leftSide ? "西门" : "东门";
+        List<SeatRouteVO.Point> toiletPoints = sideDoorPath(seatX, seatY, gapY, nearAisle,
+                leftSide ? DOOR_WEST_X : DOOR_EAST_X);
+        String toiletDirection = String.format("从座位起身 → 沿%s侧过道走到%s → 出门后沿走廊前往同层洗手间（具体位置见现场指引）",
+                nearSideText, toiletDoor);
+        SeatRouteVO.RouteLine toilet = line("TOILET", "洗手间路线", toiletDoor, "#E6A23C",
+                toiletPoints, toiletDirection);
 
         vo.setEntry(entry);
         vo.setExit(exit);
+        vo.setRoutes(List.of(entry, exit, emergency, toilet));
         return vo;
+    }
+
+    /** 侧门 ↔ 座位折线：座位 → 排间空隙 → 侧过道 → 侧门（反转即入场方向） */
+    private List<SeatRouteVO.Point> sideDoorPath(double seatX, double seatY, double gapY,
+                                                 double aisleX, double doorX) {
+        List<SeatRouteVO.Point> points = new ArrayList<>(5);
+        points.add(new SeatRouteVO.Point(seatX, seatY));
+        points.add(new SeatRouteVO.Point(seatX, gapY));
+        points.add(new SeatRouteVO.Point(aisleX, gapY));
+        points.add(new SeatRouteVO.Point(aisleX, DOOR_SIDE_Y));
+        points.add(new SeatRouteVO.Point(doorX, DOOR_SIDE_Y));
+        return points;
+    }
+
+    /** 正门 ↔ 座位折线：座位 → 排间空隙 → 侧过道 → 后墙通道 → 正门 */
+    private List<SeatRouteVO.Point> mainDoorPath(double seatX, double seatY, double gapY, double aisleX) {
+        List<SeatRouteVO.Point> points = new ArrayList<>(6);
+        points.add(new SeatRouteVO.Point(seatX, seatY));
+        points.add(new SeatRouteVO.Point(seatX, gapY));
+        points.add(new SeatRouteVO.Point(aisleX, gapY));
+        points.add(new SeatRouteVO.Point(aisleX, BACK_CORRIDOR_Y));
+        points.add(new SeatRouteVO.Point(50, BACK_CORRIDOR_Y));
+        points.add(new SeatRouteVO.Point(50, DOOR_MAIN_Y));
+        return points;
+    }
+
+    /** 组装一条路线：补上类型、颜色、估算距离（画布 100 单位 ≈ 30 米） */
+    private SeatRouteVO.RouteLine line(String routeType, String name, String doorName, String color,
+                                       List<SeatRouteVO.Point> points, String direction) {
+        SeatRouteVO.RouteLine line = new SeatRouteVO.RouteLine();
+        line.setRouteType(routeType);
+        line.setName(name);
+        line.setDoorName(doorName);
+        line.setDirection(direction);
+        line.setColor(color);
+        line.setPoints(points);
+        line.setDistanceMeters(round1(length(points) * 0.3));
+        return line;
     }
 
     /** 折线总长度（画布单位） */
