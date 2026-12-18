@@ -77,7 +77,11 @@
           <template #header>
             <div class="map-head">
               <span class="card-title">{{ currentVenueName }} · 平面示意</span>
-              <span class="text-muted" style="font-size: 12px">示意图，非严格比例</span>
+              <span class="text-muted" style="font-size: 12px">
+                <template v-if="currentGrid.rows && currentGrid.cols">
+                  {{ currentGrid.rows }} 排 × {{ currentGrid.cols }} 列 · {{ currentGrid.rows * currentGrid.cols }} 个座位 ·
+                </template>示意图，非严格比例
+              </span>
             </div>
           </template>
 
@@ -89,20 +93,8 @@
             <rect x="26" y="12" width="48" height="9" rx="2" class="map-stage" />
             <text x="50" y="18.2" class="map-stage-text">讲台 / 屏幕</text>
 
-            <!-- 座位区示意：没算具体座位时只画三块区域作方位参照 -->
-            <g v-if="!seatRoute" class="map-zones">
-              <rect x="24" y="30" width="52" height="14" rx="2" />
-              <rect x="24" y="46" width="52" height="18" rx="2" />
-              <rect x="24" y="66" width="52" height="16" rx="2" />
-            </g>
-            <g v-if="!seatRoute">
-              <text x="50" y="38.5" class="map-zone-text">前区</text>
-              <text x="50" y="56.5" class="map-zone-text">中区</text>
-              <text x="50" y="75.5" class="map-zone-text">后区</text>
-            </g>
-
-            <!-- 算具体座位时画真实排布：rows × cols 个座位格（行间留缝走过道），所选座位高亮 -->
-            <g v-if="seatRoute" class="map-seat-grid">
+            <!-- 始终按当前场地的真实排布画座位格：rows × cols 随所选教室变化，行间留缝可走过道 -->
+            <g v-if="seatCells.length" class="map-seat-grid">
               <rect
                 v-for="cell in seatCells"
                 :key="cell.key"
@@ -160,24 +152,27 @@
                   stroke-width="0.22"
                 />
               </g>
-              <!-- 所选座位：高亮格 + 红点 + 座位号 -->
+            </g>
+
+            <!-- 所选座位：高亮格 + 红点 + 座位号（未算路线时也按输入的座位号实时高亮） -->
+            <g v-if="highlightSeat">
               <circle :cx="seatPoint.x" :cy="seatPoint.y" r="0.7" fill="#F56C6C" stroke="#fff" stroke-width="0.25" />
-              <text :x="seatPoint.x" :y="seatPoint.y - 2.2" class="map-seat-text">{{ seatRoute.seatNo }}</text>
+              <text :x="seatPoint.x" :y="seatPoint.y - 2.2" class="map-seat-text">{{ highlightSeat.seatNo }}</text>
             </g>
           </svg>
 
           <div class="legend">
+            <span v-for="type in displayTypes" :key="type.value">
+              <i class="dot" :style="{ background: type.color }" />{{ type.label }}
+            </span>
             <template v-if="seatRoute">
-              <span v-for="type in displayTypes" :key="type.value">
-                <i class="dot" :style="{ background: type.color }" />{{ type.label }}
-              </span>
               <span class="text-muted">{{ seatRoute.seatNo }} 已高亮；每条路线两端分别是所选座位和门</span>
             </template>
+            <template v-else-if="highlightSeat">
+              <span class="text-muted">已高亮所选座位 {{ highlightSeat.seatNo }}，点击「算出当前选择路线」显示路线（端点：座位 ↔ 门）</span>
+            </template>
             <template v-else>
-              <span v-for="type in displayTypes" :key="type.value">
-                <i class="dot" :style="{ background: type.color }" />{{ type.label }}
-              </span>
-              <span class="text-muted">输入座位号后，按该座位计算路线（端点：座位 ↔ 门）</span>
+              <span class="text-muted">输入座位号会先高亮位置，点击「算出当前选择路线」显示路线（端点：座位 ↔ 门）</span>
             </template>
           </div>
         </el-card>
@@ -224,7 +219,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Position } from '@element-plus/icons-vue'
@@ -261,6 +256,7 @@ const lectureLoading = ref(false)
 const routeLectureId = ref(null)
 const seatNoInput = ref('')
 const seatRoute = ref(null)
+const seatRouteForLecture = ref(null)
 const seatRouteLoading = ref(false)
 /** 座位级模式下当前讲座所在场地（含 gridRows / gridCols，用来画真实座位网格） */
 const currentVenue = ref(null)
@@ -294,31 +290,46 @@ const seatLines = computed(() => {
   return all.filter((line) => visibleTypes.value.includes(line.routeType))
 })
 
-/** 所选座位在图上的落点：与后端同一个格子中心公式，和座位格高亮严格对齐 */
-const seatPoint = computed(() => {
-  const data = seatRoute.value
-  if (!data) return { x: 0, y: 0 }
-  const { rows, cols } = currentGrid.value
-  if (data.rowNo && data.colNo && rows && cols) {
-    return {
-      x: SEAT_LEFT + (data.colNo - 0.5) * (SEAT_WIDTH / cols),
-      y: SEAT_TOP + (data.rowNo - 0.5) * (SEAT_HEIGHT / rows)
-    }
-  }
-  const points = data.entry?.points || []
-  return points.length ? points[points.length - 1] : { x: 0, y: 0 }
-})
-
 const currentVenueName = computed(
   () => venues.value.find((item) => item.id === venueId.value)?.name || ''
 )
 
 const currentGrid = computed(() => {
-  // 座位级模式下场地可能不在下拉列表里（列表只给空闲教室），所以另存一份当前场地
   const venue =
-    (seatRoute.value ? currentVenue.value : null) ||
-    venues.value.find((item) => item.id === venueId.value)
+    venues.value.find((item) => item.id === venueId.value) ||
+    (seatRoute.value ? currentVenue.value : null)
   return { rows: Number(venue?.gridRows) || 0, cols: Number(venue?.gridCols) || 0 }
+})
+
+/**
+ * 当前高亮的座位：已算路线时用后端返回的座位；未算路线时按输入框里的座位号（如 B3）
+ * 实时解析成排/列并在图上高亮，只有点击「算出当前选择路线」后才画路线。
+ */
+const highlightSeat = computed(() => {
+  const data = seatRoute.value
+  if (data) return { rowNo: data.rowNo, colNo: data.colNo, seatNo: data.seatNo }
+  const { rows, cols } = currentGrid.value
+  if (!rows || !cols) return null
+  const m = String(seatNoInput.value || '').trim().toUpperCase().match(/^([A-Z]+)(\d+)$/)
+  if (!m) return null
+  let row = 0
+  for (const ch of m[1]) row = row * 26 + (ch.charCodeAt(0) - 64)
+  const col = Number(m[2])
+  if (row < 1 || row > rows || col < 1 || col > cols) return null
+  return { rowNo: row, colNo: col, seatNo: `${m[1]}${col}` }
+})
+
+/** 所选座位在图上的落点：与后端同一个格子中心公式，和座位格高亮严格对齐 */
+const seatPoint = computed(() => {
+  const seat = highlightSeat.value
+  const { rows, cols } = currentGrid.value
+  if (seat && rows && cols) {
+    return {
+      x: SEAT_LEFT + (seat.colNo - 0.5) * (SEAT_WIDTH / cols),
+      y: SEAT_TOP + (seat.rowNo - 0.5) * (SEAT_HEIGHT / rows)
+    }
+  }
+  return { x: 0, y: 0 }
 })
 
 const seatCells = computed(() => {
@@ -329,7 +340,7 @@ const seatCells = computed(() => {
   // 行与行之间留出明显的缝（路线只走缝里，不压到座位），列之间留细缝区分座位
   const padX = slotW * 0.15
   const padY = slotH * 0.16
-  const selected = seatRoute.value
+  const selected = highlightSeat.value
   const cells = []
   for (let r = 1; r <= rows; r += 1) {
     for (let c = 1; c <= cols; c += 1) {
@@ -416,30 +427,59 @@ async function loadSeatRoute() {
   }
   seatRouteLoading.value = true
   try {
-    const data = await getSeatRoute(routeLectureId.value, seatNoInput.value.trim().toUpperCase())
+    const lectureId = routeLectureId.value
+    const data = await getSeatRoute(lectureId, seatNoInput.value.trim().toUpperCase())
     // 地图上的场地先跟着讲座切好，再落 seatRoute，避免座位格/高亮用错场地的行列数
-    const venue = await getLectureVenue(routeLectureId.value)
-    if (venue) {
-      currentVenue.value =
-        venues.value.find((item) => item.id === venue.id) || (await getVenue(venue.id))
-      // 场地若不在下拉里（非空闲教室也可以有历史讲座），临时补进选项，避免选择框显示空白
-      if (currentVenue.value && !venues.value.some((item) => item.id === currentVenue.value.id)) {
-        venues.value = [...venues.value, currentVenue.value]
-      }
-      venueId.value = venue.id
-      routes.value = await getVenueRoutes(venue.id)
-    }
+    await syncVenueOfLecture(lectureId)
     seatRoute.value = data
+    seatRouteForLecture.value = lectureId
   } catch {
     seatRoute.value = null
+    seatRouteForLecture.value = null
   } finally {
     seatRouteLoading.value = false
   }
 }
 
+/** 把地图切到讲座所在场地（含真实排布 rows×cols），场地不在下拉列表里时临时补进去 */
+async function syncVenueOfLecture(lectureId) {
+  try {
+    const venue = await getLectureVenue(lectureId)
+    if (!venue) return
+    const matched =
+      venues.value.find((item) => item.id === venue.id) || (await getVenue(venue.id))
+    if (!matched) return
+    currentVenue.value = matched
+    if (!venues.value.some((item) => item.id === matched.id)) {
+      venues.value = [...venues.value, matched]
+    }
+    venueId.value = matched.id
+    routes.value = await getVenueRoutes(matched.id)
+  } catch {
+    /* 讲座未安排场地等情况不影响当前示意图 */
+  }
+}
+
+/** 换讲座：旧座位的路线立即清掉，示意图跟着切到新讲座的场地等再算 */
+watch(routeLectureId, (id) => {
+  if (seatRoute.value && seatRouteForLecture.value === id) return
+  seatRoute.value = null
+  seatRouteForLecture.value = null
+  if (id) syncVenueOfLecture(id)
+})
+
+/** 改了座位号：旧座位的路线不再对应当前输入，先撤掉路线只高亮新座位，等再次点击算出 */
+watch(seatNoInput, (val) => {
+  if (seatRoute.value && String(val || '').trim().toUpperCase() !== seatRoute.value.seatNo) {
+    seatRoute.value = null
+    seatRouteForLecture.value = null
+  }
+})
+
 /** 手动切换场地时，之前按另一个场地座位算的路线必须清掉，避免图和场地对不上 */
 async function onVenueChange() {
   seatRoute.value = null
+  seatRouteForLecture.value = null
   currentVenue.value = null
   await loadRoutes()
 }
@@ -507,19 +547,6 @@ onMounted(init)
   fill: #7b8798;
   text-anchor: middle;
   letter-spacing: 0.6px;
-}
-
-.map-zones rect {
-  fill: #f6f9fd;
-  stroke: #e3ebf5;
-  stroke-width: 0.3;
-  stroke-dasharray: 1.2 1;
-}
-
-.map-zone-text {
-  font-size: 3px;
-  fill: #a8b3c4;
-  text-anchor: middle;
 }
 
 .map-doors rect {
