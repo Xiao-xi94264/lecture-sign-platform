@@ -63,6 +63,11 @@ public enum ResultCode {
     WAITLIST_NOT_IN(20008, "该报名单不在候补状态"),
     REGISTRATION_LECTURE_NOT_FINISHED(20009, "讲座尚未结束，不能判定未签到"),
     REGISTRATION_UNAUTHENTICATED(20010, "未登录或登录已过期"),
+    // NL2SQL 智能问数（owner: lhg，2026-12-21 追加）
+    AI_QUESTION_UNSUPPORTED(20011, "这个问题暂时不能转换为统计查询，可以试试下面的示例"),
+    AI_SQL_REJECTED(20012, "生成的 SQL 未通过安全校验"),
+    AI_QUERY_FAILED(20013, "统计查询执行失败，请缩小范围后重试"),
+    AI_QUERY_TIMEOUT(20014, "查询超时，请缩短时间范围"),
 
     // ==================== 30xxx 签到核销（lqk） ====================
     CHECKIN_CODE_INVALID(30001, "签到码无效"),
