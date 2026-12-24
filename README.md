@@ -391,7 +391,7 @@ kubectl -n enterprise-g12 rollout undo deploy/g12-backend --to-revision=1
 | compose 四服务 | mysql / redis / backend / frontend 全 healthy，**只发布前端端口**（本机用 18080） | `evidence/02-compose/01~04` |
 | compose 数据持久化 | 删 MySQL 容器重建后标记行与 3575 个座位不变 | `evidence/02-compose/04-volume-persistence.txt` |
 | K8s 必交资源 | dry-run 通过；PVC `Bound`、四个 Service `Endpoints` 非空、Ingress 200、HPA 生效；`/api/health` 四项全 `UP`（database、redis 均通） | `evidence/03-k8s-deploy/01~11` |
-| 空库可复现 | 新库灌 `schema.sql` + `seed.sql`：17 张表全部 ≥10 行（venue_seat 3575） | `README.md` §5.1 |
+| 空库可复现 | 新库灌 `schema.sql` + `seed.sql`：16 张表建齐并灌入种子数据（venue_seat 3575 行） | `README.md` §5.1 |
 | 日志与 Events | 四类输出齐全，`--previous` 无历史的原因如实写明 | `evidence/04-logs-events/01~08` |
 | 发布与回滚 | v1→v2 成功；v9 异常发布 `ImagePullBackOff` 且业务未中断；`rollout undo` 恢复 | `evidence/05-release-rollback/g12/` |
 | HPA | 24 路并发 → 利用率 100%/60% → 副本 2→3（desired 4）→ 回缩 | `evidence/06-hpa/01-hpa-lifecycle.txt` |
