@@ -18,24 +18,24 @@
 ```
     58  zzjjxx
     34  LQK321
-    28  兰华贵
+    30  兰华贵
 ```
 
-非 merge 提交合计 **120** 条；另有 merge 提交 11 条，`--all` 下提交总数 131 条。
+非 merge 提交合计 **122** 条；另有 merge 提交 11 条，`--all` 下提交总数 133 条。
 
 > 关于 `Bule-boy821`：这是 lhg 在 GitHub 网页端提交时由系统生成的 `users.noreply.github.com` 邮箱（首字母还写错过成 Bule）。已确认是本人在仓库所有者账号下操作，`.mailmap` 中加了映射，因此 shortlog 里不再出现独立身份。**归并只改统计口径，不改写任何历史提交**。
 >
-> 统计口径变更说明：2026-12-10 版只统计 `不路blue <2391459707@qq.com>` 一个身份（当时 6 条）；2026-12-18 加 `.mailmap` 归并后为 15 条；此后 lhg 又完成视觉改版、四服务编排、三份报告与 PPT 收尾、F2 故障演练与 07-incident 文档修正等提交，并把 `Bule-boy821` 一并归并，2026-12-24 为 28 条。数字变化来自真实提交，不来自口径放水。
+> 统计口径变更说明：2026-12-10 版只统计 `不路blue <2391459707@qq.com>` 一个身份（当时 6 条）；2026-12-18 加 `.mailmap` 归并后为 15 条；此后 lhg 又完成视觉改版、四服务编排、三份报告与 PPT 收尾、F2 故障演练、07-incident 文档修正、贡献表重算与两段演示视频入库，并把 `Bule-boy821` 一并归并，2026-12-24 收工时点为 30 条。数字变化来自真实提交，不来自口径放水。
 
 ## 1. 总表
 
 | 成员 | 学号 | 负责业务域 | 数据表 | PR 数 | 有效提交数 |
 |---|---|---|---|---|---|
 | **zjx**（组长） | 2400770068 | 用户与会话（auth）＋ 讲座与分类（lecture）＋ 全部基础设施（Docker / K8s / CI）＋ 文档总装与验收 | 9 张（`sys_role`、`sys_user`、`lecture_category`、`lecture`、`lecture_material`、`login_log`、`operation_log`、`notification`、`password_reset_request`） | 0（见 3.2） | **58** |
-| **lhg** | 2400770080 | 报名与名额限流（并发核心）＋ 场地/座位/路线域 ＋ 前端镜像与 K8s 编排 | 5 张（`registration`、`status_log`、`venue`、`venue_seat`、`venue_route`） | 0 | **28** |
+| **lhg** | 2400770080 | 报名与名额限流（并发核心）＋ 场地/座位/路线域 ＋ 前端镜像与 K8s 编排 | 5 张（`registration`、`status_log`、`venue`、`venue_seat`、`venue_route`） | 0 | **30** |
 | **lqk** | 2400770056 | 签到核销 ＋ 评价 ＋ 统计（流程终点） | 2 张（`checkin_record`、`feedback`） | 0 | **34** |
 
-合计 16 张表、68 个接口、120 条非 merge 提交（三人身份均已由 `.mailmap` 归并，无待确认归属）。
+合计 16 张表、68 个接口、122 条非 merge 提交（三人身份均已由 `.mailmap` 归并，无待确认归属）。
 
 > 口径说明：16 张表含 2026-12-10 之后的 `venue` / `venue_seat` / `venue_route`（场地区域，lhg）与 `password_reset_request`（忘记密码，zjx）；
 > 68 个接口的统计口径是 `backend/src/main/java` 下全部 `@(Get|Post|Put|Patch|Delete)Mapping`（16 个 Controller 实测计数，2026-12-24 复核），含场地 12、座位 4、按人检索 3、可视化统计 4、忘记密码 5、我的评价 1 等后续新增。
@@ -59,9 +59,10 @@
 
 | 维度 | 内容 |
 |---|---|
-| 后端类 | `RegistrationController`、`RegistrationService`、`RegistrationStateMachine`、`RegistrationMapper`、`StatusLogMapper`、`port/LectureQueryPort`、`RegistrationNoShowJob` |
-| 前端 | `registration/MyRegistration.vue`、`registration/RegistrationDetail.vue`、`registration/WaitlistManage.vue`、`components/PaginationTable.vue`、`FormDialog.vue`、`api/registration.js` |
-| 容器 / K8s | `frontend/Dockerfile`（Node 构建 → Nginx 运行）、`frontend/.dockerignore`、`frontend/nginx.conf`、`11-backend-deploy`、`12-frontend-deploy`、`13-services` |
+| 后端类（`registration`） | `RegistrationController`、`RegistrationService`、`RegistrationStateMachine`、`RegistrationMapper`、`StatusLogMapper`、`port/LectureQueryPort`、`RegistrationNoShowJob` |
+| 后端类（`venue`，场地/座位/路线 19 个类） | `VenueController`、`SeatController`、`StatsVisualController`、`VenueService`、`SeatService`、`StatsVisualService`、`entity/Venue`、`entity/VenueSeat`、`entity/VenueRoute`、`mapper/VenueMapper`/`VenueSeatMapper`/`VenueRouteMapper`、`VenueSaveDTO`、`SeatClaimDTO`、VO×4、`StatsCacheWarmJob` |
+| 前端 | `venue/VenueList.vue`（527 行）、`components/SeatMapBoard.vue`（座位图分区渲染与选座交互）、`ai/AskData.vue`、`registration/MyRegistration.vue`、`registration/RegistrationDetail.vue`、`registration/WaitlistManage.vue`、`components/PaginationTable.vue`、`FormDialog.vue`、`api/registration.js`；另负责全站视觉改版（登录页讲座背景、三端主题区分） |
+| 容器 / K8s | `frontend/Dockerfile`（Node 构建 → Nginx 运行）、`frontend/.dockerignore`、`frontend/nginx.conf`、`11-backend-deploy`、`12-frontend-deploy`、`13-services`、`14-redis-deploy`（Redis Deployment + Service + 探针）、`22-networkpolicy` 中 redis 放行规则；`compose.yaml` 增补 redis 服务并把编排改为四服务 |
 | 文档 | `incident-record.md` 主笔、`business-flow-record.md` 第 2 节、`api-test/registration.http`、`课程设计报告-MVVM.docx` |
 
 ### 2.3 lqk
@@ -72,7 +73,7 @@
 | 后端类（`feedback`） | `Feedback`、`FeedbackMapper`、`FeedbackService`、`FeedbackController`、DTO ×2、VO ×1 |
 | 后端类（`stats`） | `StatsMapper`、`StatsService`、`StatsController`、`StatsRangeQueryDTO`、VO ×3 |
 | 前端 | `checkin/Checkin.vue`、`stats/Stats.vue`、`profile/Profile.vue`、`components/StatCard.vue`、`EmptyState.vue`、`FeedbackPanel.vue`、`api/checkin.js`、`feedback.js`、`stats.js`、`stores/app.js` |
-| 容器 / K8s | `compose.yaml` 初版（三服务编排、具名卷、initdb 挂载）、`20-ingress.yaml`、`21-backend-hpa.yaml` |
+| 容器 / K8s | `compose.yaml` 初版（mysql/backend/frontend 三服务编排、具名卷、initdb 挂载；后续 redis 与四服务由 lhg 增补）、`20-ingress.yaml`、`21-backend-hpa.yaml` |
 | 文档 | `database-design.md` 初版主笔、`runbook.md` 主笔、`api-test/` 三个 http 集合、`课程设计报告-Docker.docx`、`ai-usage-statement` 第 1~3 节草案 |
 
 ### 2.4 数据表归属与**实现程度**（必须如实标注）
