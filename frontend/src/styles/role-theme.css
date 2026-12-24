@@ -1,76 +1,86 @@
 /* ============================================================
-   三端角色主题（本次新增）
+   三端角色主题（2026-12-24 重做配色）
    ------------------------------------------------------------
-   为什么用"给 body 加一个类 + CSS 变量"而不是给每个页面写两套样式：
-   1. Element Plus 全组件都读 --el-color-primary，改这一个变量，
-      按钮、标签、分页、开关、表格选中行全部跟着变，不用逐个覆盖；
-   2. 弹窗、抽屉是 teleport 到 body 的，写在 .layout 里管不到它们，
-      所以类必须加在 body 上；
-   3. 页面里只用语义化的辅助类（.panel / .page-title），不必知道自己是哪一端。
+   机制没变，还是"body 挂角色类 + CSS 变量"，因为 Element Plus 的
+   弹窗、下拉、Message 都 teleport 到 body，变量必须挂在 body 上。
 
-   三端差异不只在颜色，还在"信息密度"：
-   - 管理员：深色侧栏、紧凑间距、表格优先 —— 处理的是数据，不是内容
-   - 教师：青绿、中等圆角、卡片优先 —— 处理的是流程，要看清待办
-   - 学生：浅色、大圆角、大字号、极简 —— 只做一件事：找讲座、选座位、看路线
+   改的是配色逻辑。上一版三端是 #6c5ce7 紫 / #0e9f86 青绿 / #2f86ff 亮蓝，
+   这三个都是 AI 生成 UI 的高频色：饱和度高、明度接近、放在白卡片上
+   像"配色模板"。这一版统一做三件事：
+     1. 降饱和、压明度 —— 主色接近墨色，只有按钮和选中态用它，
+        大面积仍是白 + 暖灰，界面靠"留白和线条"分层，不靠颜色喊话；
+     2. 侧栏统一为深色（学生端是唯一例外，用暖白，因为学生只做一件事，
+        重色反而压迫），三端靠侧栏的冷暖底色区分身份；
+     3. 圆角统一 8px，不再 4/10/16 三档乱跳 —— 圆角不统一是最像
+        "模板拼装"的细节。
    ============================================================ */
 
-/* ---------- 一、管理员：深色侧栏 + 靛紫主色 + 高密度 ---------- */
+/* ---------- 一、管理员：墨靛蓝 + 近黑侧栏 + 高密度 ---------- */
 body.role-admin {
-  --el-color-primary: #6c5ce7;
-  --el-color-primary-light-3: #9086ee;
-  --el-color-primary-light-5: #b3abf3;
-  --el-color-primary-light-7: #d0cbf8;
-  --el-color-primary-light-8: #e0dcfa;
-  --el-color-primary-light-9: #efedfd;
-  --el-color-primary-dark-2: #5646d4;
+  --el-color-primary: #3f5a86;
+  --el-color-primary-light-3: #798baa;
+  --el-color-primary-light-5: #9facc2;
+  --el-color-primary-light-7: #c5cddb;
+  --el-color-primary-light-8: #d9dee7;
+  --el-color-primary-light-9: #eceef3;
+  --el-color-primary-dark-2: #32486b;
 
-  --role-aside-bg: linear-gradient(180deg, #1b1f2a 0%, #232838 100%);
-  --role-aside-text: #c8cede;
-  --role-aside-border: transparent;
-  --role-main-bg: #f2f3f7;
-  --role-card-radius: 4px;
-  --role-main-padding: 12px;
+  --role-aside-bg: #1a2129;
+  --role-aside-text: #a8b3c2;
+  --role-aside-border: #1a2129;
+  --role-aside-hover: rgba(255, 255, 255, 0.06);
+  --role-aside-active: rgba(143, 173, 220, 0.16);
+  --role-aside-active-text: #ffffff;
+  --role-main-bg: #f5f6f3;
+  --role-card-radius: 8px;
+  --role-main-padding: 18px 20px 24px;
   --role-title-size: 16px;
   --role-header-bg: #ffffff;
 }
 
-/* ---------- 二、教师/主办方：青绿主色 + 卡片工作台 ---------- */
+/* ---------- 二、主办方：墨松绿 + 墨绿黑侧栏 + 中等密度 ---------- */
 body.role-teacher {
-  --el-color-primary: #0e9f86;
-  --el-color-primary-light-3: #4fbaa7;
-  --el-color-primary-light-5: #86cfc1;
-  --el-color-primary-light-7: #bee5dc;
-  --el-color-primary-light-8: #d5eee9;
-  --el-color-primary-light-9: #e9f7f4;
-  --el-color-primary-dark-2: #0b7f6b;
+  --el-color-primary: #2e6b5c;
+  --el-color-primary-light-3: #6d978d;
+  --el-color-primary-light-5: #96b5ae;
+  --el-color-primary-light-7: #c0d3ce;
+  --el-color-primary-light-8: #d5e1de;
+  --el-color-primary-light-9: #eaf0ef;
+  --el-color-primary-dark-2: #25564a;
 
-  --role-aside-bg: #eaf7f4;
-  --role-aside-text: #1f4d45;
-  --role-aside-border: #d3ebe5;
-  --role-main-bg: #f2f7f6;
-  --role-card-radius: 10px;
-  --role-main-padding: 18px;
+  --role-aside-bg: #182420;
+  --role-aside-text: #a3b3ad;
+  --role-aside-border: #182420;
+  --role-aside-hover: rgba(255, 255, 255, 0.06);
+  --role-aside-active: rgba(125, 196, 178, 0.16);
+  --role-aside-active-text: #ffffff;
+  --role-main-bg: #f6f7f4;
+  --role-card-radius: 8px;
+  --role-main-padding: 20px 22px 26px;
   --role-title-size: 17px;
   --role-header-bg: #ffffff;
 }
 
-/* ---------- 三、学生：浅蓝主色 + 大圆角 + 极简 ---------- */
+/* ---------- 三、学生：赭橙 + 暖白侧栏 + 舒展 ---------- */
 body.role-student {
-  --el-color-primary: #2f86ff;
-  --el-color-primary-light-3: #6ba9ff;
-  --el-color-primary-light-5: #9cc4ff;
-  --el-color-primary-light-7: #c9deff;
-  --el-color-primary-light-8: #dbe9ff;
-  --el-color-primary-light-9: #eef5ff;
-  --el-color-primary-dark-2: #2469cc;
+  --el-color-primary: #b3663a;
+  --el-color-primary-light-3: #ca9475;
+  --el-color-primary-light-5: #d9b39d;
+  --el-color-primary-light-7: #e8d1c4;
+  --el-color-primary-light-8: #f0e0d8;
+  --el-color-primary-light-9: #f7efeb;
+  --el-color-primary-dark-2: #8f522e;
 
-  --role-aside-bg: #ffffff;
-  --role-aside-text: #35405a;
-  --role-aside-border: #eef1f6;
-  --role-main-bg: #f8fafd;
-  --role-card-radius: 16px;
-  --role-main-padding: 20px;
-  --role-title-size: 20px;
+  --role-aside-bg: #fbfaf7;
+  --role-aside-text: #4a5450;
+  --role-aside-border: #eceee9;
+  --role-aside-hover: #f2f3ef;
+  --role-aside-active: #f7efeb;
+  --role-aside-active-text: #8f522e;
+  --role-main-bg: #f8f8f5;
+  --role-card-radius: 8px;
+  --role-main-padding: 22px 24px 28px;
+  --role-title-size: 18px;
   --role-header-bg: #ffffff;
 }
 
@@ -85,61 +95,84 @@ body.role-student {
 
 .lsp-layout .lsp-aside .el-menu {
   background: transparent;
+  border-right: none;
 }
 
+/* 菜单项：统一 38px 高、6px 圆角、左右各留 8px。
+   这一版不再让三端的菜单形态各不相同 —— 差异交给颜色，
+   结构（高度、圆角、间距）全站一致，看起来才像"一个产品"。 */
 .lsp-layout .lsp-aside .el-menu-item,
 .lsp-layout .lsp-aside .el-sub-menu__title {
+  height: 38px;
+  line-height: 38px;
+  margin: 1px 8px;
+  padding-left: 10px !important;
+  border-radius: 6px;
   color: var(--role-aside-text);
+  font-size: 13.5px;
+  transition: background 0.15s, color 0.15s;
 }
 
-/* 管理员是深色底，文字与悬停要高对比；教师/学生是浅底，用主色浅底悬停 */
-body.role-admin .lsp-layout .lsp-aside .el-menu-item:hover,
-body.role-admin .lsp-layout .lsp-aside .el-sub-menu__title:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
+.lsp-layout .lsp-aside .el-menu-item .el-icon,
+.lsp-layout .lsp-aside .el-sub-menu__title .el-icon {
+  margin-right: 8px;
+  font-size: 16px;
+  width: 16px;
 }
 
-body.role-admin .lsp-layout .lsp-aside .el-menu-item.is-active {
-  background: rgba(108, 92, 231, 0.28);
-  color: #ffffff;
-  box-shadow: inset 3px 0 0 #a99cff;
+.lsp-layout .lsp-aside .el-menu-item:hover,
+.lsp-layout .lsp-aside .el-sub-menu__title:hover {
+  background: var(--role-aside-hover);
+  color: var(--role-aside-active-text);
 }
 
-body.role-teacher .lsp-layout .lsp-aside .el-menu-item.is-active {
-  background: #ffffff;
-  color: var(--el-color-primary);
+/* 选中态：浅色底 + 左侧 2px 竖条，不用重色块。
+   竖条用 ::before 而不是 box-shadow inset，动画更干净。 */
+.lsp-layout .lsp-aside .el-menu-item.is-active {
+  position: relative;
+  background: var(--role-aside-active);
+  color: var(--role-aside-active-text);
   font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--el-color-primary);
 }
 
-body.role-student .lsp-layout .lsp-aside .el-menu-item.is-active {
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
-  font-weight: 600;
-  border-radius: 10px;
-  margin: 2px 8px;
+.lsp-layout .lsp-aside .el-menu-item.is-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--el-color-primary);
 }
 
-body.role-student .lsp-layout .lsp-aside .el-menu-item {
-  border-radius: 10px;
-  margin: 2px 8px;
+/* 折叠态：64px 宽时图标居中，竖条贴边会显得脏，直接隐藏 */
+.lsp-layout .lsp-aside .el-menu--collapse .el-menu-item {
+  padding-left: 13px !important;
 }
 
-/* 菜单分组标题：管理员字号更小更紧凑，学生端直接淡化只做分隔 */
-body.role-admin .lsp-layout .el-menu-item-group__title {
+.lsp-layout .lsp-aside .el-menu--collapse .el-menu-item.is-active::before {
+  display: none;
+}
+
+/* 分组标题：11px + 字距，像"标签"而不是"标题"，把层级让给菜单项 */
+.lsp-layout .el-menu-item-group__title {
+  padding: 14px 18px 4px !important;
   font-size: 11px;
-  letter-spacing: 1px;
-  color: #7d8598;
+  letter-spacing: 0.08em;
+  color: var(--role-aside-text);
+  opacity: 0.55;
+  line-height: 1.4;
 }
 
-body.role-student .lsp-layout .el-menu-item-group__title {
-  font-size: 12px;
-  color: #9aa4b8;
-  padding-top: 14px;
+body.role-admin .lsp-layout .el-menu-item-group__title {
+  color: #8f9bab;
 }
 
 .lsp-layout .lsp-header {
   background: var(--role-header-bg);
+  border-bottom: 1px solid var(--lsp-divider);
+  box-shadow: none;
 }
 
 .lsp-layout .lsp-main {
@@ -147,34 +180,61 @@ body.role-student .lsp-layout .el-menu-item-group__title {
   padding: var(--role-main-padding);
 }
 
-/* 卡片圆角跟角色走：管理员 4px(硬朗) / 教师 10px / 学生 16px(柔和) */
+/* 卡片圆角三端一致，边框色统一走中性令牌 */
 .lsp-layout .el-card {
   border-radius: var(--role-card-radius);
+  border-color: var(--lsp-border);
 }
 
-body.role-student .lsp-layout .el-card {
-  border: 1px solid #eef2f8;
-  box-shadow: 0 2px 10px rgba(47, 134, 255, 0.04);
-}
-
-/* 页面主标题字号由角色决定：学生端更大更醒目 */
+/* 页面主标题：字号跟角色走，字重和颜色统一 */
 .page-title {
   font-size: var(--role-title-size);
   font-weight: 600;
+  letter-spacing: -0.01em;
   margin: 0 0 4px;
+  color: var(--lsp-ink);
 }
 
-/* 学生端把说明文字调大一点，减少"看不清楚"的抱怨 */
 body.role-student .text-muted {
   font-size: 13px;
 }
 
-/* 深色侧栏下 logo 文字要反白 */
+/* 侧栏 logo 区：深色底反白，浅色底用墨色 */
 body.role-admin .lsp-layout .logo-text,
-body.role-admin .lsp-layout .logo-mark {
+body.role-teacher .lsp-layout .logo-text {
   color: #ffffff;
+  font-weight: 600;
+  letter-spacing: 0.01em;
 }
 
-body.role-admin .lsp-layout .logo {
-  border-bottom-color: rgba(255, 255, 255, 0.08);
+body.role-admin .lsp-layout .logo,
+body.role-teacher .lsp-layout .logo {
+  border-bottom-color: rgba(255, 255, 255, 0.07);
+}
+
+body.role-student .lsp-layout .logo-text {
+  color: var(--lsp-ink);
+  font-weight: 600;
+}
+
+/* logo 方块：深色侧栏上用主色实心块 + 白字；学生端浅底上用墨色块，
+   避免橙色小方块在白侧栏上显得像广告位 */
+body.role-admin .lsp-layout .logo-mark,
+body.role-teacher .lsp-layout .logo-mark {
+  background: var(--el-color-primary);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+body.role-student .lsp-layout .logo-mark {
+  background: var(--lsp-ink);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+/* 深色侧栏的标准滚动条会露出白色轨道，改成半透明 */
+body.role-admin .lsp-layout .lsp-aside::-webkit-scrollbar-thumb,
+body.role-teacher .lsp-layout .lsp-aside::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  background-clip: content-box;
 }

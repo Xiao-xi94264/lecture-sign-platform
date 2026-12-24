@@ -1,3 +1,21 @@
+/* ============================================================
+   全局设计基线（2026-12-24 视觉改版）
+   ------------------------------------------------------------
+   上一版几乎是空的：只有 3 个工具类，剩下全靠 Element Plus 默认值。
+   默认值的组合就是"一眼 AI 生成"的原因：
+     · 主色是 Element 的 #409eff，蓝色饱和度高
+     · 背景 #f5f7fa 是冷蓝灰，跟白色卡片贴在一起发灰
+     · 所有卡片都带阴影 + 大圆角，层层浮起，没有质感层次
+     · 字号行高全是浏览器默认，标题和正文差不多粗
+
+   这一版的做法是先把"中性色 + 字号 + 圆角 + 间距"定成一套令牌，
+   再让 Element Plus 读这套令牌。改一个令牌，全站跟着变，
+   而不是在 30 个 .vue 里各写一遍。
+
+   中性色刻意偏暖（带一点绿灰），不用冷蓝灰：
+   冷蓝灰配白卡片会显廉价，暖灰更像"纸"，文字读起来更稳。
+   ============================================================ */
+
 * {
   box-sizing: border-box;
 }
@@ -11,13 +29,127 @@ body,
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', Roboto,
-    'Helvetica Neue', Arial, sans-serif;
-  font-size: 14px;
+  /* ---------- 一、设计令牌 ---------- */
+
+  /* 中性色阶：背景 → 表面 → 分隔 → 边框 → 三级文字 */
+  --lsp-bg: #f6f7f5;
+  --lsp-surface: #ffffff;
+  --lsp-surface-sunken: #f1f3f0;
+  --lsp-divider: #edefeb;
+  --lsp-border: #e4e7e2;
+  --lsp-border-strong: #d5d9d3;
+  --lsp-ink: #1f2421;
+  --lsp-ink-2: #5c6862;
+  --lsp-ink-3: #8b958f;
+
+  /* 圆角只用三档：控件 6、卡片 8、胶囊 999 */
+  --lsp-radius-sm: 4px;
+  --lsp-radius: 6px;
+  --lsp-radius-lg: 8px;
+
+  /* 阴影只在"浮起"时用（下拉、弹窗），静态卡片一律用 1px 边框 */
+  --lsp-shadow-pop: 0 6px 24px rgba(20, 30, 24, 0.1);
+  --lsp-shadow-hover: 0 1px 3px rgba(20, 30, 24, 0.07);
+
+  /* 字号阶梯 */
+  --lsp-fs-xs: 12px;
+  --lsp-fs-sm: 13px;
+  --lsp-fs-base: 14px;
+  --lsp-fs-title: 17px;
+  --lsp-fs-metric: 26px;
+
+  /* ---------- 二、把令牌交给 Element Plus ---------- */
+  --el-font-family: 'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC',
+    'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+  --el-font-size-base: var(--lsp-fs-base);
+  --el-font-size-small: var(--lsp-fs-sm);
+  --el-font-size-extra-small: var(--lsp-fs-xs);
+
+  --el-text-color-primary: var(--lsp-ink);
+  --el-text-color-regular: #3d4642;
+  --el-text-color-secondary: var(--lsp-ink-2);
+  --el-text-color-placeholder: #a5aea8;
+  --el-text-color-disabled: #b8c0ba;
+
+  --el-bg-color: var(--lsp-surface);
+  --el-bg-color-page: var(--lsp-bg);
+  --el-bg-color-overlay: var(--lsp-surface);
+
+  --el-border-color: var(--lsp-border-strong);
+  --el-border-color-light: var(--lsp-border);
+  --el-border-color-lighter: var(--lsp-divider);
+  --el-border-color-extra-light: #f4f5f2;
+
+  --el-fill-color: #f0f2ef;
+  --el-fill-color-light: #f4f5f2;
+  --el-fill-color-lighter: #f8f9f7;
+  --el-fill-color-blank: var(--lsp-surface);
+
+  --el-border-radius-base: var(--lsp-radius);
+  --el-border-radius-small: var(--lsp-radius-sm);
+  --el-border-radius-round: 999px;
+
+  /* 语义色也降饱和：默认的 #67c23a / #e6a23c / #f56c6c 是"警示牌"级别的鲜艳，
+     十几个状态标签铺在一屏里会花。这里保留色相，压低明度，
+     识别度靠色相，不靠亮度 */
+  --el-color-success: #4f7a68;
+  --el-color-success-light-3: #84a295;
+  --el-color-success-light-5: #a7bdb4;
+  --el-color-success-light-7: #c9d7d1;
+  --el-color-success-light-8: #d7e1dd;
+  --el-color-success-light-9: #edf2f0;
+  --el-color-success-dark-2: #3f6253;
+
+  --el-color-warning: #b58a3c;
+  --el-color-warning-light-3: #c9a66e;
+  --el-color-warning-light-5: #d7bd93;
+  --el-color-warning-light-7: #e5d6bd;
+  --el-color-warning-light-8: #ece3d2;
+  --el-color-warning-light-9: #f7f3ea;
+  --el-color-warning-dark-2: #916e30;
+
+  --el-color-danger: #a8514a;
+  --el-color-danger-light-3: #c17c76;
+  --el-color-danger-light-5: #d0a09c;
+  --el-color-danger-light-7: #e0c3c0;
+  --el-color-danger-light-8: #e9d3d1;
+  --el-color-danger-light-9: #f6ebea;
+  --el-color-danger-dark-2: #86413b;
+
+  --el-color-info: #8c9691;
+  --el-color-info-light-3: #aeb5b1;
+  --el-color-info-light-5: #c0c6c3;
+  --el-color-info-light-7: #d4d8d6;
+  --el-color-info-light-8: #dee1df;
+  --el-color-info-light-9: #f1f3f2;
+  --el-color-info-dark-2: #707874;
+
+  --el-box-shadow-light: var(--lsp-shadow-pop);
+  --el-box-shadow: var(--lsp-shadow-pop);
+
+  /* 表格：去掉外框和斑马纹，靠细分割线分隔，信息密度更高 */
+  --el-table-border-color: var(--lsp-divider);
+  --el-table-header-bg-color: transparent;
+  --el-table-header-text-color: var(--lsp-ink-2);
+  --el-table-row-hover-bg-color: #f7f8f5;
+  --el-table-text-color: #2c332f;
+
+  --el-card-border-radius: var(--lsp-radius-lg);
+  --el-card-padding: 18px;
+  --el-card-border-color: var(--lsp-border);
+
+  --el-tag-border-radius: var(--lsp-radius-sm);
+
+  /* ---------- 三、排版 ---------- */
+  font-family: var(--el-font-family);
+  font-size: var(--lsp-fs-base);
   line-height: 1.6;
-  color: #303133;
-  background-color: #f5f7fa;
+  color: var(--lsp-ink);
+  background-color: var(--lsp-bg);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  /* 中文不缺字宽，关掉连字，数字统一等宽，表格里的数字不会左右跳 */
+  font-variant-numeric: tabular-nums;
 }
 
 a {
@@ -25,18 +157,410 @@ a {
   text-decoration: none;
 }
 
-/* 常用工具类，各页面直接复用，避免每个 vue 文件重复写 margin */
+/* 数字统一等宽：统计页、表格里的数值列对齐后整页会"齐"很多 */
+.num,
+.stat-value,
+.el-table td .cell,
+.el-pagination {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: var(--el-color-primary-light-8);
+  color: var(--el-color-primary-dark-2);
+}
+
+/* 滚动条收窄，跟新版桌面软件的观感一致；不建议隐藏，隐藏后鼠标滚轮没有位置感 */
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cdd3cd;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #b3bab4;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---------- 四、页面骨架工具类 ---------- */
+
 .page-container {
-  padding: 20px;
+  padding: 22px 24px 28px;
 }
 
 .page-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
+  gap: 16px;
+  margin-bottom: 18px;
 }
 
 .text-muted {
-  color: #909399;
+  color: var(--lsp-ink-3);
+}
+
+/* 面板：需要给一段内容加"卡片"外框时用它，跟 el-card 同一套边框语言 */
+.panel {
+  background: var(--lsp-surface);
+  border: 1px solid var(--lsp-border);
+  border-radius: var(--lsp-radius-lg);
+  padding: 18px;
+}
+
+/* 分区小标题：比正文重、比页面标题轻，用来切分一屏里的两三块内容 */
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: var(--lsp-fs-base);
+  font-weight: 600;
+  color: var(--lsp-ink);
+}
+
+.section-title::before {
+  content: '';
+  width: 3px;
+  height: 13px;
+  border-radius: 2px;
+  background: var(--el-color-primary);
+}
+
+/* ---------- 五、Element Plus 组件精修 ---------- */
+
+/* 卡片：静态卡片不用阴影，1px 边框 + 极浅的 hover 提升就够了 */
+.el-card {
+  border: 1px solid var(--lsp-border);
+  box-shadow: none !important;
+  transition: border-color 0.18s, box-shadow 0.18s;
+}
+
+.el-card.is-hover-shadow:hover {
+  border-color: var(--lsp-border-strong);
+  box-shadow: var(--lsp-shadow-hover) !important;
+}
+
+.el-card__header {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--lsp-divider);
+  font-size: var(--lsp-fs-base);
+  font-weight: 600;
+}
+
+/* 按钮：字重 500、圆角 6，主按钮不要发光 */
+.el-button {
+  font-weight: 500;
+  border-radius: var(--lsp-radius);
+}
+
+.el-button--primary {
+  --el-button-hover-bg-color: var(--el-color-primary-light-3);
+  --el-button-active-bg-color: var(--el-color-primary-dark-2);
+  box-shadow: none;
+}
+
+.el-button.is-text {
+  padding: 4px 8px;
+}
+
+.el-button.is-text:hover {
+  background: var(--el-fill-color-light);
+}
+
+.el-button--small {
+  font-size: var(--lsp-fs-sm);
+}
+
+/* 输入框：聚焦时只换边框色，不要外发光圈 */
+.el-input__wrapper,
+.el-textarea__inner,
+.el-select__wrapper {
+  border-radius: var(--lsp-radius);
+  box-shadow: 0 0 0 1px var(--lsp-border-strong) inset;
+  transition: box-shadow 0.16s;
+}
+
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 1px var(--el-color-primary) inset;
+}
+
+.el-input__wrapper:hover,
+.el-textarea__inner:hover,
+.el-select__wrapper:hover {
+  box-shadow: 0 0 0 1px var(--lsp-ink-3) inset;
+}
+
+/* 标签：小、浅底、无边框，像状态徽标而不像按钮 */
+.el-tag {
+  font-weight: 500;
+  border: none;
+}
+
+.el-tag--small {
+  height: 22px;
+  padding: 0 7px;
+}
+
+.el-tag--default {
+  font-size: var(--lsp-fs-xs);
+  height: 22px;
+  padding: 0 7px;
+}
+
+/* 表格：表头小字大写字距，正文行高紧凑，分割线只在行间 */
+.el-table {
+  font-size: var(--lsp-fs-sm);
+  --el-table-border-color: var(--lsp-divider);
+}
+
+.el-table th.el-table__cell {
+  background: transparent;
+  border-bottom: 1px solid var(--lsp-border);
+}
+
+.el-table th.el-table__cell > .cell {
+  font-size: var(--lsp-fs-xs);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--lsp-ink-2);
+}
+
+.el-table .el-table__cell {
+  padding: 10px 0;
+}
+
+.el-table td.el-table__cell > .cell {
+  color: #2c332f;
+}
+
+.el-table__inner-wrapper::before {
+  display: none;
+}
+
+/* 分页：跟表格同一行高度，字号压到 13 */
+.el-pagination {
+  --el-pagination-font-size: var(--lsp-fs-sm);
+  --el-pagination-button-bg-color: transparent;
+  font-weight: 400;
+}
+
+.el-pagination button,
+.el-pager li {
+  border-radius: var(--lsp-radius-sm);
+}
+
+/* 弹窗 / 下拉 / 消息：这三类会 teleport 到 body，必须在这里统一，页面里管不到 */
+.el-overlay {
+  /* 遮罩从纯黑 50% 改成带绿调的黑 45%：纯黑遮罩压在白卡片上会发脏 */
+  background-color: rgba(24, 32, 28, 0.45);
+}
+
+.el-dialog {
+  border-radius: 10px;
+  padding: 0;
+  box-shadow: var(--lsp-shadow-pop);
+}
+
+.el-dialog__header {
+  padding: 18px 22px 12px;
+  margin-right: 0;
+}
+
+.el-dialog__title {
+  font-size: var(--lsp-fs-base);
+  font-weight: 600;
+}
+
+.el-dialog__body {
+  padding: 4px 22px 18px;
+  font-size: var(--lsp-fs-base);
+}
+
+.el-dialog__footer {
+  padding: 0 22px 18px;
+}
+
+.el-dropdown-menu {
+  padding: 6px;
+}
+
+.el-dropdown-menu__item {
+  border-radius: var(--lsp-radius-sm);
+  font-size: var(--lsp-fs-base);
+}
+
+.el-message {
+  border-radius: var(--lsp-radius-lg);
+  border: 1px solid var(--lsp-border);
+  box-shadow: var(--lsp-shadow-pop);
+}
+
+.el-message-box {
+  border-radius: 10px;
+  padding: 20px;
+}
+
+/* 面包屑：次色、13px，作为"你在这里"的路标而不是标题 */
+.el-breadcrumb {
+  font-size: var(--lsp-fs-sm);
+}
+
+.el-breadcrumb__inner,
+.el-breadcrumb__separator {
+  color: var(--lsp-ink-3) !important;
+  font-weight: 400 !important;
+}
+
+.el-breadcrumb__item:last-child .el-breadcrumb__inner {
+  color: var(--lsp-ink) !important;
+  font-weight: 500 !important;
+}
+
+/* 进度条 / 开关 / 单选：统一圆角与高度，避免一屏里出现三种"圆" */
+.el-progress-bar__outer {
+  border-radius: 999px;
+}
+
+.el-checkbox__inner,
+.el-radio__inner {
+  border-color: var(--lsp-border-strong);
+}
+
+/* 数字步进器：内部按钮自带方角，跟 6px 的输入框拼在一起会出现"方套圆" */
+.el-input-number {
+  --el-input-number-border-radius: var(--lsp-radius);
+}
+
+.el-input-number .el-input__wrapper {
+  border-radius: var(--lsp-radius);
+}
+
+.el-input-number__decrease,
+.el-input-number__increase {
+  border-radius: var(--lsp-radius) 0 0 var(--lsp-radius);
+  background: var(--el-fill-color-light);
+  border-color: var(--lsp-border);
+}
+
+.el-input-number__increase {
+  border-radius: 0 var(--lsp-radius) var(--lsp-radius) 0;
+}
+
+/* 表单标签：13px + 次色 + 500 字重。
+   默认标签和输入值一样黑一样大，一屏表单看不出"哪是问、哪是答" */
+.el-form--label-top .el-form-item__label {
+  padding-bottom: 6px;
+  line-height: 1.4;
+}
+
+.el-form-item__label {
+  font-size: var(--lsp-fs-sm);
+  font-weight: 500;
+  color: var(--lsp-ink-2);
+}
+
+.el-form-item {
+  margin-bottom: 18px;
+}
+
+/* 描述列表（详情页大量使用）：标签次色、值墨色，一眼能分出字段名和字段值 */
+.el-descriptions__label {
+  font-size: var(--lsp-fs-sm);
+  font-weight: 500 !important;
+  color: var(--lsp-ink-2) !important;
+}
+
+.el-descriptions__content {
+  font-size: var(--lsp-fs-sm);
+  color: var(--lsp-ink);
+}
+
+/* 标签页：下划线样式，字重 500，未选中次色 */
+.el-tabs__header {
+  margin-bottom: 16px;
+}
+
+.el-tabs__item {
+  font-size: var(--lsp-fs-base);
+  font-weight: 500;
+  color: var(--lsp-ink-2);
+}
+
+.el-tabs__item.is-active {
+  color: var(--el-color-primary);
+}
+
+.el-tabs__nav-wrap::after {
+  background-color: var(--lsp-divider);
+  height: 1px;
+}
+
+/* 提示条：圆角 6、无外阴影，作为"插入的说明"而不是"告警横幅" */
+.el-alert {
+  border-radius: var(--lsp-radius);
+  padding: 10px 12px;
+}
+
+.el-alert__title {
+  font-size: var(--lsp-fs-sm);
+  line-height: 1.7;
+}
+
+/* 空态：把默认 100px 的插画压小，空态不该占半屏 */
+.el-empty {
+  padding: 24px 0;
+}
+
+.el-empty__image {
+  width: 84px;
+}
+
+.el-empty__description p {
+  font-size: var(--lsp-fs-sm);
+  color: var(--lsp-ink-3);
+}
+
+/* 分段选择器（checkbox-button / radio-button）：选中态用浅底 + 主色字，
+   不用主色实心块。四个选项连成一排时，实心色块比标题还重。
+   前缀 body 是为了压过 Element 自带的那条同特异性规则（dev 下样式注入顺序不固定） */
+body .el-checkbox-button.is-checked .el-checkbox-button__inner,
+body .el-radio-button.is-active .el-radio-button__inner {
+  background: var(--el-color-primary-light-9);
+  border-color: var(--el-color-primary-light-5);
+  color: var(--el-color-primary-dark-2);
+  box-shadow: none;
+}
+
+.el-checkbox-button__inner,
+.el-radio-button__inner {
+  font-weight: 500;
+}
+
+/* ============================================================
+   六、未登录页的默认主色
+   ------------------------------------------------------------
+   登录、注册、404 页没有角色类，读不到 role-theme.css 里的主色，
+   会退回 Element 默认的 #409eff。这里补一套"平台默认"墨绿，
+   保证从登录页进到任何一端，颜色都是同一个家族。
+   ============================================================ */
+body:not(.role-admin):not(.role-teacher):not(.role-student) {
+  --el-color-primary: #2e6b5c;
+  --el-color-primary-light-3: #6d978d;
+  --el-color-primary-light-5: #96b5ae;
+  --el-color-primary-light-7: #c0d3ce;
+  --el-color-primary-light-8: #d5e1de;
+  --el-color-primary-light-9: #eaf0ef;
+  --el-color-primary-dark-2: #25564a;
 }

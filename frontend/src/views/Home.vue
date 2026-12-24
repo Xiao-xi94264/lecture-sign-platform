@@ -9,8 +9,8 @@
         </div>
       </div>
 
-      <el-row :gutter="16" class="entry-row">
-        <el-col v-for="entry in studentEntries" :key="entry.path" :xs="24" :sm="8">
+      <el-row :gutter="14" class="entry-row">
+        <el-col v-for="entry in studentEntries" :key="entry.path" :xs="24" :sm="12" :lg="6">
           <div class="entry-card" @click="router.push(entry.path)">
             <el-icon class="entry-icon"><component :is="entry.icon" /></el-icon>
             <div class="entry-title">{{ entry.title }}</div>
@@ -98,7 +98,6 @@
           <h2 class="hero-title">管理控制台</h2>
           <p class="hero-sub">{{ greeting }}，{{ userStore.nickname }} · 全站用户、讲座、场地与统计</p>
         </div>
-        <el-tag effect="dark" round>管理员</el-tag>
       </div>
 
       <el-row :gutter="12" class="section">
@@ -307,45 +306,45 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* 页头不铺色块，只留一条底边线。
+   上一版是 16px 圆角的渐变横幅，占掉首屏近五分之一，是三端里最像
+   "模板套出来的"一块；改成白底大标题 + 细线，注意力直接落到下面的数据 */
 .hero {
-  border-radius: 16px;
-  padding: 22px 26px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  padding: 0 2px 14px;
   margin-bottom: 18px;
+  border-bottom: 1px solid var(--lsp-divider);
 }
 
-.hero--student {
-  background: linear-gradient(120deg, #e8f2ff 0%, #f5f9ff 60%, #ffffff 100%);
-  border: 1px solid #e3efff;
-}
-
-.hero--teacher {
-  background: linear-gradient(120deg, #e6f7f3 0%, #f4fbf9 60%, #ffffff 100%);
-  border: 1px solid #d9efe9;
-}
-
+.hero--student,
+.hero--teacher,
 .hero--admin {
-  background: linear-gradient(120deg, #2a2f45 0%, #3a3f5c 100%);
-  color: #ffffff;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--lsp-divider);
+  border-radius: 0;
+  color: var(--lsp-ink);
 }
 
 .hero--admin .hero-sub {
-  color: #b9bfd6;
+  color: var(--lsp-ink-3);
 }
 
 .hero-title {
-  margin: 0 0 6px;
-  font-size: 22px;
+  margin: 0 0 4px;
+  font-size: 20px;
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .hero-sub {
   margin: 0;
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--lsp-ink-3);
 }
 
 .section {
@@ -363,44 +362,54 @@ onMounted(() => {
   font-weight: 600;
 }
 
-/* ---------- 学生端入口卡片：大、圆、可点整块 ---------- */
+/* ---------- 学生端入口卡片：整块可点，靠边框换色给出反馈 ---------- */
 .entry-row {
   margin-bottom: 4px;
 }
 
+/* 不再"上浮 3px + 蓝色投影"：那是最典型的模板动效。
+   改成边框加深 + 1px 阴影，鼠标移上去有反应，但不跳 */
 .entry-card {
   position: relative;
   background: #ffffff;
-  border: 1px solid #eef2f8;
-  border-radius: 16px;
-  padding: 22px 20px 20px;
-  margin-bottom: 16px;
+  border: 1px solid var(--lsp-border);
+  border-radius: 8px;
+  padding: 18px 18px 16px;
+  margin-bottom: 14px;
   cursor: pointer;
-  transition: transform 0.16s, box-shadow 0.16s, border-color 0.16s;
+  transition: border-color 0.16s, box-shadow 0.16s;
 }
 
 .entry-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 10px 24px rgba(47, 134, 255, 0.12);
-  border-color: var(--el-color-primary-light-7);
+  border-color: var(--el-color-primary-light-5);
+  box-shadow: var(--lsp-shadow-hover);
 }
 
+/* 图标放进一个浅色方块里，位置固定，卡片之间的视觉重量才对齐 */
 .entry-icon {
-  font-size: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  background: var(--el-color-primary-light-9);
   color: var(--el-color-primary);
-  margin-bottom: 10px;
+  font-size: 18px;
 }
 
 .entry-title {
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 600;
   margin-bottom: 4px;
+  color: var(--lsp-ink);
 }
 
 .entry-desc {
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--el-text-color-secondary);
-  line-height: 1.5;
+  line-height: 1.6;
 }
 
 .entry-arrow {
@@ -408,6 +417,12 @@ onMounted(() => {
   right: 16px;
   bottom: 16px;
   color: var(--el-color-primary-light-5);
+  transition: color 0.16s, transform 0.16s;
+}
+
+.entry-card:hover .entry-arrow {
+  color: var(--el-color-primary);
+  transform: translateX(2px);
 }
 
 /* ---------- 教师/管理员快捷入口 ---------- */
@@ -421,9 +436,9 @@ onMounted(() => {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--el-border-color-lighter);
+  padding: 11px 13px;
+  border-radius: 6px;
+  border: 1px solid var(--lsp-border);
   cursor: pointer;
   transition: background 0.16s, border-color 0.16s;
 }
@@ -459,8 +474,8 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 0;
-  border-bottom: 1px dashed var(--el-border-color-lighter);
+  padding: 11px 0;
+  border-bottom: 1px solid var(--lsp-divider);
 }
 
 .reg-item:last-child {

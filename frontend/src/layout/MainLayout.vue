@@ -37,7 +37,7 @@
         </div>
 
         <div class="header-right">
-          <el-tag size="small" :type="roleTagType" effect="dark" round>{{ userStore.roleName || '未登录' }}</el-tag>
+          <el-tag size="small" :type="roleTagType" effect="light" class="role-badge">{{ userStore.roleName || '未登录' }}</el-tag>
           <el-dropdown @command="onCommand">
             <span class="user-trigger">
               {{ userStore.nickname }}
@@ -181,11 +181,13 @@ async function onCommand(command) {
   overflow-x: hidden;
 }
 
+/* logo 区与顶栏同高（58px），左侧对齐菜单文字的缩进（16px），
+   这样"LSP"方块和下面第一个菜单图标的左边缘是同一条竖线 */
 .logo {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 56px;
+  height: 58px;
   padding: 0 16px;
   border-bottom: 1px solid var(--el-border-color-lighter);
   white-space: nowrap;
@@ -195,52 +197,90 @@ async function onCommand(command) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
   background: var(--el-color-primary);
   color: #fff;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   flex-shrink: 0;
 }
 
 .logo-text {
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .menu {
   border-right: none;
+  padding-top: 6px;
 }
 
+/* 顶栏：58px，纯白 + 1px 底边，不用阴影。
+   阴影是"浮起的卡片"语言，顶栏是固定的框架，不该浮起来 */
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 56px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--el-border-color-light);
+  height: 58px;
+  padding: 0 20px 0 12px;
+  background: #fff;
+  border-bottom: 1px solid var(--lsp-divider);
 }
 
 .header-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-width: 0;
 }
 
 .header-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
+/* 角色徽标：浅灰底 + 深字，不走 Element 的语义色。
+   三端各一个颜色（粉/绿/蓝）会把顶栏变成三个色块，而"我是谁"只需要确认，
+   真正的身份区分已经由侧栏底色完成了 */
+.role-badge {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  --el-tag-bg-color: #f1f3f0;
+  --el-tag-text-color: #4a5450;
+  --el-tag-border-color: transparent;
+}
+
+/* 用户名做成胶囊按钮：悬停有底、点击展开，形状暗示"可点" */
 .user-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+  height: 30px;
+  padding: 0 9px 0 11px;
+  border-radius: 6px;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 13.5px;
+  color: var(--lsp-ink);
+  transition: background 0.15s;
+}
+
+.user-trigger:hover {
+  background: var(--el-fill-color-light);
+}
+
+.user-trigger .el-icon {
+  font-size: 12px;
+  color: var(--lsp-ink-3);
 }
 
 .main {

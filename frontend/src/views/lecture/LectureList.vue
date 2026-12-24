@@ -50,7 +50,7 @@
         <!-- 分类：字典表里的名字由后端补齐到 categoryName，未分类时后端已填「未分类」。
              用 plain 小标签而不是彩色，是因为分类没有语义色，上色会误导（红≠危险） -->
         <template #category="{ row }">
-          <el-tag :type="row.categoryId ? 'primary' : 'info'" size="small" effect="plain">
+          <el-tag size="small" effect="light" class="cat-tag">
             {{ row.categoryName }}
           </el-tag>
         </template>
@@ -380,23 +380,49 @@ onMounted(() => {
 
 <style scoped>
 .page {
-  padding: 16px;
+  padding: 18px 20px 24px;
 }
 
 .lecture-cell,
 .time-cell {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
+  min-width: 0;
 }
 
+/* 标题单行省略。讲座题目长短差得极大，不省略就会折成三四行，
+   把整张表撑成"卡片流"，一屏只剩 6 行。
+   省略号必须加在 el-link 的内层 span 上，加在外层 a 上不会生效 */
 .lecture-cell .title {
+  display: block;
+  min-width: 0;
   font-weight: 500;
-  color: #303133;
+  color: var(--lsp-ink);
+}
+
+.lecture-cell .title :deep(.el-link__inner) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lecture-cell .title:hover {
+  color: var(--el-color-primary);
 }
 
 .sub {
   font-size: 12px;
-  color: #909399;
+  line-height: 1.5;
+  color: var(--lsp-ink-3);
+}
+
+/* 分类标签走中性色：分类本身没有语义（学术 ≠ 危险，就业 ≠ 成功），
+   上主色会让一列全是彩块，把状态列真正的颜色对比冲淡 */
+.cat-tag {
+  --el-tag-bg-color: var(--lsp-surface-sunken);
+  --el-tag-text-color: var(--lsp-ink-2);
+  --el-tag-border-color: transparent;
 }
 </style>

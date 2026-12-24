@@ -291,7 +291,10 @@ const metric = ref('status')
 const visualRef = ref(null)
 let visualChart = null
 
-const PALETTE = ['#409EFF', '#36CFC9', '#67C23A', '#E6A23C', '#909399', '#F56C6C', '#B37FEB', '#5B8FF9']
+/** 图表色板：低饱和、明度接近，跟界面那套墨色主色是一家人。
+    不用 ECharts 默认的 #5470c6 / #91cc75 —— 那两个色饱和度太高，
+    图一出来整页就被拉回"默认模板"的观感。 */
+const PALETTE = ['#3f5a86', '#4f7a68', '#b58a3c', '#a8514a', '#8c9691', '#7d94b5', '#c3a06a', '#6f8286']
 
 const METRIC_HINT = {
   status: '按报名单当前状态统计，互斥不叠加（每人只计一次）：「待签到」是已占名额但还没签到，不等于全部报名；「未到场」是报名后最终没来。',
@@ -357,7 +360,7 @@ function buildOption() {
 
   if (metric.value === 'lecture') {
     return {
-      color: ['#409EFF', '#67C23A'],
+      color: ['#9aa9bd', '#4f7a68'],
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
       legend: { top: 0, itemWidth: 12, itemHeight: 8 },
       grid: { left: 40, right: 16, top: 36, bottom: 56 },
@@ -401,8 +404,8 @@ function buildOption() {
           itemStyle: {
             borderRadius: [4, 4, 0, 0],
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: '#67E0E3' },
-              { offset: 1, color: '#37A2FF' }
+              { offset: 0, color: '#7d94b5' },
+              { offset: 1, color: '#3f5a86' }
             ])
           }
         }
@@ -432,10 +435,9 @@ function buildOption() {
         label: { show: true, position: 'right', formatter: '{c}%', fontSize: 11 },
         itemStyle: {
           borderRadius: [0, 4, 4, 0],
-          color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-            { offset: 0, color: '#5B8FF9' },
-            { offset: 1, color: '#5AD8A6' }
-          ])
+          /* 单色。横向条形本来就是"长度编码"，再叠一层蓝绿渐变只会让人
+             以为颜色也在表达什么；颜色留给告警（使用率过低）再上 */
+          color: '#46688c'
         }
       }
     ]

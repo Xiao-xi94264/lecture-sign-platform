@@ -156,7 +156,7 @@
 
             <!-- 所选座位：高亮格 + 红点 + 座位号（未算路线时也按输入的座位号实时高亮） -->
             <g v-if="highlightSeat">
-              <circle :cx="seatPoint.x" :cy="seatPoint.y" r="0.7" fill="#F56C6C" stroke="#fff" stroke-width="0.25" />
+              <circle :cx="seatPoint.x" :cy="seatPoint.y" r="0.7" fill="#a8514a" stroke="#fff" stroke-width="0.25" />
               <text :x="seatPoint.x" :y="seatPoint.y - 2.2" class="map-seat-text">{{ highlightSeat.seatNo }}</text>
             </g>
           </svg>
@@ -235,12 +235,14 @@ import { getMyRegistrations } from '@/api/registration'
  * 2. 座位级：按所选座位（如 B3）实时算出的入场入座 / 退场 / 紧急疏散 / 洗手间路线，
  *    每条路线两端固定为「所选座位」与「一扇门」，沿过道和排间空隙走，不横穿其他座位。
  */
+/* 路线配色：跟界面同一套低饱和色，靠"色相"区分功能而不是靠"亮"。
+   紧急疏散是唯一用砖红的，因为在图上是真的需要第一眼被看到 */
 const routeTypes = [
-  { value: 'ENTRY', label: '入场', color: '#409EFF' },
-  { value: 'SEAT', label: '入座', color: '#36CFC9' },
-  { value: 'EXIT', label: '退场', color: '#67C23A' },
-  { value: 'EMERGENCY', label: '紧急疏散', color: '#F56C6C' },
-  { value: 'TOILET', label: '洗手间', color: '#E6A23C' }
+  { value: 'ENTRY', label: '入场', color: '#3f5a86' },
+  { value: 'SEAT', label: '入座', color: '#4f7a68' },
+  { value: 'EXIT', label: '退场', color: '#7d94b5' },
+  { value: 'EMERGENCY', label: '紧急疏散', color: '#a8514a' },
+  { value: 'TOILET', label: '洗手间', color: '#b58a3c' }
 ]
 
 const route = useRoute()
@@ -550,32 +552,34 @@ onMounted(init)
 }
 
 .map-doors rect {
-  fill: #a9c4e6;
+  fill: #b7c3cf;
 }
 
+/* 座位格用暖中性色，不用淡蓝：整张图要读的是"位置和路径"，
+   底色越淡越中性，路线颜色才压得住 */
 .map-seat-grid rect {
-  fill: #eef3fb;
-  stroke: #dbe5f3;
+  fill: #f2f4f0;
+  stroke: #dfe3dc;
   stroke-width: 0.2;
 }
 
 /* 所选座位整格高亮 + 外圈，配红点与座位号标签 */
 .map-seat-grid rect.selected {
-  fill: #ffb3b3;
-  stroke: #f56c6c;
+  fill: #eed6cf;
+  stroke: #a8514a;
   stroke-width: 0.6;
 }
 
 .map-seat-halo {
-  fill: rgba(245, 108, 108, 0.14);
-  stroke: #f56c6c;
+  fill: rgba(168, 81, 74, 0.14);
+  stroke: #a8514a;
   stroke-width: 0.35;
   pointer-events: none;
 }
 
 .map-door-text {
   font-size: 2.8px;
-  fill: #93a1b5;
+  fill: #8b958f;
   text-anchor: middle;
 }
 

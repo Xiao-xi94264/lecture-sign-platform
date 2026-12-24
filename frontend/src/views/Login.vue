@@ -1,53 +1,79 @@
 <template>
   <div class="login-page">
-    <div class="login-card">
-      <div class="brand">
-        <div class="brand-mark">LSP</div>
-        <h1 class="brand-title">讲座签到与反馈平台</h1>
-        <p class="brand-sub">G12 讲座签到与反馈平台</p>
+    <!-- 左栏：品牌与系统说明。登录页是唯一没有侧栏的页面，
+         一块纯色背景比"居中的一张白卡"更能撑住第一印象 -->
+    <aside class="intro">
+      <div class="intro-brand">
+        <span class="intro-mark">LSP</span>
+        <span class="intro-name">讲座签到与反馈平台</span>
       </div>
 
-      <el-form
-        ref="formRef"
-        :model="form"
-        :rules="rules"
-        label-position="top"
-        size="large"
-        @keyup.enter="onSubmit"
-      >
-        <el-form-item label="学号 / 用户名" prop="username">
-          <el-input
-            v-model="form.username"
-            placeholder="学生填学号，老师填用户名"
-            :prefix-icon="User"
-            clearable
-          />
-        </el-form-item>
-        <el-form-item label="密码" prop="password">
-          <el-input
-            v-model="form.password"
-            type="password"
-            placeholder="请输入密码"
-            :prefix-icon="Lock"
-            show-password
-          />
-        </el-form-item>
-        <el-button type="primary" class="submit" :loading="loading" @click="onSubmit">
-          登 录
-        </el-button>
-      </el-form>
-
-      <div class="links">
-        <el-link type="primary" :underline="false" @click="openRegister">注册账号</el-link>
-        <span class="divider">|</span>
-        <el-link type="info" :underline="false" @click="openForgot">忘记密码</el-link>
+      <div class="intro-main">
+        <h1 class="intro-title">一场讲座，<br />从报名到反馈只走一条线。</h1>
+        <p class="intro-desc">
+          学生报名选座、主办方现场核销、管理员看全站数据，三端共用同一套报名状态机，
+          任何一步都不会丢记录。
+        </p>
+        <ul class="intro-points">
+          <li><b>选座</b>教室分区与实景座位图，报名时直接占座</li>
+          <li><b>核销</b>按报名记录批量签到，取消后候补自动补位</li>
+          <li><b>反馈</b>签到后才能评价，评分与文字分开统计</li>
+        </ul>
       </div>
 
-      <div class="hint">
-        <p class="hint-title">演示账号（密码 LSP@2026）</p>
-        <p>管理员 admin ｜ 主办方 teacher01 ｜ 学生 stu2024001</p>
+      <div class="intro-foot">贵州大学 软件工程 2402 · G12 课程设计</div>
+    </aside>
+
+    <!-- 右栏：登录表单 -->
+    <main class="panel-side">
+      <div class="login-card">
+        <div class="form-head">
+          <h2 class="form-title">登录</h2>
+          <p class="form-sub">学生用学号，教师用用户名</p>
+        </div>
+
+        <el-form
+          ref="formRef"
+          :model="form"
+          :rules="rules"
+          label-position="top"
+          size="large"
+          @keyup.enter="onSubmit"
+        >
+          <el-form-item label="学号 / 用户名" prop="username">
+            <el-input
+              v-model="form.username"
+              placeholder="学生填学号，老师填用户名"
+              :prefix-icon="User"
+              clearable
+            />
+          </el-form-item>
+          <el-form-item label="密码" prop="password">
+            <el-input
+              v-model="form.password"
+              type="password"
+              placeholder="请输入密码"
+              :prefix-icon="Lock"
+              show-password
+            />
+          </el-form-item>
+          <el-button type="primary" class="submit" :loading="loading" @click="onSubmit">
+            登 录
+          </el-button>
+        </el-form>
+
+        <div class="links">
+          <el-link type="primary" :underline="false" @click="openRegister">注册账号</el-link>
+          <span class="divider">·</span>
+          <el-link type="info" :underline="false" @click="openForgot">忘记密码</el-link>
+        </div>
+
+        <div class="hint">
+          <p class="hint-title">演示账号（密码 LSP@2026）</p>
+          <p>管理员 admin ｜ 主办方 teacher01 ｜ 学生 stu2024001</p>
+        </div>
       </div>
-    </div>
+    </main>
 
     <!-- 注册：学号即登录名，密码自己设 -->
     <el-dialog v-model="registerVisible" title="学生注册" width="440px" append-to-body>
@@ -308,51 +334,158 @@ async function onQueryResetStatus() {
 </script>
 
 <style scoped>
+/* 登录页是左右分栏：左侧说明系统是什么，右侧只管登录。
+   上一版是"居中一张白卡 + 蓝色渐变底"，那是模板感最重的写法。 */
 .login-page {
+  display: grid;
+  grid-template-columns: minmax(360px, 42%) 1fr;
+  height: 100vh;
+  background: #f8f8f5;
+  overflow: hidden;
+}
+
+.intro {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 40px clamp(26px, 3.2vw, 52px) 34px;
+  background: #1a2129;
+  color: #a9b4bd;
+  overflow: hidden;
+}
+
+/* 极淡的网格纹：给纯色块一点材质，20% 透明度都不要，否则又回到"渐变光斑" */
+.intro::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 44px 44px;
+  pointer-events: none;
+}
+
+.intro > * {
+  position: relative;
+  z-index: 1;
+}
+
+.intro-brand {
   display: flex;
   align-items: center;
-  justify-content: center;
-  height: 100vh;
-  background: linear-gradient(180deg, #f5f7fa 0%, #eef2f7 100%);
+  gap: 10px;
 }
 
-.login-card {
-  width: 380px;
-  padding: 32px;
-  background: #ffffff;
-  border-radius: 12px;
-  border: 1px solid var(--el-border-color-lighter);
-}
-
-.brand {
-  text-align: center;
-  margin-bottom: 24px;
-}
-
-.brand-mark {
+.intro-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  background: var(--el-color-primary);
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: #2e6b5c;
   color: #fff;
-  font-size: 14px;
-  font-weight: 500;
-  margin-bottom: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
 }
 
-.brand-title {
+.intro-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #fff;
+}
+
+.intro-title {
+  margin: 0 0 14px;
+  font-size: clamp(22px, 2.1vw, 27px);
+  line-height: 1.5;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+
+.intro-desc {
+  max-width: 32em;
+  margin: 0 0 24px;
+  font-size: 13px;
+  line-height: 1.9;
+  color: #93a09a;
+}
+
+.intro-points {
   margin: 0;
-  font-size: 18px;
-  font-weight: 500;
+  padding: 0;
+  list-style: none;
 }
 
-.brand-sub {
-  margin: 4px 0 0;
+.intro-points li {
+  padding: 8px 0 8px 12px;
+  border-left: 2px solid rgba(255, 255, 255, 0.1);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.intro-points b {
+  margin-right: 8px;
+  font-weight: 600;
+  color: #e6ece8;
+}
+
+.intro-foot {
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  letter-spacing: 0.02em;
+  color: #6d7a74;
+}
+
+.panel-side {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  overflow-y: auto;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 360px;
+  padding: 30px 28px 22px;
+  background: #ffffff;
+  border: 1px solid var(--lsp-border);
+  border-radius: 10px;
+}
+
+.form-head {
+  margin-bottom: 20px;
+}
+
+.form-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--lsp-ink);
+}
+
+.form-sub {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--lsp-ink-3);
+}
+
+/* 窄屏（手机、分屏半边）退化成单列，左栏整块隐藏。
+   断点取 760：再窄左栏只剩 320px，说明文字会挤成竖条 */
+@media (max-width: 760px) {
+  .login-page {
+    grid-template-columns: 1fr;
+  }
+
+  .intro {
+    display: none;
+  }
 }
 
 .submit {

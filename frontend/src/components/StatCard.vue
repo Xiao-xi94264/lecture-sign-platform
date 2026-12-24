@@ -2,7 +2,7 @@
   <el-card shadow="never" class="stat-card">
     <div class="stat-title">{{ title }}</div>
     <div class="stat-value" :class="`color-${type}`">
-      <span class="num">{{ displayValue }}</span>
+      <span class="num" :class="{ 'num--text': !isNumber }">{{ displayValue }}</span>
       <span v-if="showSuffix" class="suffix">{{ suffix }}</span>
     </div>
     <div v-if="trend !== null && trend !== undefined" class="stat-trend">
@@ -45,6 +45,14 @@ const props = defineProps({
 
 const displayValue = computed(() => (props.value === null || props.value === undefined ? '-' : props.value))
 
+/** 值是不是真的数字。不是（「加载中」「加载失败」）时不能套 28px 粗体，
+    三个字用指标数字那么大，一屏四个卡片会像四行标题 */
+const isNumber = computed(() => {
+  const v = props.value
+  if (v === null || v === undefined || v === '') return false
+  return typeof v === 'number' || !Number.isNaN(Number(v))
+})
+
 /** 值不是数字时（如「加载中」「加载失败」）不显示单位，避免出现「加载中 场」 */
 const showSuffix = computed(() => !!props.suffix && (typeof props.value === 'number' || !Number.isNaN(Number(props.value))))
 
@@ -56,26 +64,31 @@ const trendTagType = computed(() => (props.trend >= 0 ? 'success' : 'danger'))
   height: 100%;
 }
 
+/* 指标卡的信息层级：指标名（小、次色）→ 数值（大、墨色）→ 环比（小、带色）
+   上一版三者挤在一起，26px 数字和 13px 标题只差 2 倍，扫视时不抓眼 */
 .stat-title {
-  font-size: 13px;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
   color: var(--el-text-color-secondary);
-  margin-bottom: 8px;
 }
 
 .stat-value {
   display: flex;
   align-items: baseline;
-  gap: 4px;
+  gap: 5px;
 }
 
 .stat-value .num {
-  font-size: 26px;
+  font-size: 28px;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
 }
 
 .stat-value .suffix {
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--el-text-color-secondary);
 }
 
@@ -95,11 +108,20 @@ const trendTagType = computed(() => (props.trend >= 0 ? 'success' : 'danger'))
   color: var(--el-color-danger);
 }
 
+/* 加载中 / 加载失败：退回正文字号、统一次色。
+   写在四个 color-* 之后，否则会被语义色覆盖成"绿色的加载中" */
+.stat-value .num--text {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--el-text-color-secondary);
+}
+
 .stat-trend {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 8px;
+  margin-top: 10px;
 }
 
 .trend-label {
