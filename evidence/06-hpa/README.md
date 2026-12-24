@@ -7,7 +7,7 @@
 > 该边界在 `docs/operation-record.md` 的 HPA 小节里如实记录。
 
 > HPA 自动扩缩证据。本轮已**在真实集群跑通**，不再有占位项。
-> 环境：Docker Desktop 内置 K8s（kind 单节点，v1.36.1）
+> 环境：minikube v1.34.0 / Kubernetes v1.31.0（`01-hpa-lifecycle.txt` 为 2026-12-18 采集；kind 时代的旧输出见 `../README.md` 口径说明）
 > 集群级前置：metrics-server（见 `../03-k8s-deploy/18-cluster-addons.txt`）
 
 ## 实测结果一览

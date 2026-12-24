@@ -17,7 +17,8 @@
 
 ## zjx 份实测结果（`zjx/`）
 
-环境：Docker Desktop 内置 K8s（kind 单节点 v1.36.1），backend 4 副本（HPA 已扩容）
+环境：minikube v1.34.0 / Kubernetes v1.31.0，backend 4 副本（HPA 已扩容）。
+kind 时代用旧镜像名 `lsp-api:*` 的记录已移入 `archive-old-naming/`，现行命中在 `g12/`。
 
 | 编号 | 环节 | 文件 | 实测 |
 |---|---|---|---|

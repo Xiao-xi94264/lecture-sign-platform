@@ -12,7 +12,7 @@
 #   HPA 事件里报 failed to get cpu utilization: unable to get metrics。
 #   控制循环照样存在，但永远不会扩缩——所以 A5 的 HPA 实跑必须有它。
 #
-# 【kind 集群必须加 --kubelet-insecure-tls】
+# 【任何集群都必须加 --kubelet-insecure-tls】
 #   kubelet 的 serving 证书是自签的，metrics-server 校验会失败，
 #   表现为 metrics API 返回 500 / x509 错误。
 #
@@ -130,7 +130,7 @@ spec:
             - --kubelet-preferred-address-types=InternalIP
             - --kubelet-use-node-status-port
             - --metric-resolution=15s
-            # kind 的 kubelet 用自签证书，不跳过校验会一直 500
+            # 节点的 kubelet 用自签证书，不跳过校验会一直 500
             - --kubelet-insecure-tls
           ports:
             - name: https

@@ -1,6 +1,6 @@
 # 后端部署（lhg）
 # 依赖：01-configmap.yaml（g12-config）、02-secret.yaml（g12-secret）、
-#       10-mysql-deploy.yaml 已就绪（Service 名 g12-mysql）
+#       10-mysql-deploy.yaml 已就绪（Service 名 g12-mysql）、14-redis-deploy.yaml（Service 名 g12-redis）
 # 说明：后端容器内端口 8080，不对外暴露，只由前端 Nginx 通过 Service DNS 访问（见 13-services.yaml）
 apiVersion: apps/v1
 kind: Deployment
@@ -45,7 +45,9 @@ spec:
       containers:
         - name: api
           # 发布演练：v1 → v2，异常发布用不存在的 g12-api:v9 触发 ImagePullBackOff，再 rollout undo
-          image: g12-api:v1
+          # 清单跟随集群实际版本：2026-12-18 发布演练后集群跑的是 v2（带场地/座位/路线功能），
+          # 演练完没回写清单会与 `kubectl get deploy -o wide` 对不上，故此处固定为 v2。
+          image: g12-api:v2
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

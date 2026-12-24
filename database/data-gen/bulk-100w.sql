@@ -19,7 +19,7 @@
 --   ───────────────────────────────
 --   合计新增            1,326,990   （加种子约 133 万，留出 33% 余量防误删扣减）
 --
--- 【执行方式】DataGrip → 选中库 LectureSignPlatform → 打开本文件 →
+-- 【执行方式】DataGrip → 选中库 ctts_g12（本地开发为 lecturesignplatform）→ 打开本文件 →
 --             全部选中（Ctrl+A）→ Ctrl+Enter 执行。
 --             ❗ 必须用 DataGrip 的 "Execute as script"（Ctrl+Shift+Enter 或
 --             右键 → Run SQL Script），因为本文件含 DELIMITER，逐条执行会报错。

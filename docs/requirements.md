@@ -82,7 +82,7 @@
 
 | 层 | 版本 |
 |---|---|
-| JDK | 17.0.13 |
+| JDK | 21.0.5（`java.version=21`，2026-12-18 由 17 升级） |
 | Spring Boot | 3.3.5（Web / Validation） |
 | MyBatis-Plus | 3.5.7（禁 3.5.9+，`selectBatchIds` 等 API 在 3.5.9 改名） |
 | MySQL | 8.0.40（容器）；本机开发实例为 9.7.1，DDL 只用 8.0 已有特性 |

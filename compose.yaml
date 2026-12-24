@@ -69,6 +69,27 @@ services:
     networks:
       - g12-net
 
+  redis:
+    # 统计图表缓存（60s）+ 报名分布式锁。丢了不影响业务：后端对 Redis 做了降级。
+    # 不设密码，且不对外发布端口，只在 g12-net 内可达。
+    image: redis:7.4-alpine
+    container_name: g12-redis
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - allkeys-lru
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    networks:
+      - g12-net
+
   backend:
     profiles: ["full"]
     build:
@@ -87,10 +108,15 @@ services:
       JWT_EXPIRE: ${JWT_EXPIRE:-7200}
       SERVER_PORT: 8080
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      # Redis 用服务名，不能写 127.0.0.1（那是容器自己）
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
       TZ: ${TZ:-Asia/Shanghai}
     depends_on:
       mysql:
         condition: service_healthy
+      redis:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/api/health || exit 1"]
       interval: 15s

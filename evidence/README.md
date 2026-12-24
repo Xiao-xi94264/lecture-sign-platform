@@ -5,6 +5,19 @@
 >
 > 编排约定：`NN-<项>-<补>.txt`，`NN` 对应各子目录 README 里的采集项编号；
 > 按人分工的目录用子目录区分（`lqk/`、`zjx/`）。
+>
+> **【口径说明 · 2026-12-24 补】** 早期采集用的是旧命名与旧集群，原始输出**一字不改**保留
+> （改了就等于伪造证据），对照关系如下：
+>
+> | 证据里写的 | 现在的仓库/集群 |
+> |---|---|
+> | 镜像 `lsp-api:*` / `lsp-web:*` | `g12-api:*` / `g12-web:*` |
+> | 命名空间 `lecture-sign-platform` | `enterprise-g12` |
+> | 库名 `LectureSignPlatform` / `lecturesignplatform` | 部署用 `ctts_g12`（本地开发仍用 `lecturesignplatform`） |
+> | 集群 Docker Desktop 内置 K8s（kind v1.36.1） | 2026-12-18 起为 minikube v1.34.0 / K8s v1.31.0 |
+>
+> 旧命名的完整采样在 `05-release-rollback/archive-old-naming/` 与 `07-incident/archive-old-naming/`，
+> 属**有意归档**，不是漏改。
 
 ## 目录一览
 

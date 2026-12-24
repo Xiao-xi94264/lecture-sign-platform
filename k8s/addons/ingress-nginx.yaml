@@ -3,7 +3,7 @@
 # ============================================================
 # 【为什么必须有它】
 #   Ingress 只是一个"路由声明"，本身不转发任何流量；真正干活的是
-#   Ingress 控制器。Docker Desktop 内置 K8s（kind 模式）**不自带**
+#   Ingress 控制器。集群（minikube / kind 都一样）**不自带**
 #   任何控制器，所以只 apply 20-ingress.yaml 的话：
 #     kubectl get ingress → ADDRESS 为空，curl 任何地址都 404/连接拒绝。
 #   装了控制器之后 ADDRESS 才会被填上。
@@ -16,14 +16,14 @@
 #   去掉 validating-webhook 相关参数与对象，最小可用。
 #
 # 【端口方案：NodePort 而不是 hostPort】
-#   kind 节点是容器，hostPort 只把端口开在节点容器内，Windows 宿主
+#   节点本身是容器（minikube / kind 都是），hostPort 只把端口开在节点容器内，Windows 宿主
 #   无法直接访问。用 NodePort(30080/30443) 配合
 #     kubectl port-forward -n ingress-nginx svc/ingress-nginx-controller 8090:80
 #   就能在宿主 curl，且带 -H "Host: g12.course.local"
 #   即等价于改 hosts 文件后的访问效果。
 #
-# 【镜像来源】registry.k8s.io 国内不可直连，改用 daocloud 镜像站，
-#   先 docker pull 再 ctr import 进节点。
+# 【镜像来源】registry.k8s.io 国内不可直连，改用 daocloud 镜像站：
+#   先 docker pull，再 `minikube image load` 进节点（旧 kind 环境用 ctr import）。
 apiVersion: v1
 kind: Namespace
 metadata:

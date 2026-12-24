@@ -17,7 +17,7 @@
 | 前端镜像 | `g12-web:v1` | 禁止 `latest` |
 | HPA | `g12-backend-hpa` | 副本 2 ~ 4，CPU 利用率 60% |
 
-版本基线：JDK 21（2026-12-18 由 17 升级，对齐课程要求）、Maven 3.9.9、Node 22.22.2 / npm 10.9.7、MySQL 8.0.40、Docker Compose v2、kubectl v1.30+、**Docker Desktop 内置 Kubernetes（kind 单节点，v1.36.1）**。详见 `docs/team/env-baseline.md`（组内材料，不进评分交付）。
+版本基线：JDK 21（2026-12-18 由 17 升级，对齐课程要求）、Maven 3.9.9、Node 22.22.2 / npm 10.9.7、MySQL 8.0.40、Redis 7.4、Docker Compose v2、kubectl v1.30+、**minikube v1.34.0（driver=docker，单节点 `minikube`，Kubernetes v1.31.0）**。本机实测值见本文第 5 节与 `evidence/00-环境前置状态-lqk.md`。
 
 ## 2. 本地开发启动
 
@@ -133,16 +133,15 @@ docker compose up -d mysql
 
 ### 4.1 启动集群与插件
 
-**实际使用环境是 Docker Desktop 内置的 Kubernetes**（`mode=kind`，单节点 `desktop-control-plane`，v1.36.1，containerd 2.3.1），不是 minikube。
+**实际使用环境是 minikube**（v1.34.0，driver=docker，单节点 `minikube`，Kubernetes v1.31.0；节点内运行时是 cri-dockerd + docker，不是 containerd）。
 
 ```bash
-# 启用内置 K8s：Settings → Kubernetes → 勾选 Enable Kubernetes → Apply & Restart
-# 无图形界面时直接改配置（须先退出 Docker Desktop）：
-#   %APPDATA%\Docker\settings-store.json  →  "kubernetesEnabled": true
-kubectl get nodes          # 期望 desktop-control-plane  Ready
+minikube start --kubernetes-version=v1.31.0     # driver=docker，与宿主共用 Docker 守护进程
+kubectl config use-context minikube
+kubectl get nodes          # 期望 minikube  Ready（v1.31.0，IP 192.168.49.2）
 ```
 
-两个必需插件以项目内清单方式安装（**不用 addons 命令，Docker Desktop 没有这个命令**）：
+两个必需插件以项目内清单方式安装（**不用 `minikube addons enable`**：本机拉不到 `registry.k8s.io`，走项目内离线清单）：
 
 ```bash
 kubectl apply -f k8s/addons/metrics-server.yaml     # 含 --kubelet-insecure-tls
@@ -153,22 +152,21 @@ kubectl -n ingress-nginx rollout status deploy/ingress-nginx-controller
 
 > metrics-server 是 HPA 取 CPU 利用率的前提；就绪后等 1~2 分钟，`kubectl top pods` 能出指标再继续。
 >
-> 清单已裁剪原版：去掉 admission webhook 与自定义 CRD，避免 Kind 下 webhook 因证书不通阻塞启动。
+> 清单已裁剪原版：去掉 admission webhook 与自定义 CRD，避免集群内 webhook 因证书不通阻塞启动。
 > 若自定义清单报 `--disable-custom-resources` 未知参数，是因为该 flag 在 ingress-nginx v1.11.3 已移除，
 > 本项目清单已不含此项。
 
-### 4.2 导入镜像（镜像先载入集群）
+### 4.2 导入镜像（镜像先载入节点）
 
-**Kind 节点与宿主 Docker 的镜像存储不共享**：宿主 `docker images` 里有的镜像，集群内看不到，直接 apply 会 `ImagePullBackOff`。必须显式导入节点 containerd：
+**节点内的 docker 与宿主 `docker images` 不是同一份镜像库**：宿主有的镜像，集群里看不到，直接 apply 会 `ImagePullBackOff`。用 `minikube image load` 显式导入（本机运行时是 docker，`ctr -n k8s.io images import` 无效）：
 
 ```bash
-for img in g12-api:v1 g12-web:v1; do
-  docker save "$img" \
-    | docker exec -i --user root desktop-control-plane ctr -n k8s.io images import -
+for img in g12-api:v2 g12-web:v1; do
+  minikube image load "$img"
 done
 
 # 核对
-docker exec --user root desktop-control-plane ctr -n k8s.io images ls | grep lsp
+minikube image ls | grep g12
 ```
 
 > 集群里镜像标签与宿主一致即可，前提是清单里的 `imagePullPolicy` 为 `IfNotPresent` 或 `Never`；
@@ -176,7 +174,8 @@ docker exec --user root desktop-control-plane ctr -n k8s.io images ls | grep lsp
 
 ### 4.3 校验与应用清单
 
-文件名带序号前缀，apply 按字典序天然有序（namespace → configmap/secret → pv/pvc → mysql → backend → frontend → service → ingress → hpa）：
+文件名带序号前缀，apply 按字典序天然有序（namespace → configmap/secret → pv/pvc → mysql → backend → frontend → service → redis → ingress → hpa）。
+> `14-redis-deploy.yaml` 排在 backend 之后，所以首次 apply 时后端会先报 `redis: DOWN`，等 Redis Pod Ready 后 Lettuce 自动重连（这就是降级设计），约 1 分钟内 `/api/health` 转 `UP`。
 
 ```bash
 kubectl apply --dry-run=client -f k8s/
@@ -283,9 +282,9 @@ kubectl -n enterprise-g12 rollout undo deploy/g12-backend --to-revision=1
 | HPA 一直 `<unknown>` | metrics-server 未就绪，或 Deployment 缺 `requests.cpu` | 确认 `kubectl -n kube-system get pods` 里 metrics-server 为 Running（用 `k8s/addons/metrics-server.yaml`，含 `--kubelet-insecure-tls`）；补 requests.cpu |
 | Endpoints 为空 | Service selector 与 Pod 标签不一致（本组 F2 演练点） | `kubectl get pods --show-labels` 对比 Service selector |
 | 前端刷新路由 404 | Nginx 缺 `try_files` | 检查前端容器 `nginx.conf` 的 `try_files $uri $uri/ /index.html;` |
-| 后端 Pod `ImagePullBackOff` | 镜像标签不存在或未载入集群（Kind 节点与宿主镜像存储不共享） | `docker save \| docker exec -i --user root desktop-control-plane ctr -n k8s.io images import -`；核对 tag 拼写，禁用 `latest` |
+| 后端 Pod `ImagePullBackOff` | 镜像标签不存在或未载入节点（节点内 docker 与宿主镜像库不共享） | `minikube image load g12-api:v2`（前端同理）；核对 tag 拼写，禁用 `latest` |
 | 分页插件 `ClassNotFoundException: jsqlparser` | MyBatis-Plus 被升到 3.5.9+ | 退回 3.5.7 |
-| 启动即 `ClassNotFoundException: LectureSignPlatformApplication` | 中文路径下 fork 子进程 classpath 编码损坏，或旧产物扁平化残留 | `mvnw clean compile` 核对 `target/classes/com/ctts_g12/` 包目录；必要时 `java -cp` 直起，classpath 文件按 UTF-8 解码 |
+| 启动即 `ClassNotFoundException: LectureSignPlatformApplication` | 中文路径下 fork 子进程 classpath 编码损坏，或旧产物扁平化残留 | `mvnw clean compile` 核对 `target/classes/com/lecturesignplatform/` 包目录；必要时 `java -cp` 直起，classpath 文件按 UTF-8 解码 |
 
 ## 9. 巡检记录模板（待 M4 填实测）
 
@@ -297,8 +296,7 @@ kubectl -n enterprise-g12 rollout undo deploy/g12-backend --to-revision=1
 
 ## 5. 2026-12-18 实测环境补充（minikube）
 
-> 本节是最终交付环境的实测结论，与上文 Docker Desktop 内置 K8s（kind）的写法并存；
-> 两套命令只有「镜像怎么进节点」和「Ingress 怎么访问」不同，其余完全一致。
+> 本节是最终交付环境的实测结论；上文 4.1/4.2 已按 minikube 改写，本节补充 compose 端口、Ingress 访问等本机特有细节。
 
 | 项 | 本机实测值 |
 |---|---|

@@ -27,7 +27,9 @@ spring:
 
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    # 库名统一为小写 lecturesignplatform，与 database/schema.sql、Workbench 里的库名保持一致
+    # 库名由 DB_NAME 决定：容器 / K8s 用 ctts_g12（见 compose.yaml、k8s/01-configmap.yaml），
+    # 本地直跑默认 lecturesignplatform（与本地 MySQL 里已有的库一致，start-all.ps1 也会显式设置）。
+    # 库名本身不写进 SQL：schema.sql 内不 CREATE DATABASE、不 USE。
     url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:lecturesignplatform}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false&zeroDateTimeBehavior=convertToNull&rewriteBatchedStatements=true
     username: ${DB_USERNAME:lsp}
     password: ${DB_PASSWORD:change_me}

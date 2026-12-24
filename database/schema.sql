@@ -40,12 +40,12 @@
 --   导致空库跑完 schema 后忘记密码接口报表不存在）
 --
 -- 【导入方式】
---   先建库（库名混合大小写，注意写法一致）：
---     CREATE DATABASE IF NOT EXISTS LectureSignPlatform
+--   先建库（统一用 ctts_g12，与 compose / K8s 一致；本地开发库若沿用旧名 lecturesignplatform 也可）：
+--     CREATE DATABASE IF NOT EXISTS ctts_g12
 --       DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 --   再导入（库名由命令行指定，SQL 内不写 USE）：
---     mysql -h127.0.0.1 -P3306 -ulsp -p LectureSignPlatform < database/schema.sql
---     mysql -h127.0.0.1 -P3306 -ulsp -p LectureSignPlatform < database/seed.sql
+--     mysql -h127.0.0.1 -P3306 -ulsp -p ctts_g12 < database/schema.sql
+--     mysql -h127.0.0.1 -P3306 -ulsp -p ctts_g12 < database/seed.sql
 -- ============================================================
 
 -- ============================================================

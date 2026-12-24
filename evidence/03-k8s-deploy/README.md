@@ -7,8 +7,10 @@
 > 旧的 14~19 号文件（含 StatefulSet 时代的 `19-sts-pod-recreate.txt`）已删除，避免与现行 Deployment 形态冲突。
 
 > K8s 真实集群部署证据。**这一份是实跑，不是占位清单**。
-> 集群：Docker Desktop 内置 Kubernetes 4.100（`mode=kind`，单节点 `desktop-control-plane`，v1.36.1）
-> kubectl：v1.36.1　namespace：`lecture-sign-platform`
+> 集群：**minikube v1.34.0**（driver=docker，单节点 `minikube`，Kubernetes **v1.31.0**，节点 IP 192.168.49.2）
+> 节点运行时：cri-dockerd + docker（镜像用 `minikube image load` 导入，`ctr -n k8s.io images import` 无效）
+> namespace：`enterprise-g12`　库名：`ctts_g12`　镜像：`g12-api:v1/v2`、`g12-web:v1`
+> （2026-12-10 曾用 Docker Desktop 内置 kind v1.36.1 + `lecture-sign-platform` 命名空间，旧输出保留，映射见 `../README.md` 口径说明）
 > 采集脚本：`collect-k8s.sh`（幂等 apply + 只读采集，可重跑）
 
 ## 0. 一句话结论

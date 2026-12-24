@@ -34,7 +34,7 @@
 
 | 组件 | 版本 |
 |---|---|
-| JDK | Temurin 17.0.13 |
+| JDK | Temurin 21.0.5（`pom.xml` 的 `java.version=21`，2026-12-18 由 17 升级） |
 | Maven | 3.9.9（仓库自带 `mvnw`，不必本机安装） |
 | Spring Boot | 3.3.5 |
 | MyBatis-Plus | 3.5.7（**不要升到 3.5.9+**，分页插件会 ClassNotFound） |
@@ -47,7 +47,7 @@
 
 | 组件 | 版本 |
 |---|---|
-| Node / npm | 22.22.2 / 10.9.7（见 `.nvmrc`） |
+| Node / npm | 22.22.2 / 10.9.7（`package.json` 的 `engines` 锁 `>=22.22.0 <23`、`>=10.9.0`） |
 | Vue | 3.5.13 |
 | Vite | 5.4.11 |
 | Vue Router | 4.4.5 |
@@ -58,8 +58,8 @@
 
 **基础设施**
 
-`eclipse-temurin:17-jre-jammy`、`node:22.22.2-alpine`、`nginx:1.27.3-alpine`、`mysql:8.0.40`、Docker Compose v2.29、**Docker Desktop 内置 Kubernetes（kind 单节点，v1.36.1，containerd 2.3.1）**、kubectl v1.30+、metrics-server v0.7.2、ingress-nginx v1.11.3。
-以上版本统一口径与常见坑详见 [`docs/team/env-baseline.md`](docs/team/env-baseline.md)。
+`eclipse-temurin:21-jre-jammy`、`node:22.22.2-alpine`、`nginx:1.27.3-alpine`、`mysql:8.0.40`、`redis:7.4-alpine`、Docker Compose v2.29、**minikube v1.34.0（driver=docker，单节点 `minikube`，Kubernetes v1.31.0，节点内 cri-dockerd + docker）**、kubectl v1.30+、metrics-server v0.7.2、ingress-nginx v1.11.3。
+以上版本统一口径见本节；本机实测环境（含 compose 端口、镜像进节点方式等差异）记录在 [`docs/runbook.md` 第 5 节](docs/runbook.md) 与 `evidence/00-环境前置状态-lqk.md`。
 
 ---
 
@@ -266,7 +266,7 @@ cd frontend && npm ci && npm run build
 ### 7.1 镜像
 
 ```bash
-docker build -t g12-api:v1 ./backend         # 多阶段：maven:3.9.9-eclipse-temurin-21 → eclipse-temurin:21-jre:17-jre-jammy
+docker build -t g12-api:v1 ./backend         # 多阶段：maven:3.9.9-eclipse-temurin-21 → eclipse-temurin:21-jre-jammy
 docker build -t g12-web:v1 ./frontend        # 多阶段：node:22.22.2-alpine → nginx:1.27.3-alpine
 
 docker images | grep g12   # 记录体积，存入 evidence/01-image
@@ -275,24 +275,24 @@ docker images | grep g12   # 记录体积，存入 evidence/01-image
 ### 7.2 Compose
 
 ```bash
-docker compose config                        # 先校验语法
-docker compose up -d --build                 # 启动 mysql + backend + frontend
-docker compose ps                            # 三服务应为 healthy / running
+docker compose config --profile full         # 先校验语法
+docker compose --profile full up -d --build  # 启动 mysql + redis + backend + frontend（后三者带 full profile，不加 --profile 不会起）
+docker compose ps                            # 四服务应为 healthy / running
 docker compose logs -f backend               # 排查启动问题
 ```
 
-访问 `http://localhost:80`。重建 MySQL 容器后数据应仍在（依赖具名卷 `mysql-data`，已配置）。
+访问 `http://localhost:80`。重建 MySQL 容器后数据应仍在（依赖具名卷 `g12-mysql-data`，已配置）。
 
 ### 7.3 Kubernetes
 
-本项目在 **Docker Desktop 内置 Kubernetes**（`mode=kind`，单节点 `desktop-control-plane`，v1.36.1）上实测，不是 minikube。
+本项目在 **minikube**（v1.34.0，driver=docker，单节点 `minikube`，Kubernetes v1.31.0）上实测；节点内是 cri-dockerd + docker，**不是** Docker Desktop 内置的 kind，所以 `docker exec desktop-control-plane ...` 这类命令在本机不存在。
 
 ```bash
-# 1. 启用集群：Settings → Kubernetes → Enable Kubernetes → Apply & Restart
-#    （无图形界面时改 %APPDATA%\Docker\settings-store.json 的 kubernetesEnabled）
-kubectl get nodes                             # 期望 desktop-control-plane Ready
+# 1. 启动集群（driver 用 docker，与宿主共用 Docker 守护进程）
+minikube start --kubernetes-version=v1.31.0
+kubectl get nodes                             # 期望 minikube Ready
 
-# 2. 插件以项目内清单安装，Docker Desktop 没有 addons 命令
+# 2. 插件以项目内清单安装
 kubectl apply -f k8s/addons/metrics-server.yaml      # 含 --kubelet-insecure-tls
 kubectl apply -f k8s/addons/ingress-nginx.yaml       # Service 用 NodePort 30080/30443
 
@@ -304,12 +304,13 @@ kubectl -n enterprise-g12 get pods,svc,ingress,pvc,hpa
 kubectl -n enterprise-g12 get endpoints   # 必须非空，空了就是 F2 故障
 ```
 
-镜像需先导入集群——**Kind 节点与宿主 Docker 的镜像存储不共享**，宿主有的镜像集群内看不到：
+镜像需先进节点——节点内的 docker 与宿主 `docker images` 不是同一份镜像库：
 
 ```bash
-for img in g12-api:v1 g12-web:v1; do
-  docker save "$img" | docker exec -i --user root desktop-control-plane ctr -n k8s.io images import -
+for img in g12-api:v2 g12-web:v1; do
+  minikube image load "$img"
 done
+minikube image ls | grep g12                 # 核对：g12-api:v1 / v2、g12-web:v1
 ```
 
 访问：`http://g12.course.local`，两种方式——NodePort 直连（`127.0.0.1:30080`），
@@ -375,7 +376,7 @@ kubectl -n enterprise-g12 rollout undo deploy/g12-backend --to-revision=1
 | 分页查询报 `ClassNotFoundException: net.sf.jsqlparser...` | MyBatis-Plus 被升到了 3.5.9+，退回 3.5.7 |
 | 前端刷新非首页路由变 404 | Nginx 缺 `try_files $uri $uri/ /index.html;` |
 | `docker compose` 报不认识 `healthcheck` | 用了 v1 的 `docker-compose`，改用 `docker compose`（v2） |
-| 重建 MySQL 容器后数据全没了 | 没挂具名卷，检查 `compose.yaml` 的 `volumes: mysql-data:` |
+| 重建 MySQL 容器后数据全没了 | 没挂具名卷，检查 `compose.yaml` 的 `name: g12-mysql-data` |
 | HPA 一直 `<unknown>` | metrics-server 没装或没就绪。本项目清单 `k8s/addons/metrics-server.yaml` 已带 `--kubelet-insecure-tls`，apply 后等 1–2 分钟再 `kubectl top pods` |
 | `Endpoints` 为空 | Service 的 selector 与 Pod 标签不匹配（本组 F2 演练点），`kubectl get pod --show-labels` 对比 |
 | 中文目录在 `git status` 里显示成 `\350\257...` | 执行 `git config --global core.quotepath false` |
@@ -386,11 +387,11 @@ kubectl -n enterprise-g12 rollout undo deploy/g12-backend --to-revision=1
 
 | 验收项 | 现状 | 证据 |
 |---|---|---|
-| 镜像多阶段 + 版本标签 | `g12-api:v1`（602MB，maven→JRE21）、`g12-web:v1`（75.7MB，node→nginx），无 latest，Dockerfile 内无密码 | `evidence/01-image/01-images-list.txt` |
-| compose 三服务 | mysql / backend / frontend 全 healthy，**只发布前端端口**（本机用 18080） | `evidence/02-compose/01~04` |
+| 镜像多阶段 + 版本标签 | 宿主 `docker images`：`g12-api:v1` 602MB、`g12-web:v1` 75.7MB（minikube 节点内为 390MB / 49.7MB），maven:21→JRE21、node→nginx，无 latest，Dockerfile 内无密码 | `evidence/01-image/01-images-list.txt` |
+| compose 四服务 | mysql / redis / backend / frontend 全 healthy，**只发布前端端口**（本机用 18080） | `evidence/02-compose/01~04` |
 | compose 数据持久化 | 删 MySQL 容器重建后标记行与 3575 个座位不变 | `evidence/02-compose/04-volume-persistence.txt` |
-| K8s 必交资源 | dry-run 18 个资源通过；PVC `Bound`、三 Service `Endpoints` 非空、Ingress 200、HPA 生效 | `evidence/03-k8s-deploy/01~11` |
-| 空库可复现 | 新库灌 `schema.sql` + `seed.sql`：16 张表全部 ≥10 行（venue_seat 3575） | `README.md` §5.1 |
+| K8s 必交资源 | dry-run 通过；PVC `Bound`、四个 Service `Endpoints` 非空、Ingress 200、HPA 生效；`/api/health` 四项全 `UP`（database、redis 均通） | `evidence/03-k8s-deploy/01~11` |
+| 空库可复现 | 新库灌 `schema.sql` + `seed.sql`：17 张表全部 ≥10 行（venue_seat 3575） | `README.md` §5.1 |
 | 日志与 Events | 四类输出齐全，`--previous` 无历史的原因如实写明 | `evidence/04-logs-events/01~08` |
 | 发布与回滚 | v1→v2 成功；v9 异常发布 `ImagePullBackOff` 且业务未中断；`rollout undo` 恢复 | `evidence/05-release-rollback/g12/` |
 | HPA | 24 路并发 → 利用率 100%/60% → 副本 2→3（desired 4）→ 回缩 | `evidence/06-hpa/01-hpa-lifecycle.txt` |

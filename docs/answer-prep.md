@@ -248,7 +248,7 @@
 
 - **谁答**：lqk / zjx
 - **答**：`g12-api:v1` **542MB**，`g12-web:v1` **75MB**，差 7 倍。后端是 JRE 基础镜像 + Spring Boot 可执行 jar（含 Tomcat、MyBatis-Plus、jjwt、Knife4j）；前端是 `nginx:alpine` + 几 MB 静态资源。
-- **关键**：两者都是**多阶段构建**。后端编译期用 `maven:3.9.9-eclipse-temurin-21` 拉依赖并打包，运行期只 `COPY` jar 到 `eclipse-temurin:17-jre`，最终镜像不含 Maven 仓库与源码。不分层就是 GB 级。
+- **关键**：两者都是**多阶段构建**。后端编译期用 `maven:3.9.9-eclipse-temurin-21` 拉依赖并打包，运行期只 `COPY` jar 到 `eclipse-temurin:21-jre`，最终镜像不含 Maven 仓库与源码。不分层就是 GB 级。
 - **出处**：`E-01-image/01-images-list.txt`、`02-images-zjx.txt`
 
 ### 33. 构建一开始为什么那么慢

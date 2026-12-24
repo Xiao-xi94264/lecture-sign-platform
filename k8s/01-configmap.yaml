@@ -13,6 +13,9 @@ data:
   DB_PORT: "3306"
   DB_NAME: "ctts_g12"
   SERVER_PORT: "8080"
+  # Redis：Service 名 + 端口。连不上后端会降级回源数据库，只是压力回落到 MySQL
+  REDIS_HOST: "g12-redis"
+  REDIS_PORT: "6379"
   SPRING_PROFILES_ACTIVE: "dev"
   TZ: "Asia/Shanghai"
   # 时区写进 JVM 参数，否则容器内 LocalDateTime.now() 会是 UTC

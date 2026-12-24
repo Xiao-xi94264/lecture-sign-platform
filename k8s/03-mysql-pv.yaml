@@ -28,7 +28,7 @@
 #     minikube ssh -- sudo mkdir -p /data/g12/mysql
 #     minikube ssh -- sudo chown -R 999:999 /data/g12/mysql
 #
-#   Docker Desktop 内置 K8s（节点是容器 desktop-control-plane）：
+#   （历史，2026-12-10 的 kind 环境）Docker Desktop 内置 K8s（节点是容器 desktop-control-plane）：
 #     docker exec --user root desktop-control-plane \
 #       sh -c "mkdir -p /data/g12/mysql && chown -R 999:999 /data/g12/mysql"
 #     注意 Git Bash 下要加 MSYS_NO_PATHCONV=1，否则 /data/... 会被改写成 Windows 路径。
