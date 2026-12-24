@@ -14,7 +14,7 @@
         <el-button text :icon="Refresh" @click="loadAll">刷新</el-button>
       </div>
 
-      <el-row :gutter="16">
+      <el-row :gutter="16" class="overview-row">
         <el-col :span="8">
           <StatCard :title="isOrganizer ? '我发布的讲座' : '讲座总数'" :value="overview.totalLectures" suffix="场" />
         </el-col>
@@ -524,8 +524,20 @@ onUnmounted(() => {
   color: var(--el-text-color-placeholder);
 }
 
+/* 指标卡行：StatCard 自带 height:100%，会撑满整列把紧跟其后的口径说明挤到卡片外被裁掉，
+   所以这一行改成 flex 列 + 卡片 flex:1，说明文字留在卡片下方、仍在白色卡片里可见 */
+.overview-row :deep(.el-col) {
+  display: flex;
+  flex-direction: column;
+}
+
+.overview-row :deep(.stat-card) {
+  height: auto;
+  flex: 1;
+}
+
 .card-hint {
-  margin-left: 8px;
+  margin: 6px 0 0 2px;
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }

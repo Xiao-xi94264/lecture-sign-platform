@@ -351,19 +351,30 @@ async function onQueryResetStatus() {
   justify-content: space-between;
   gap: 32px;
   padding: 40px clamp(26px, 3.2vw, 52px) 34px;
-  background: #1a2129;
+  /* 背景是一张讲座现场图：讲台、投影、前排听众的背影都在暗部里，
+     只给"这是讲座平台"的氛围，不去和文字抢 */
+  background: #1a2129 url('../assets/login-lecture.jpg') center 42% / cover no-repeat;
   color: #a9b4bd;
   overflow: hidden;
 }
 
-/* 极淡的网格纹：给纯色块一点材质，20% 透明度都不要，否则又回到"渐变光斑" */
+/* 压暗遮罩。两层叠加：一层从左往右减（文字在左侧，左暗右亮），
+   一层从上往下先压后放再压（上放标题、中放照片、下压课程署名）。
+   照片亮部（投影屏幕、讲台灯）约保留一半亮度，看得到"这是讲座"；
+   文字底下再叠 0.55 以上的暗，白色标题不用 text-shadow 也读得清 */
 .intro::after {
   content: '';
   position: absolute;
   inset: 0;
-  background-image: linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
-  background-size: 44px 44px;
+  background:
+    linear-gradient(90deg, rgba(16, 22, 20, 0.74) 0%, rgba(16, 22, 20, 0.44) 46%, rgba(16, 22, 20, 0.28) 100%),
+    linear-gradient(
+      180deg,
+      rgba(16, 22, 20, 0.84) 0%,
+      rgba(16, 22, 20, 0.18) 30%,
+      rgba(16, 22, 20, 0.24) 64%,
+      rgba(16, 22, 20, 0.9) 100%
+    );
   pointer-events: none;
 }
 
@@ -413,7 +424,7 @@ async function onQueryResetStatus() {
   margin: 0 0 24px;
   font-size: 13px;
   line-height: 1.9;
-  color: #93a09a;
+  color: #b6c2bb;
 }
 
 .intro-points {
@@ -438,7 +449,7 @@ async function onQueryResetStatus() {
 .intro-foot {
   font-size: 12px;
   letter-spacing: 0.02em;
-  color: #6d7a74;
+  color: #9aa6a0;
 }
 
 .panel-side {
