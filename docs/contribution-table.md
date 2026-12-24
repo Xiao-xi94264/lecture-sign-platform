@@ -7,35 +7,35 @@
 
 | 项 | 说明 |
 |---|---|
-| 统计时间 | 2026-12-24（`main` = `1f9eb3d`，`v1.1-final` 收尾提交之后重算；上一版为 2026-12-18 冻结 `v1.0-final` 时的数字） |
+| 统计时间 | 2026-12-24，tag **`v1.2-final`**（最终冻结版）。上一版为 2026-12-18 冻结 `v1.0-final` 时的数字，保留在下方口径变更说明里对照 |
 | 统计仓库 | `https://github.com/Xiao-xi94264/lecture-sign-platform`，`main` 及全部本地/远程分支 |
 | 统计命令 | `git shortlog -sn --all --no-merges`（**已加 `.mailmap` 归并同一人的多个身份**） |
 | 「有效提交数」定义 | **非 merge 提交的条数**。merge 提交（`--no-ff` 合并分支时产生）不计入个人贡献，因为它不携带独立工作量 |
 | 身份映射 | `zzjjxx <2172025182@qq.com>` = zjx（组长）；`LQK321 <3295657165@qq.com>` = lqk；`不路blue` / `blue` / `lhg` / `Xiao-xi94264` / `Bule-boy821`（lhg 本地、网页端与 IDE 登录产生的不同作者名/邮箱）全部归并为 **兰华贵** |
 
-**2026-12-24 实测输出（原样粘贴，归并后）：**
+**2026-12-24 冻结实测输出（`v1.2-final`，原样粘贴，归并后）：**
 
 ```
     58  zzjjxx
     34  LQK321
-    30  兰华贵
+    32  兰华贵
 ```
 
-非 merge 提交合计 **122** 条；另有 merge 提交 11 条，`--all` 下提交总数 133 条。
+非 merge 提交合计 **124** 条；另有 merge 提交 11 条，`--all` 下提交总数 135 条。本表随 `v1.2-final` 冻结，**此后不再更新**；答辩现场若老师自己跑复核命令，条数只会 ≥ 本表（冻结后新增的提交不改变个人贡献比例）。
 
 > 关于 `Bule-boy821`：这是 lhg 在 GitHub 网页端提交时由系统生成的 `users.noreply.github.com` 邮箱（首字母还写错过成 Bule）。已确认是本人在仓库所有者账号下操作，`.mailmap` 中加了映射，因此 shortlog 里不再出现独立身份。**归并只改统计口径，不改写任何历史提交**。
 >
-> 统计口径变更说明：2026-12-10 版只统计 `不路blue <2391459707@qq.com>` 一个身份（当时 6 条）；2026-12-18 加 `.mailmap` 归并后为 15 条；此后 lhg 又完成视觉改版、四服务编排、三份报告与 PPT 收尾、F2 故障演练、07-incident 文档修正、贡献表重算与两段演示视频入库，并把 `Bule-boy821` 一并归并，2026-12-24 收工时点为 30 条。数字变化来自真实提交，不来自口径放水。
+> 统计口径变更说明：2026-12-10 版只统计 `不路blue <2391459707@qq.com>` 一个身份（当时 6 条）；2026-12-18 加 `.mailmap` 归并后为 15 条；此后 lhg 又完成视觉改版、四服务编排、三份报告与 PPT 收尾、F2 故障演练、07-incident 文档修正、贡献表重算与两段演示视频入库，并把 `Bule-boy821` 一并归并；2026-12-24 冻结 `v1.2-final` 时为 32 条。数字变化来自真实提交，不来自口径放水。
 
 ## 1. 总表
 
 | 成员 | 学号 | 负责业务域 | 数据表 | PR 数 | 有效提交数 |
 |---|---|---|---|---|---|
 | **zjx**（组长） | 2400770068 | 用户与会话（auth）＋ 讲座与分类（lecture）＋ 全部基础设施（Docker / K8s / CI）＋ 文档总装与验收 | 9 张（`sys_role`、`sys_user`、`lecture_category`、`lecture`、`lecture_material`、`login_log`、`operation_log`、`notification`、`password_reset_request`） | 0（见 3.2） | **58** |
-| **lhg** | 2400770080 | 报名与名额限流（并发核心）＋ 场地/座位/路线域 ＋ 前端镜像与 K8s 编排 | 5 张（`registration`、`status_log`、`venue`、`venue_seat`、`venue_route`） | 0 | **30** |
+| **lhg** | 2400770080 | 报名与名额限流（并发核心）＋ 场地/座位/路线域 ＋ 前端镜像与 K8s 编排 | 5 张（`registration`、`status_log`、`venue`、`venue_seat`、`venue_route`） | 0 | **32** |
 | **lqk** | 2400770056 | 签到核销 ＋ 评价 ＋ 统计（流程终点） | 2 张（`checkin_record`、`feedback`） | 0 | **34** |
 
-合计 16 张表、68 个接口、122 条非 merge 提交（三人身份均已由 `.mailmap` 归并，无待确认归属）。
+合计 16 张表、68 个接口、124 条非 merge 提交（三人身份均已由 `.mailmap` 归并，无待确认归属）。
 
 > 口径说明：16 张表含 2026-12-10 之后的 `venue` / `venue_seat` / `venue_route`（场地区域，lhg）与 `password_reset_request`（忘记密码，zjx）；
 > 68 个接口的统计口径是 `backend/src/main/java` 下全部 `@(Get|Post|Put|Patch|Delete)Mapping`（16 个 Controller 实测计数，2026-12-24 复核），含场地 12、座位 4、按人检索 3、可视化统计 4、忘记密码 5、我的评价 1 等后续新增。
