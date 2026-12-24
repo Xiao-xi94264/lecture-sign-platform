@@ -10,20 +10,39 @@
 > F2 的定义：**Service 的 selector 与 Pod 标签不一致**，导致 Endpoints 为空，
 > 请求无处可去。本项目已按工单在真实集群完整复现并修复。
 
+## 组号与故障类型的对应
+
+课程要求按「组号 mod 5」抽故障类型：`12 mod 5 = 2` → **F2 服务路由故障**。本组正是 F2，未跑错题。
+
 ## 目录状态
 
 | 目录 | 采集人 | 状态 | 内容 |
 |---|---|---|---|
-| `zjx/` | zjx | ✅ 已完整演练（2026-12-10） | 注入 → 现象 → 诊断 → 修复 → 恢复，全程 26 秒 |
+| `g12/` | 兰华贵 | ✅ 本轮交付证据（2026-12-18，minikube） | 注入 → 现象 → 诊断 → 修复 → 恢复，41 秒 |
+| `archive-old-naming/` | zjx | 归档（2026-12-10，旧命名空间） | 早期演练，Namespace 与编号均为旧口径，仅作历史留存 |
 
-## 演练记录（`zjx/`）
+## 演练记录（`g12/`）
 
 | 文件 | 覆盖的工单章节 | 内容 |
 |---|---|---|
-| `zjx/01-inject-and-symptom.txt` | 一、业务现象；二、状态检查 | 注入 selector 错误 → Endpoints 变 `<none>` → 业务层 503；Pod 全 Running 证明不是应用崩溃；selector 与 Pod 标签对比 |
-| `zjx/02-fix-and-recover.txt` | 五、最小修复；六、恢复验证 | 重新 apply `13-services.yaml` → Endpoints 自动重新填充 → `/api/health` 恢复 200 |
+| `g12/01-inject-and-symptom.txt` | 一、业务现象；二、状态检查 | patch selector 成 `g12-backend-typo` → `endpoints g12-backend` 变 `<none>` → Ingress 侧 `/api/health` 503；Pod 全 Running，证明不是应用崩溃；selector 与 Pod 标签逐字对比 |
+| `g12/02-fix-and-recover.txt` | 五、最小修复；六、恢复验证 | patch 回 selector → Endpoints 恢复两个 IP → `/api/health` 200 且 `database: UP` → 经 Ingress 登录拿到 JWT |
 
 ## 实测时间线（工单要求"从发现到恢复"的时间）
+
+**本轮（2026-12-18，minikube，enterprise-g12）**
+
+| 时刻 | 事件 |
+|---|---|
+| 01:22:05 | 注入故障：patch `g12-backend` 的 selector 为 `g12-backend-typo` |
+| 01:22:1x | `endpoints g12-backend` → `<none>`；`GET /` 仍 200，`GET /api/health` → **503** |
+| 01:22:39 | patch 回正确 selector |
+| 01:22:45 | Endpoints 恢复 `10.244.0.35:8080`、`10.244.0.36:8080`（约 6 秒） |
+| 01:22:46 | `/api/health` → **200**，`database: UP`，登录拿到 JWT |
+
+**从注入到业务恢复约 41 秒**（其中 Endpoints 自愈约 6 秒）。
+
+**历史（2026-12-10，旧命名空间，已归档到 `archive-old-naming/`）**
 
 | 时刻 | 事件 |
 |---|---|
@@ -32,7 +51,7 @@
 | 00:30:13 | 重新 apply `13-services.yaml` |
 | 00:30:19 | `/api/health` → **200**，`database: UP` |
 
-**从注入到恢复 26 秒**。工单里 lhg 首次演练记录是 7 分钟，差异原因是：
+**历史那次 26 秒**。工单里 lhg 首次演练记录是 7 分钟，差异原因是：
 本次已知根因（照着工单演），而首次是"发现问题 → 定位"的过程。
 两个数字都要保留——一个是演练最快路径，一个是真实定位耗时，答辩时都要能解释。
 
@@ -74,13 +93,13 @@ GET /api/health  → HTTP 503
 ## 现场排查三条命令（三分钟内定位）
 
 ```bash
-kubectl get pods -n lecture-sign-platform -o wide        # Pod 是否 Running（排除应用崩溃）
-kubectl get endpoints -n lecture-sign-platform           # 关键：<none> 就是本次故障
-kubectl get pods -n lecture-sign-platform --show-labels  # 与 kubectl get svc -o yaml 的 selector 对比
+kubectl get pods -n enterprise-g12 -o wide        # Pod 是否 Running（排除应用崩溃）
+kubectl get endpoints -n enterprise-g12           # 关键：<none> 就是本次故障
+kubectl get pods -n enterprise-g12 --show-labels  # 与 kubectl get svc g12-backend -o yaml 的 selector 对比
 ```
 
 第三条是**根因**判定：把 Service 的 `spec.selector` 和 Pod 的实际标签逐字对照，
-本次是 `backend-typo` vs `lecture-sign-platform-backend`，一眼就能看出多了个后缀。
+本次是 `app.kubernetes.io/name=g12-backend-typo` vs Pod 上的 `g12-backend`，一眼就能看出多了个后缀。
 
 ## 一个容易踩空的点
 

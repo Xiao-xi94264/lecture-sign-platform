@@ -163,7 +163,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -H 'Host: g12.course.local' http://192.
 
 收到"接口 502"第一反应不是改后端。我的排查顺序：① `kubectl get pods` 看后端是否 Running；② `kubectl logs` 看有没有栈异常；③ 关键是**后端日志里没有对应请求记录**，说明请求没到容器，于是把方向让给网络层（Service/Endpoints）。另外确认 `application.yml` 里 `DB_HOST` 是 `g12-mysql` 而不是 `localhost` —— 容器里 localhost 指向 Pod 自己，是另一个高频坑。
 
-## 附录 C｜本机实测复现记录（2026-12-06，minikube v1.31.0）
+## 附录 C1｜2026-12-06 复现记录（minikube v1.31.0）
 
 > ⚠ **本附录是 2026-12-06 的历史快照，当时用 minikube 复现**。后续 M4 的实际部署环境改为
 > Docker Desktop 内置 K8s（kind），2026-12-10 已在真实集群重做一遍完整演练，见
@@ -256,7 +256,7 @@ kubectl exec -n enterprise-g12 deploy/g12-mysql -- \
 本次「连库失败」是 mysql 的 Service selector 与 Pod 标签拼写不一致导致 Endpoints 为空，**与后端那个 502 是同一个根因的第二个表现**，不要拆成两个工单处理。数据实例、库表、种子数据本身没有问题；最小修复是 patch 回正确的 selector，不需要重启 Pod、不需要重建数据卷。
 ---
 
-## 附录 C：实测复现记录（2026-12-10，Docker Desktop 内置 K8s）
+## 附录 C2｜2026-12-10 复现记录（Docker Desktop 内置 K8s）
 
 > 本附录是 zjx 在真实集群上按本工单原样复现的记录，用于回答两个答辩必问：
 > 「你们真的演练过吗」「为什么文中写 502、实测是 503」。
